@@ -84,6 +84,13 @@ body.home #bar,body.home #tabs{overflow:visible!important}
 .screen .chests button{width:auto;min-width:0;padding:4px 8px;background:#2b1710}
 .chests button small{font-size:11px}.chests button.ready{border-color:#ffe96b;animation:pulse .7s infinite alternate}.chests button.taken{opacity:.45}
 .big{flex:0 0 auto}
+.hgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;width:min(380px,100%)}
+.hcard{position:relative;padding:0;border:2px solid #a47b35;border-radius:8px;overflow:hidden;background:#1c110a;color:#fff6dc;font-size:11px;text-align:center}
+.hcard.on{border-color:#ffd24a;box-shadow:0 0 10px #ffd24a99}.hcard.cur{border-color:#4fd18b}
+.hcard em{position:absolute;top:2px;left:3px;font-style:normal;font-size:11px;font-weight:700;text-shadow:0 1px 2px #000}
+.hcard small{display:block;color:#ffd24a;font-size:10px;padding-top:2px}.hcard b{display:block;padding:0 2px 3px;font-size:11px}
+.hdet{width:min(380px,100%);display:flex;gap:10px;align-items:center;margin-top:10px;padding:8px;border:2px solid #a47b35;border-radius:10px;background:linear-gradient(#f4e6c4,#dcc596);color:#3a240f;text-align:right}
+.hdet .hav{flex:0 0 74px;border-radius:8px;overflow:hidden;border:2px solid #8a6230}.hdet button{margin-top:6px}
 </style>
 <div id="app">
 <canvas id="c"></canvas>
@@ -868,11 +875,17 @@ function daily(){if(!save.daily||save.daily.day!=today())save.daily={day:today()
 function progress(k){const d=daily();d.p[k]=(d.p[k]||0)+1;persist()}
 const claimable=()=>{const d=daily(),P=dayPts(d);return TASKS.some(t=>(d.p[t.k]||0)>=t.need&&!d.got[t.k])||CHESTS.some((c,i)=>P>=c.p&&!(d.chest||{})[i])||!!(QUESTS[save.quest||0]&&QUESTS[save.quest||0].ok())};
 function give(rw){const into=mode=='home'&&playing?res:save.home.res;for(const k in rw)into[k]=Math.min(cap(),into[k]+rw[k]);save.home.res={...into};persist()}
-let taskTab=1;
+let taskTab=1,heroSel=-1;
 function openPanel(kind){closeRadial();saveHome();const d=daily();$('#panel').hidden=false;const L=$('#list');
  const item=(icon,title,text,btnText,id,off)=>`<div class="item">${ico(icon,34)}<div><b>${title}</b><br>${text}</div>${btnText?`<button data-i="${id}" class="${off?'off':'red'}">${btnText}</button>`:''}</div>`;
  if(kind=='castle'){$('#panel h1').textContent='القلعة · مستوى '+lvl();const N_=LEVELS[lvl()+1];L.innerHTML=N_?item('city','المستوى '+(lvl()+1),'بيفتح: '+N_.open+'<br>الشرط: '+N_.req+(N_.ok()?' ✅':'')+'<br>التكلفة: '+resTxt(N_.c),'رقّي',0,!(N_.ok()&&can(N_.c))):'<p>قلعتك وصلت أعلى مستوى.</p>';L.innerHTML+='<p>الترقية بتفتح اختيارات جديدة، مش جنود أقوى.</p>'}
- if(kind=='heroes'){$('#panel h1').textContent='القادة';L.innerHTML=HEROES.map((h,i)=>item('hero',h.n+' · '+h.t,h.d,lvl()<HNEED[i]?'مستوى '+HNEED[i]:hero()==i?'معاك':'اختار',i,hero()==i||lvl()<HNEED[i])).join('')+'<p>قوتهم واحدة. الفرق في أسلوب اللعب.</p>'}
+ if(kind=='heroes'){$('#panel h1').textContent='القادة';const sel=heroSel>=0?heroSel:hero();heroSel=sel;
+  const av=(i,lk)=>{const C=['#0f5c48','#4a2a6a','#7a3a12','#1d4a7a','#6a1f2b','#3a5a1c','#5a4a1c','#2a2a4a'][i%8],T=['#f4ead2','#e9e0f2','#c9402b','#dfe6ee','#2b2b2b','#e8d9a8','#8a2a2a','#cfd8e6'][i%8],sk=['#d9a372','#e6b98e','#c58d5c','#d1a177'][i%4];return `<svg viewBox="0 0 48 48" width="100%" style="display:block;${lk?'filter:grayscale(1) brightness(.5)':''}"><rect width="48" height="48" fill="${C}"/><path d="M6 48q3-14 18-14t18 14z" fill="#7a1f2b"/><ellipse cx="24" cy="25" rx="9" ry="11" fill="${sk}"/><path d="M15 28q1 12 9 12t9-12q-4 5-9 5t-9-5z" fill="#3b2314"/><path d="M12 20q0-14 12-14t12 14q-12-6-24 0z" fill="${T}"/><path d="M13 17q11-6 22 0" stroke="#b9842c" stroke-width="2" fill="none"/><circle cx="24" cy="11" r="2.6" fill="#2f86c9"/><circle cx="20.5" cy="24" r="1.3" fill="#24120a"/><circle cx="27.5" cy="24" r="1.3" fill="#24120a"/></svg>`};
+  const cards=HEROES.map((h,i)=>{const lk=lvl()<HNEED[i];return `<button data-i="${i}" class="hcard ${sel==i?'on':''} ${hero()==i?'cur':''}">${av(i,lk)}<em>${lk?'🔒':'م'+(lvl()+1)}</em><small>${lk?'قلعة '+HNEED[i]:'★'.repeat(1+(i%3))}</small><b>${h.n}</b></button>`}).join('')+Array.from({length:5},(_,k)=>`<div class="hcard soon">${av(k+3,true)}<em>🔒</em><small>قريباً</small><b>؟؟؟</b></div>`).join('');
+  const h=HEROES[sel],lk=lvl()<HNEED[sel];
+  L.innerHTML=`<div class="hgrid">${cards}</div><div class="hdet"><div class="hav">${av(sel,lk)}</div><div><b>${h.n} · ${h.t}</b><br>${h.d}<br><button data-pick="${sel}" class="${lk||hero()==sel?'off':'red'}">${lk?'بيتفتح بقلعة مستوى '+HNEED[sel]:hero()==sel?'القائد الحالي':'اختار هالقائد'}</button></div></div><p>قوتهم واحدة. الفرق في أسلوب اللعب.</p>`;
+  L.querySelectorAll('.hcard[data-i]').forEach(b=>b.onclick=e=>{e.stopPropagation();heroSel=+b.dataset.i;openPanel('heroes')});
+  L.querySelectorAll('[data-pick]').forEach(b=>b.onclick=e=>{e.stopPropagation();const i=+b.dataset.pick;if(lvl()<HNEED[i])return;save.hero=i;persist();openPanel('heroes')})}
  if(kind=='army'){$('#panel h1').textContent='الجيش';L.innerHTML=['sword','archer','knight','cat'].map(k=>item('army',U[k].n,'دم '+U[k].hp+' · ضرب '+U[k].dmg+' · '+COSTP[k]+' نقاط · '+{sword:'قوي على الفرسان',archer:'يضرب من بعيد',knight:'يصيد الرماة والمناجيق',cat:'يهد المباني'}[k])).join('')+'<p>بتشكّل جيشك قبل كل غزوة، بنفس النقاط لكل اللاعبين.</p>'}
  $('#panel').dataset.kind=kind;
  if(kind=='tasks'){$('#panel h1').textContent='المهام';const P=dayPts(d),got=d.chest||{};let h=`<div class="ttabs">${['المقترحة','اليومية','زيادة القوة'].map((n,i)=>`<button data-tab="${i}" class="${taskTab==i?'on':''}">${n}</button>`).join('')}</div>`;
