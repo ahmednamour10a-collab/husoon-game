@@ -91,6 +91,8 @@ body.home #bar,body.home #tabs{overflow:visible!important}
 .hcard small{display:block;color:#ffd24a;font-size:10px;padding-top:2px}.hcard b{display:block;padding:0 2px 3px;font-size:11px}
 .hdet{width:min(380px,100%);display:flex;gap:10px;align-items:center;margin-top:10px;padding:8px;border:2px solid #a47b35;border-radius:10px;background:linear-gradient(#f4e6c4,#dcc596);color:#3a240f;text-align:right}
 .hdet .hav{flex:0 0 74px;border-radius:8px;overflow:hidden;border:2px solid #8a6230}.hdet button{margin-top:6px}
+.rep{width:min(340px,100%);font-size:13px;text-align:center}.rep .vs{display:flex;justify-content:space-around;align-items:center;margin:6px 0}.rep .vs b{font-size:24px;color:#ffd24a}.rep.l .vs b{color:#e86a5a}
+.rep table{width:100%;border-collapse:collapse;margin:6px 0}.rep td{padding:4px;border-bottom:1px solid #6a4a22}.rep td:nth-child(2){color:#c9a45a;font-size:12px}.rep .un{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.rep .un span{background:#2b1710;border:1px solid #8a6230;border-radius:8px;padding:2px 7px}
 </style>
 <div id="app">
 <canvas id="c"></canvas>
@@ -657,7 +659,7 @@ $('#bar').onclick=e=>{const bt=e.target.closest('button');if(!bt||!bt.dataset.a)
  else if(a=='doc'){if(k!='none'&&!(save.home.b.some(b=>b[0]=='science')))say('خطط المعارك محتاجة دار العلوم (قلعة ٣)');else{doc=k;placeArmy()}}
  else if(a=='plus'){if(points()+COSTP[k]<=ARMY_POINTS){army[k]++;placeArmy()}}
  else if(a=='minus'){if(army[k]){army[k]--;placeArmy()}}
- else if(a=='fight'){if(!points())say('اختار جيشك الأول');else if(!can(ENTRY_COST))say('المؤونة مش كفاية. ارجع مدينتك واستنى الإنتاج');else{pay(ENTRY_COST);save.home.res={...res};save.army={...army};persist();mode='raid';T=0;say('اختار جنودك ووجّههم. عندك ٦ دقايق',5)}}
+ else if(a=='fight'){if(!points())say('اختار جيشك الأول');else if(!can(ENTRY_COST))say('المؤونة مش كفاية. ارجع مدينتك واستنى الإنتاج');else{pay(ENTRY_COST);save.home.res={...res};save.army={...army};persist();autoBattle()}}
  else if(a=='b'){if(lvl()<(NEED[k]||1)){say('محتاج القلعة مستوى '+NEED[k]);return}tool=tool==k?null:k;if(tool)say(k=='wall'?'اسحب بصباعك عشان ترسم السور (بصباعين تتحرك)':k=='demolish'?'دوس على مبنى تهدمه':'دوس على المكان اللي عايز تبني فيه',4)}
  else if(a=='box'){boxMode=!boxMode;tool=null;if(boxMode)say('اسحب مربع حوالين الجنود')}
  else if(a=='s'){sel=new Set(units.filter(u=>!u.team&&(k=='all'||u.type==k)));const f=[...sel][0];if(k=='hero'&&f)[cam.x,cam.y]=iso(f.x,f.y);say(sel.size?'اخترت '+sel.size+'. دوس على هدف أو مكان':'مفيش حد')}
@@ -711,6 +713,23 @@ function planRaid(i){if(!save.home.b.some(b=>b[0]=='science'))doc='none';reset(i
 function startDefend(){saveHome();reset(0);mode='defend';loadHome();waveT=40;let i=0;
  for(const t of['hero','sword','knight','archer','cat'])for(let n=0;n<(t=='hero'?1:army[t]);n++){const[x,y]=freeNear(20+i%10,24+(i/10|0)*3);spawn(t,0,x,y);i++}
  for(const b of blds)b.born=0;over=false;paintGround();{const spots=[[22,19],[23,19],[25,19],[26,19],[19,22],[19,23],[19,25],[19,26]];let n=0;for(const u of units)if(u.type=='archer'&&spots[n]){const[x,y]=spots[n++],w=occ[y][x];if(w){u.on=w;u.x=x;u.y=y;u.o={m:'hold',x,y}}}}look(24,23,clamp(cv.clientWidth/690,.45,.9));say('حط رماتك على الأسوار (اختارهم ودوس على السور). العدو هيوصل بعد ٤٠ ثانية، ٤ موجات',7);ui()}
+
+const EN_POW=[105,185,255,140],EN_MAIN=['sword','archer','knight','sword'],PW={sword:9,archer:10,knight:13,cat:12},CTR={sword:'knight',knight:'archer',archer:'sword'};
+function devBonus(){let b=1+.04*lvl();if(has('science'))b+=.06;if(has('barracks'))b+=.05;if(has('store'))b+=.03;if(hero()==2)b+=.05;if(hero()==1)b+=.04;if(hero()==0)b+=.03;return b}
+function autoBattle(){const i=city,c=CITIES[i],A=save.army||army;let cnt=0,raw=0;for(const k in A){cnt+=A[k]||0;raw+=(A[k]||0)*(PW[k]||0)}
+ const main=EN_MAIN[i],ctr=Object.keys(CTR).find(k=>CTR[k]==main),share=cnt?((A[ctr]||0)/cnt):0,dev=devBonus(),mult=dev*(1+.35*share);
+ const mine=Math.round(raw*mult),foe=Math.round(EN_POW[i]*(.9+Math.random()*.25)),win=mine>foe;
+ const r=foe/Math.max(1,mine),lossMine=Math.round(cnt*(win?Math.min(.75,.12+r*.55):.85)),lossFoe=win?100:Math.round(Math.min(90,mine/foe*80));
+ let stars=0,prizes={g:0,w:0,s:0,f:0},html='';
+ if(win){stars=1+(r<.7)+(r<.45);const first=!save.stars[i];save.stars[i]=Math.max(save.stars[i]||0,stars);if(i<3)save.won=Math.max(save.won,i+1);
+  const amt=i==3?90+stars*15:Math.round((120+i*90)*(first?1:.6)*(1+stars*.15));for(const k in prizes)prizes[k]=amt;save.glory=(save.glory||0)+stars*(10+i*5);progress('raid');if(i<3)(save.prisoners=save.prisoners||[]).push(i)}
+ else progress('raid');
+ for(const k in prizes)save.home.res[k]=Math.min(cap(),save.home.res[k]+prizes[k]);save.home.ts=Date.now();persist();
+ const row=(a,b,n)=>`<tr><td>${a}</td><td>${n}</td><td>${b}</td></tr>`,ks=['sword','archer','knight','cat'];
+ html=`<div class="rep ${win?'w':'l'}"><div class="vs"><span>قوتك<br><b>${mine}</b></span><i>⚔</i><span>${c.n}<br><b>${foe}</b></span></div><table>${row(Math.round(raw),Math.round(EN_POW[i]),'القوة الخام')}${row('×'+dev.toFixed(2),'—','تطوير مدينتك')}${row('×'+(1+.35*share).toFixed(2),'—','التكتيك ضد '+U[main].n)}${row(lossMine+' جندي',lossFoe+'٪','الخسائر')}</table>
+ <div class="un">${ks.map(k=>A[k]?`<span>${U[k].n} ${A[k]}</span>`:'').join('')}</div>${win?`<p>${'★'.repeat(stars)+'☆'.repeat(3-stars)}<br>${c.win}<br>الغنيمة: ${resTxt(prizes)}</p>`:'<p>الغزوة فشلت. قوّي مدينتك (قلعة وعلوم وثكنة)، أو شكّل جيشك ضد نوع العدو، وجرب تاني.</p>'}</div>`;
+ mode='home';playing=false;over=true;msgT=0;$('#msg').textContent='';$('#end h1').textContent=win?'🏆 فوز: '+c.n:'هزيمة';$('#end p').innerHTML=html;$('#end').hidden=false;$('#menu').hidden=true;
+ if(AC&&!save.mute)(win?[294,370,440,587]:[294,247,196,147]).forEach((f,j)=>tone(f,.5,.18,'triangle',j*.22))}
 function finish(win){if(over)return;over=true;const prizes={g:0,w:0,s:0,f:0};let stars=0,title,text;
  const left=units.filter(u=>!u.team&&u.type!='hero').reduce((a,u)=>a+(COSTP[u.type]||0),0);
  if(mode=='raid'){if(win){stars=1+(T<=CITIES[city].fast/2)+(left>=points()*.4);const first=!save.stars[city];save.stars[city]=Math.max(save.stars[city]||0,stars);if(city<3)save.won=Math.max(save.won,city+1);
