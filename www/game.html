@@ -176,6 +176,14 @@ let save={lvl:1,xp:0,won:0,coins:0,up:{},mute:false,stars:{},tut:false};try{Obje
   else{if(save.hv!=2){const M={0:0,1:1,2:2,4:3,5:4},mp=h=>h in M?M[h]:(h>=0?-1:h);if(save.hero!=null)save.hero=Math.max(0,mp(save.hero));if(save.fm)save.fm.forEach(x=>{if(x&&x.h>=0)x.h=mp(x.h)});if(save.hr){const n={};for(const k in save.hr)if(+k in M)n[M[+k]]=save.hr[k];save.hr=n}}
    rm({4:8})}
   save.hv=4}}
+if((save.hv||0)<5){const old=!!(save.troops||save.fm||save.home),TMo=[1,1.8,2.9],rs={sword:0,archer:0,knight:0,cat:0};
+  const addT=(k,n)=>{const b=k.replace(/[23]$/,''),t=/2$/.test(k)?1:/3$/.test(k)?2:0;if(b in rs)rs[b]+=Math.round(n*TMo[t])};
+  const D={sword:15,archer:10,knight:4,cat:0};
+  if(old){const tr=save.troops||D;for(const k in tr)addT(k,tr[k]);
+   if(save.train){const kk_=save.train.k,b=kk_.replace(/[23]$/,''),t=/2$/.test(kk_)?1:/3$/.test(kk_)?2:0;save.train={k:b,n:Math.round(save.train.n*TMo[t]),end:save.train.end}}
+   if(save.march&&save.march.slots){save.march.slots.forEach(s=>{if(s.k)addT(s.k,s.n)});delete save.march;save.migNote='جيشك اللي كان ماشي رجع للقلعة بعد التحديث. تقدر تسيّره من جديد.'}}
+  else for(const k in D)rs[k]=D[k];
+  save.rsv=rs;delete save.troops;delete save.fm;save.team=[1,3,0];save.hosp=[];save.hl=1;save.hv=5}
 const persist=()=>{try{localStorage.husoon=JSON.stringify(save)}catch(e){}};
 
 const UP={steel:{n:'🗡️ أسلحة دمشقية',d:'+8% ضرب المشاة والفرسان'},bows:{n:'🏹 أقواس أقوى',d:'+8% ضرب الرماة'},walls:{n:'🧱 حجر متين',d:'+12% صلابة أسوارك وأبراجك'},eco:{n:'🌾 عمال مهرة',d:'+8% إنتاج'}};
@@ -751,89 +759,86 @@ function startDefend(){saveHome();reset(0);mode='defend';loadHome();waveT=40;let
  for(const b of blds)b.born=0;over=false;paintGround();{const spots=[[22,19],[23,19],[25,19],[26,19],[19,22],[19,23],[19,25],[19,26]];let n=0;for(const u of units)if(u.type=='archer'&&spots[n]){const[x,y]=spots[n++],w=occ[y][x];if(w){u.on=w;u.x=x;u.y=y;u.o={m:'hold',x,y}}}}look(24,23,clamp(cv.clientWidth/690,.45,.9));say('حط رماتك على الأسوار (اختارهم ودوس على السور). العدو هيوصل بعد ٤٠ ثانية، ٤ موجات',7);ui()}
 
 
+const HERO_AV=i=>{const C={sword:'#0f5c48',archer:'#1d4a7a',knight:'#6a1f2b',cat:'#7a3a12'}[HEROES[i].u],T=['#f4ead2','#e9e0f2','#c9402b','#dfe6ee','#2b2b2b','#e8d9a8','#8a2a2a','#cfd8e6'][i%8],sk=['#d9a372','#e6b98e','#c58d5c','#d1a177'][i%4];return `<svg viewBox="0 0 48 48" width="100%" style="display:block"><rect width="48" height="48" fill="${C}"/><path d="M6 48q3-14 18-14t18 14z" fill="#7a1f2b"/><ellipse cx="24" cy="25" rx="9" ry="11" fill="${sk}"/><path d="M15 28q1 12 9 12t9-12q-4 5-9 5t-9-5z" fill="#3b2314"/><path d="M12 20q0-14 12-14t12 14q-12-6-24 0z" fill="${T}"/><path d="M13 17q11-6 22 0" stroke="#b9842c" stroke-width="2" fill="none"/><circle cx="24" cy="11" r="2.6" fill="#2f86c9"/><circle cx="20.5" cy="24" r="1.3" fill="#24120a"/><circle cx="27.5" cy="24" r="1.3" fill="#24120a"/></svg>`};
 const TRK=['sword','archer','knight','cat'],TRC={sword:{f:12,w:8},archer:{f:9,w:12},knight:{f:20,g:12},cat:{w:26,s:14,g:10}},TRT={sword:6,archer:6,knight:12,cat:20},TRD={sword:'مشاة: خط دفاع صلب، بيوقف الفرسان',archer:'رماة: ضرب من بعيد، بيضربوا المشاة',knight:'فرسان: سرعة وصيد، بيصيدوا الرماة',cat:'عجلات: بتهد الأسوار والأبراج'};
-const TM=[1,1.8,2.9],TCM=[1,1.7,2.6],TTM=[1,1.4,2.0],TLV=[1,3,5],RN=['','','II','III'];
-const kb=k=>k.replace(/[23]$/,''),kt=k=>/2$/.test(k)?2:/3$/.test(k)?3:1,kk=(b,t)=>t>1?b+t:b;
-const nm=k=>U[kb(k)].n+(kt(k)>1?' '+RN[kt(k)]:'');
+const kb=k=>k.replace(/[23]$/,''),nm=k=>U[kb(k)].n;
 const hasH=t=>save.home.b.some(b=>b[0]==t),resH=()=>mode=='home'?res:save.home.res;
 const canR=c=>Object.entries(c).every(([k,v])=>resH()[k]>=v),payR=c=>{Object.entries(c).forEach(([k,v])=>resH()[k]-=v);if(mode=='home')saveHome();else persist()};
-function troops(){if(!save.troops)save.troops={sword:15,archer:10,knight:4,cat:0};return save.troops}
-function trainTick(){const T=save.train;if(T&&Date.now()>=T.end){const o=troops();o[T.k]=(o[T.k]||0)+T.n;delete save.train;persist();return true}return false}
-setInterval(trainTick,2000);let arrNote=0;setInterval(()=>{const M=save.march;if(M&&Date.now()>=M.end&&mode=='home'&&playing&&!arrNote){arrNote=1;say('🚩 جيشك وصل! افتح الخريطة لتشوف المعركة',6)}if(!M)arrNote=0},3000);
-let armyTab=0,trTier=1,fmCity=0,fmSlots=null;
+/* ---- احتياط القلعة (لكل نوع) والمستشفى ---- */
+const RS=()=>save.rsv||(save.rsv={sword:15,archer:10,knight:4,cat:0});
+const hl=()=>save.hl||1,HL_MAX=5;
+/* مؤقت: السعة وسرعة العلاج بتتغير لما نجيب أرقام من ألعاب مرجعية */
+const hospCap=()=>40*hl(),hospSpeed=()=>1+.25*(hl()-1),hospUpCost=()=>({w:150*hl(),s:120*hl(),g:80*hl()}),healSec=n=>Math.max(60,n*8)/hospSpeed();
+const hurtN=()=>(save.hosp||[]).reduce((a,b)=>a+b.n,0);
+function hospTick(){const now=Date.now();let ch=false;save.hosp=(save.hosp||[]).filter(b=>{if(now>=b.end){RS()[b.k]=(RS()[b.k]||0)+b.n;ch=true;return false}return true});if(ch)persist();return ch}
+function trainTick(){let ch=hospTick();const T=save.train;if(T&&Date.now()>=T.end){RS()[T.k]=(RS()[T.k]||0)+T.n;delete save.train;persist();ch=true}return ch}
+setInterval(trainTick,2000);let arrNote=0;setInterval(()=>{const M=save.march;if(M&&Date.now()>=M.end&&mode=='home'&&playing&&!arrNote){arrNote=1;say('🚩 جيشك وصل! افتح الخريطة لتشوف المعركة',6)}if(!M)arrNote=0;if(save.migNote&&mode=='home'&&playing){say(save.migNote,8);delete save.migNote;persist()}},3000);
+let armyTab=0,trN=10,fmCity=0;
 const mulC=(c,n)=>Object.fromEntries(Object.entries(c).map(([k,v])=>[k,Math.round(v*n)]));
 const fmtT=s=>{s=Math.max(0,Math.ceil(s));return (s/60|0)+':'+String(s%60).padStart(2,'0')};
-const costK=k=>mulC(TRC[kb(k)],TCM[kt(k)-1]),timeK=k=>TRT[kb(k)]*TTM[kt(k)-1]*trainMul(kb(k));
-function armyPanel(L){trainTick();const b=TRK[armyTab],k=kk(b,trTier),own=troops(),T=save.train,lock=b=='cat'&&lvl()<3,tl=lvl()<TLV[trTier-1],noB=!hasH('barracks');
- let mx=1e9;const C1=costK(k);for(const r in C1)mx=Math.min(mx,Math.floor(resH()[r]/C1[r]));mx=Math.max(0,Math.min(mx,300));
+const costN=(k,n)=>mulC(TRC[k],n),timeK=k=>TRT[k]*trainMul(k);
+const rsvLine=()=>TRK.map(x=>U[x].n+' <b>'+(RS()[x]||0)+'</b>').join(' · ');
+function armyPanel(L){trainTick();const k=TRK[armyTab],T=save.train,lock=k=='cat'&&lvl()<3,noB=!hasH('barracks');
+ let mx=1e9;for(const r in TRC[k])mx=Math.min(mx,Math.floor(resH()[r]/TRC[k][r]));mx=Math.max(0,Math.min(mx,300));trN=Math.max(0,Math.min(trN,mx));if(!trN&&mx)trN=Math.min(10,mx);
  const tabs=TRK.map((x,i)=>`<button data-tab="${i}" class="${armyTab==i?'on':''}">${U[x].n}</button>`).join('');
- const tt=[1,2,3].map(t=>`<button data-tier="${t}" class="${trTier==t?'on':''}">${t==1?'I':RN[t]}${lvl()<TLV[t-1]?' 🔒':''}</button>`).join('');
- const busy=T?`<p>⏳ تدريب ${T.n} ${nm(T.k)} · باقي ${fmtT((T.end-Date.now())/1000)}</p><button data-fast="1" class="red">إنهاء فوراً · ${Math.ceil((T.end-Date.now())/10000)}🪙</button>`:'';
- const mine=TRK.map(x=>[1,2,3].map(t=>({k:kk(x,t),n:own[kk(x,t)]||0})).filter(o=>o.n)).flat().map(o=>`${nm(o.k)} ${o.n}`).join(' · ');
- L.innerHTML=`<div class="ttabs">${tabs}</div><div class="ttabs" style="margin-top:4px">${tt}</div><div class="item" style="flex-direction:column;align-items:stretch"><div style="display:flex;gap:10px;align-items:center">${ico('army',44)}<div><b>${nm(k)}</b> · عندك ${own[k]||0}<br>${TRD[b]}<br>دم ${Math.round(U[b].hp*TM[trTier-1])} · ضرب ${Math.round(U[b].dmg*TM[trTier-1])} · قوة ${Math.round(PW[b]*TM[trTier-1]*10)/10}</div></div>
- ${lock?'<p>بتتفتح مع القلعة مستوى 3.</p>':tl?`<p>المستوى ${RN[trTier]} بيتفتح مع القلعة مستوى ${TLV[trTier-1]}.</p>`:noB?'<p>ابني ثكنة بمدينتك الأول.</p>':T?busy:`<label style="margin-top:8px;display:block">الكمية: <b id="qv">${Math.min(10,mx)}</b></label><input type="range" id="qs" min="0" max="${mx}" value="${Math.min(10,mx)}" style="width:100%;accent-color:#caa24c"><p id="qc"></p><div style="display:flex;gap:8px"><button class="red" id="tr">تدريب</button><button id="trf">فوراً</button></div>`}</div>
- <p>جنودك: ${mine||'ما في'}<br>الثكنة بتتدرب جيش واحد كل مرة.</p>`;
+ const busy=T?`<p>⏳ تدريب ${T.n} ${U[T.k].n} · باقي ${fmtT((T.end-Date.now())/1000)}</p><button data-fast="1" class="red">إنهاء فوراً · ${Math.ceil((T.end-Date.now())/10000)}🪙</button>`:'';
+ L.innerHTML=`<div class="ttabs">${tabs}</div><div class="item" style="flex-direction:column;align-items:stretch"><div style="display:flex;gap:10px;align-items:center">${ico('army',44)}<div><b>${U[k].n}</b> · احتياطك ${RS()[k]||0}<br>${TRD[k]}<br>دم ${U[k].hp} · ضرب ${U[k].dmg} · قوة ${PW[k]}</div></div>
+ ${lock?'<p>بتتفتح مع القلعة مستوى 3.</p>':noB?'<p>ابني ثكنة بمدينتك الأول.</p>':T?busy:`<p style="margin-top:8px">الكمية: <b id="qv">${trN}</b></p><div class="ttabs"><button data-q="-10">−١٠</button><button data-q="-1">−١</button><button data-q="1">+١</button><button data-q="10">+١٠</button><button data-q="max">أقصى</button></div><p id="qc"></p><div style="display:flex;gap:8px"><button class="red" id="tr">تدريب</button><button id="trf">فوراً</button></div>`}</div>
+ <p>احتياط القلعة: ${rsvLine()}${hurtN()?'<br>🩹 جرحى بالمستشفى: '+hurtN():''}<br>الجيش احتياطي دائم بالقلعة. اللي بتدرّبه بيزيد احتياط نوعه، والقادة بياخدوا جيشهم من احتياط نوعهم لحالهم لما يطلعوا.</p><button data-hosp="1">🩹 المستشفى</button>`;
  L.querySelectorAll('[data-tab]').forEach(x=>x.onclick=e=>{e.stopPropagation();armyTab=+x.dataset.tab;armyPanel(L)});
- L.querySelectorAll('[data-tier]').forEach(x=>x.onclick=e=>{e.stopPropagation();trTier=+x.dataset.tier;armyPanel(L)});
+ L.querySelectorAll('[data-q]').forEach(x=>x.onclick=e=>{e.stopPropagation();const v=x.dataset.q;trN=v=='max'?mx:Math.max(0,Math.min(mx,trN+ +v));armyPanel(L)});
+ const hb_=L.querySelector('[data-hosp]');if(hb_)hb_.onclick=e=>{e.stopPropagation();openPanel('hosp')};
  const f=L.querySelector('[data-fast]');if(f)f.onclick=()=>{const g=Math.ceil((T.end-Date.now())/10000);if(resH().g<g){say('الذهب مش كفاية');return}payR({g});T.end=0;trainTick();armyPanel(L)};
- const qs=L.querySelector('#qs');if(qs){const up=()=>{const n=+qs.value,c=mulC(C1,n);L.querySelector('#qv').textContent=n;L.querySelector('#qc').textContent='التكلفة: '+resTxt(c)+' · الوقت: '+fmtT(n*timeK(k));L.querySelector('#tr').classList.toggle('off',!n);L.querySelector('#trf').classList.toggle('off',!n)};qs.oninput=up;up();
-  L.querySelector('#tr').onclick=()=>{const n=+qs.value;if(!n)return;payR(mulC(C1,n));save.train={k,n,end:Date.now()+n*timeK(k)*1000};persist();progress('train');armyPanel(L)};
-  L.querySelector('#trf').onclick=()=>{const n=+qs.value;if(!n)return;const g=Math.ceil(n*timeK(k)/10);if(resH().g<g){say('الذهب مش كفاية للتسريع');return}payR({...mulC(C1,n),g});troops()[k]=(troops()[k]||0)+n;persist();armyPanel(L)}}}
-/* ----- formation: 5 slots, each one = a hero (optional) + one troop group ----- */
+ if(!lock&&!noB&&!T){const up=()=>{L.querySelector('#qv').textContent=trN;L.querySelector('#qc').textContent='التكلفة: '+resTxt(costN(k,trN))+' · الوقت: '+fmtT(trN*timeK(k));L.querySelector('#tr').classList.toggle('off',!trN);L.querySelector('#trf').classList.toggle('off',!trN)};up();
+  L.querySelector('#tr').onclick=()=>{const n=trN;if(!n)return;payR(costN(k,n));save.train={k,n,end:Date.now()+n*timeK(k)*1000};persist();progress('train');armyPanel(L)};
+  L.querySelector('#trf').onclick=()=>{const n=trN;if(!n)return;const g=Math.ceil(n*timeK(k)/10);if(resH().g<g+(costN(k,n).g||0)){say('الذهب مش كفاية للتسريع');return}payR({...costN(k,n),g:g+(costN(k,n).g||0)});RS()[k]=(RS()[k]||0)+n;persist();armyPanel(L)}}}
+function hospPanel(L){trainTick();const H=save.hosp||[],mxl=hl()>=HL_MAX,nxt=hospUpCost();
+ L.innerHTML=`<div class="item" style="flex-direction:column;align-items:stretch"><b>🩹 المستشفى · مستوى ${hl()}</b><p>سعة الجرحى ${hurtN()}/${hospCap()} · سرعة العلاج ×${hospSpeed().toFixed(2)}<br><small>اللي بيزيد عن السعة بعد المعركة بيموت. الأرقام مؤقتة لحد ما نوثّقها.</small></p>${H.length?H.map((b,i)=>`<div class="item"><div><b>${b.n} ${U[b.k].n}</b><br>باقي ${fmtT((b.end-Date.now())/1000)}</div><button data-heal="${i}" class="red">شفا فوري · ${Math.ceil(b.n/4)}🪙</button></div>`).join(''):'<p>المستشفى فاضي.</p>'}${mxl?'<p>وصل أعلى مستوى.</p>':`<div class="item"><div><b>ترقية للمستوى ${hl()+1}</b><br>${resTxt(nxt)}<br>${lvl()<hl()+1?'بتحتاج قلعة مستوى '+(hl()+1):''}</div><button data-hup="1" class="${lvl()>=hl()+1&&can(nxt)?'red':'off'}">رقّي</button></div>`}</div><p>احتياط القلعة: ${rsvLine()}</p>`;
+ L.querySelectorAll('[data-heal]').forEach(x=>x.onclick=e=>{e.stopPropagation();const b=(save.hosp||[])[+x.dataset.heal];if(!b)return;const g=Math.ceil(b.n/4);if(resH().g<g)return say('الذهب مش كفاية');payR({g});b.end=0;trainTick();hospPanel(L)});
+ const u=L.querySelector('[data-hup]');if(u)u.onclick=e=>{e.stopPropagation();if(lvl()<hl()+1)return say('رقّي القلعة الأول');if(!can(nxt))return say('الموارد مش كفاية');pay(nxt);save.hl=hl()+1;saveHome();persist();sfx('horn');hospPanel(L);ui()}}
+/* ---- فريق القادة: كل قائد بيتملى جيشه من احتياط نوعه ---- */
+const hcap=j=>HEROES[j].s>=4?80:60; /* مؤقت: الجودة والهلالات بتنضاف بالدورة الجاية */
 const EN_POW=[340,1150,3200,650],FORT=[0,.25,.45,0],EN_MAIN=['sword','archer','knight','sword'],PW={sword:10,archer:11,knight:16,cat:15},CTR={sword:'knight',knight:'archer',archer:'sword'};
 const EN_MIX=[{sword:.6,archer:.4},{archer:.5,sword:.3,knight:.2},{knight:.45,sword:.35,archer:.2},{sword:.5,archer:.3,knight:.2}];
-const SPD={sword:1,archer:1,knight:.75,cat:1.5},SLOT_L=[1,1,2,3,4];
-const PWK=k=>PW[kb(k)]*TM[kt(k)-1]*pathPow(kb(k)),slotCap=()=>30+12*lvl(),slotOpen=i=>lvl()>=SLOT_L[i];
+const SPD={sword:1,archer:1,knight:.75,cat:1.5};
+const PWK=k=>PW[k]*pathPow(k);
 const tgt=i=>i==3?{x:215,y:262}:NODES[i],dist=i=>{const a=tgt(i);return Math.hypot(a.x-HOME.x,a.y-HOME.y)},kmOf=i=>Math.round(dist(i)*.85);
-const etaOf=(i,S)=>{const kv=1,m=Math.max(0,...S.filter(s=>s.k&&s.n>0).map(s=>SPD[kb(s.k)]*(kb(s.k)=='knight'?kv:1)));return Math.max(8,Math.round(dist(i)/10*(m||1)))};
-const ownKeys=()=>{const o=troops(),r=[];TRK.forEach(b=>[1,2,3].forEach(t=>{const k=kk(b,t);if((o[k]||0)>0)r.push(k)}));return r};
-function fmFix(){const own=troops(),S=[];const old=save.fm||[];for(let i=0;i<5;i++)S.push(old[i]?{...old[i]}:{k:null,n:0,h:-1});
- const used={},hu={};S.forEach((s,i)=>{if(!slotOpen(i)){s.k=null;s.n=0;s.h=-1;return}if(s.h>=0&&hu[s.h])s.h=-1;if(s.h>=0)hu[s.h]=1;
-  if(s.k){const room=(own[s.k]||0)-(used[s.k]||0);s.n=Math.max(0,Math.min(s.n,room,slotCap()));if(!s.n)s.k=null;else used[s.k]=(used[s.k]||0)+s.n}});
- if(!old.length){const ks=ownKeys();let j=0;S.forEach((s,i)=>{if(!slotOpen(i)||s.k)return;while(j<ks.length&&(own[ks[j]]||0)-(used[ks[j]]||0)<=0)j++;if(j>=ks.length)return;const k=ks[j],n=Math.min(slotCap(),own[k]-(used[k]||0));s.k=k;s.n=n;used[k]=(used[k]||0)+n});
-  if(S[0]&&slotOpen(0)&&!hu[hero()]&&S[0].h<0)S[0].h=hero()}
- return S}
-function openFormation(i){fmCity=i;city=i;fmSlots=fmFix();$('#story').hidden=true;$('#menu').hidden=true;openPanel('form')}
-function formPanel(L){const c=CITIES[fmCity],own=troops(),S=fmSlots;
- const usedBy=(k,ex)=>S.reduce((a,s,i)=>a+(i!=ex&&s.k==k?s.n:0),0);
- const dv=()=>devBase();
- const calc=()=>{let n=0,raw=0;S.forEach(s=>{if(s.k&&s.n){n+=s.n;raw+=s.n*PWK(s.k)*(kb(s.k)=='knight'?knF(S):1)*(1+(s.h>=0?hb(s.h,s.k):0))}});return[n,Math.round(raw*dv())]};
- const rows=S.map((s,i)=>{if(!slotOpen(i))return `<div class="item slot lk"><b>خانة ${i+1}</b> 🔒 بتتفتح مع القلعة مستوى ${SLOT_L[i]}</div>`;
-  const ks=ownKeys().filter(k=>(own[k]||0)-usedBy(k,i)>0||k==s.k),mx=s.k?Math.min(slotCap(),(own[s.k]||0)-usedBy(s.k,i)):0;
-  const hs=HEROES.map((h,j)=>({h,j})).filter(o=>(o.j==s.h||!S.some((t,q)=>q!=i&&t.h==o.j)));
-  return `<div class="item slot" data-s="${i}"><div class="sh"><b>خانة ${i+1}</b><select data-hs="${i}"><option value="-1">بدون قائد</option>${hs.map(o=>`<option value="${o.j}" ${o.j==s.h?'selected':''}>${o.h.n}${s.h==o.j?' (+'+Math.round(hb(o.j,s.k)*1000)/10+'٪)':''}</option>`).join('')}</select>
-  <select data-ks="${i}"><option value="">— فاضية —</option>${ks.map(k=>`<option value="${k}" ${k==s.k?'selected':''}>${nm(k)} (${(own[k]||0)-usedBy(k,i)})</option>`).join('')}</select></div>
-  ${s.k?`<div class="sl"><span id="sv${i}">${s.n}</span><input type="range" data-ns="${i}" min="0" max="${mx}" value="${s.n}" style="accent-color:#caa24c"><em>/${mx}</em></div>`:''}</div>`}).join('');
- L.innerHTML=`<p class="fhint">كل خانة = قائد (اختياري) + فئة جنود. أقصى عدد للخانة ${slotCap()} جندي. نوّع الفئات ضد العدو: <b>${nm(EN_MAIN[fmCity])}</b> هو الغالب.</p>${rows}<p id="fsum"></p><button class="red" id="atk">⚔️ سيّر الجيش</button>`;
- const up=()=>{const[n,p]=calc(),eta=etaOf(fmCity,S);L.querySelector('#fsum').innerHTML=`جنود: <b>${n}</b> · قوة تقريبية: <b>${p}</b><br>🧭 ${kmOf(fmCity)} كم · وصول بعد <b>${fmtT(eta)}</b> (الأبطأ بالجيش بيحدد السرعة)`;L.querySelector('#atk').classList.toggle('off',!n)};
- L.querySelectorAll('[data-hs]').forEach(e=>e.onchange=()=>{S[+e.dataset.hs].h=+e.value;formPanel(L)});
- L.querySelectorAll('[data-ks]').forEach(e=>e.onchange=()=>{const s=S[+e.dataset.ks],k=e.value||null;s.k=k;s.n=k?Math.min(slotCap(),(own[k]||0)-usedBy(k,+e.dataset.ks)):0;formPanel(L)});
- L.querySelectorAll('[data-ns]').forEach(e=>{e.oninput=()=>{S[+e.dataset.ns].n=+e.value;L.querySelector('#sv'+e.dataset.ns).textContent=e.value;up()};e.onchange=()=>{if(!S[+e.dataset.ns].n)S[+e.dataset.ns].k=null;formPanel(L)}});up();
- L.querySelector('#atk').onclick=()=>{const sl=S.filter(s=>s.k&&s.n>0).map(s=>({k:s.k,n:s.n,h:s.h}));if(!sl.length){say('اختار جنود');return}
-  save.fm=S.map(s=>({...s}));const T=troops();sl.forEach(s=>T[s.k]-=s.n);const sec=etaOf(fmCity,sl),t=Date.now();save.march={i:fmCity,slots:sl,t0:t,end:t+sec*1000};persist();$('#panel').hidden=true;showMenu()}}
+const etaOf=(i,S)=>{const m=Math.max(0,...S.filter(s=>s.n>0).map(s=>SPD[s.k]));return Math.max(8,Math.round(dist(i)/10*(m||1)))};
+const teamOf=()=>{const t=(save.team||[]).filter(j=>j>=0&&j<HEROES.length);const u=[];t.forEach(j=>{if(!u.includes(j))u.push(j)});return u.slice(0,5)};
+function allot(team){const pool={...RS()};return team.map(j=>{const k=HEROES[j].u,n=Math.max(0,Math.min(hcap(j),pool[k]||0));pool[k]=(pool[k]||0)-n;return{j,k,n}})}
+function openFormation(i){fmCity=i;city=i;$('#story').hidden=true;$('#menu').hidden=true;openPanel('form')}
+function formPanel(L){const c=CITIES[fmCity];save.team=teamOf();const T=save.team,A=allot(T);
+ const cards=HEROES.map((h,j)=>{const on=T.includes(j),a=on?A[T.indexOf(j)]:null,hv=HERO_AV(j);return `<button data-tj="${j}" class="hcard ${on?'on':''}">${hv}<em>${on?(a.n?a.n+'/'+hcap(j):'⛔'):hcap(j)}</em><small>${'★'.repeat(h.s)} ${UN[h.u]}</small><b>${h.n}</b></button>`}).join('');
+ const go=A.filter(a=>a.n>0),no=A.filter(a=>!a.n);
+ L.innerHTML=`<p class="fhint">اختار القادة اللي بيطلعوا (حتى 5، أي نوع). كل قائد بيتملى جيشه لحاله من احتياط نوعه بحد حمولته: 3 نجوم 60 جندي، 4 نجوم 80 (مؤقت). انت ما بتوزّع جنود.<br>أغلب جيش <b>${c.n}</b>: ${nm(EN_MAIN[fmCity])}</p><p class="sm">احتياط القلعة: ${rsvLine()}</p><div class="hgrid">${cards}</div>${no.map(a=>`<p class="sm" style="color:#ff9a8a">⛔ ${HEROES[a.j].n} ما بيطلع: ما في احتياط ${U[a.k].n} بالقلعة. درّب ${U[a.k].n} من الثكنة.</p>`).join('')}<p id="fsum"></p><button class="red" id="atk">⚔️ سيّر الجيش</button>`;
+ const n=go.reduce((a,s)=>a+s.n,0);let raw=0;go.forEach(s=>{raw+=s.n*PWK(s.k)*(1+hb(s.j,s.k))});
+ L.querySelector('#fsum').innerHTML=go.length?`جنود: <b>${n}</b> · قوة تقريبية: <b>${Math.round(raw*devBase())}</b><br>🧭 ${kmOf(fmCity)} كم · وصول بعد <b>${fmtT(etaOf(fmCity,go))}</b>`:(T.length?'ولا قائد من اللي اخترتهم عنده احتياط.':'اختار قائد واحد على الأقل.');
+ L.querySelector('#atk').classList.toggle('off',!go.length);
+ L.onclick=e=>{const b=e.target.closest('[data-tj]');if(b){const j=+b.dataset.tj,ix=save.team.indexOf(j);if(ix>=0)save.team.splice(ix,1);else if(save.team.length>=5)return say('خمس قادة بالأكتر',2);else save.team.push(j);persist();formPanel(L);return}
+  if(e.target.id=='atk'){const A2=allot(teamOf()),sl=A2.filter(a=>a.n>0);if(!sl.length){const z=A2[0];say(z?'ما في احتياط '+U[z.k].n+' لـ'+HEROES[z.j].n+'. درّب من الثكنة.':'اختار قائد الأول',4);return}const R_=RS();sl.forEach(s=>R_[s.k]-=s.n);const sec=etaOf(fmCity,sl),t=Date.now();save.march={i:fmCity,slots:sl,t0:t,end:t+sec*1000};persist();$('#panel').hidden=true;showMenu()}}}
 function devBase(){let b=1+.04*lvl();if(hasH('science'))b+=.06;if(hasH('barracks'))b+=.05;if(hasH('store'))b+=.03;return b}
-
 function alloc(total,w){const S=w.reduce((a,b)=>a+b,0)||1,r=w.map(x=>total*x/S),f=r.map(Math.floor);let left=total-f.reduce((a,b)=>a+b,0);r.map((x,i)=>[x-f[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){f[i]++;left--}});return f}
-function autoBattle(M){const i=M.i,c=CITIES[i],S=M.slots;let cnt=0,raw=0,hAdd=0;const by={};
- const kf=knF(S);S.forEach(s=>{cnt+=s.n;const p=s.n*PWK(s.k)*(kb(s.k)=='knight'?kf:1);raw+=p;if(s.h>=0)hAdd+=p*hb(s.h,s.k);by[s.k]=(by[s.k]||0)+s.n});
- const main=EN_MAIN[i],ctr=Object.keys(CTR).find(k=>CTR[k]==main),cn=Object.keys(by).filter(k=>kb(k)==ctr).reduce((a,k)=>a+by[k],0),share=cnt?cn/cnt:0,dev=devBase(),catN=Object.keys(by).filter(k=>kb(k)=='cat').reduce((a,k)=>a+by[k],0),siege=1+FORT[i]*2*(cnt?catN/cnt:0),mult=dev*(1+.35*share)*siege;
- const mine=Math.round((raw+hAdd)*mult),foe=Math.round(EN_POW[i]*(.9+Math.random()*.25)),win=mine>foe;
+function autoBattle(M){const i=M.i,c=CITIES[i],S=M.slots;let cnt=0,raw=0;const by={};
+ S.forEach(s=>{cnt+=s.n;raw+=s.n*PWK(s.k)*(1+hb(s.j,s.k));by[s.k]=(by[s.k]||0)+s.n});
+ const main=EN_MAIN[i],ctr=Object.keys(CTR).find(k=>CTR[k]==main),share=cnt?(by[ctr]||0)/cnt:0,dev=devBase(),siege=1+FORT[i]*2*(cnt?(by.cat||0)/cnt:0),mult=dev*(1+.35*share)*siege;
+ const mine=Math.round(raw*mult),foe=Math.round(EN_POW[i]*(.9+Math.random()*.25)),win=mine>foe;
  const r=foe/Math.max(1,mine),lossT=Math.round(cnt*(win?Math.min(.6,.08+r*.4):.7)),lossFoe=win?100:Math.round(Math.min(90,mine/foe*80));
- const ks=Object.keys(by),lw=alloc(lossT,ks.map(k=>by[k]*(kb(k)==CTR[main]?1.6:1)*(kb(k)=='cat'?.6:1))),LS={};
- const tz=Object.fromEntries(ks.map(k=>[k,S.filter(x=>x.k==k&&x.h==1).reduce((a,x)=>a+x.n,0)/by[k]])),tred=0;
- ks.forEach((k,j)=>{const l=Math.min(by[k],lw[j]),d=Math.round(l*.5*(1-tred*tz[k]));LS[k]={sent:by[k],dead:d,hurt:l-d,ok:by[k]-l}});
- const lossMine=ks.reduce((a,k)=>a+LS[k].dead+LS[k].hurt,0),deadAll=ks.reduce((a,k)=>a+LS[k].dead,0),hurtAll=lossMine-deadAll;
+ const lw=alloc(lossT,S.map(s=>s.n*(s.k==CTR[main]?1.6:1)*(s.k=='cat'?.6:1))),now=Date.now();
+ const LS=S.map((s,q)=>{const l=Math.min(s.n,lw[q]),d=Math.round(l*.5);return{...s,loss:l,dead:d,hurt:l-d,ok:s.n-l}});
+ /* الجرحى للمستشفى حسب سعته، والزيادة بتموت */
+ let room=Math.max(0,hospCap()-hurtN()),lostFull=0;
+ LS.forEach(s=>{const keep=Math.min(s.hurt,room);room-=keep;lostFull+=s.hurt-keep;s.hurtIn=keep;s.dead+=s.hurt-keep;s.hurt=keep;if(keep>0)(save.hosp=save.hosp||[]).push({k:s.k,n:keep,end:now+healSec(keep)*1000});RS()[s.k]=(RS()[s.k]||0)+s.ok});
+ const deadAll=LS.reduce((a,s)=>a+s.dead,0),hurtAll=LS.reduce((a,s)=>a+s.hurt,0),okAll=cnt-deadAll-hurtAll;
  const mix=EN_MIX[i],EL=Object.keys(mix).map(k=>{const n=Math.max(1,Math.round(mix[k]*foe/PW[k])),kd=Math.round(n*lossFoe/100);return{k,n,kd,ok:n-kd}});
- {const T=troops();ks.forEach(k=>{T[k]=(T[k]||0)+LS[k].sent-LS[k].dead})}
  let stars=0,prizes={g:0,w:0,s:0,f:0};
  if(win){stars=1+(r<.7)+(r<.45);const first=!save.stars[i];save.stars[i]=Math.max(save.stars[i]||0,stars);if(i<3)save.won=Math.max(save.won,i+1);
-  const loot=1,amt=Math.round((i==3?120+stars*20:Math.round((140+i*140)*(first?1:.6)*(1+stars*.15)))*loot);for(const k in prizes)prizes[k]=amt;save.glory=(save.glory||0)+stars*(10+i*5);progress('raid');if(i<3)(save.prisoners=save.prisoners||[]).push(i)}
+  const amt=i==3?120+stars*20:Math.round((140+i*140)*(first?1:.6)*(1+stars*.15));for(const k in prizes)prizes[k]=amt;save.glory=(save.glory||0)+stars*(10+i*5);progress('raid');if(i<3)(save.prisoners=save.prisoners||[]).push(i)}
  else progress('raid');
- for(const k in prizes)save.home.res[k]=Math.min(cap(),save.home.res[k]+prizes[k]);save.home.ts=Date.now();delete save.march;persist();
- const row=(a,b,n)=>`<tr><td>${a}</td><td>${n}</td><td>${b}</td></tr>`,heroes=[...new Set(S.filter(s=>s.h>=0).map(s=>HEROES[s.h].n))].join('، ')||'بدون قائد';
- const t1=`<table class="bt"><tr><th>فئتك</th><th>أرسلت</th><th>ماتوا</th><th>جرحى</th><th>ناجين</th></tr>${ks.map(k=>`<tr><td>${nm(k)}</td><td>${LS[k].sent}</td><td class="d">${LS[k].dead}</td><td class="h">${LS[k].hurt}</td><td class="o">${LS[k].ok}</td></tr>`).join('')}<tr class="tot"><td>المجموع</td><td>${cnt}</td><td class="d">${deadAll}</td><td class="h">${hurtAll}</td><td class="o">${cnt-lossMine}</td></tr></table>`;
+ for(const k in prizes)save.home.res[k]=Math.min(cap(),save.home.res[k]+prizes[k]);save.home.ts=now;delete save.march;persist();
+ const row=(a,b,n)=>`<tr><td>${a}</td><td>${n}</td><td>${b}</td></tr>`,heroes=S.map(s=>HEROES[s.j].n).join('، ');
+ const t1=`<table class="bt"><tr><th>قائد</th><th>أرسلت</th><th>ماتوا</th><th>جرحى</th><th>ناجين</th></tr>${LS.map(s=>`<tr><td>${HEROES[s.j].n}<br><small>${U[s.k].n}</small></td><td>${s.n}</td><td class="d">${s.dead}</td><td class="h">${s.hurt}</td><td class="o">${s.ok}</td></tr>`).join('')}<tr class="tot"><td>المجموع</td><td>${cnt}</td><td class="d">${deadAll}</td><td class="h">${hurtAll}</td><td class="o">${okAll}</td></tr></table>`;
  const t2=`<table class="bt"><tr><th>العدو</th><th>عددهم</th><th>قُتلوا</th><th>نجوا</th></tr>${EL.map(e=>`<tr><td>${U[e.k].n}</td><td>${e.n}</td><td class="d">${e.kd}</td><td class="o">${e.ok}</td></tr>`).join('')}</table>`;
- const html=`<div class="rep ${win?'w':'l'}"><div class="vs"><span>قوتك<br><b>${mine}</b></span><i>⚔</i><span>${c.n}<br><b>${foe}</b></span></div><p class="sm">القادة: ${heroes}</p>${t1}${t2}<table>${row(Math.round(raw),Math.round(EN_POW[i]),'القوة الخام')}${row('+'+Math.round(hAdd),'—','قادة الخانات')}${row('×'+dev.toFixed(2),'—','تطوير مدينتك')}${row('×'+(1+.35*share).toFixed(2),'—','التكتيك ضد '+U[main].n)}${siege>1?row('×'+siege.toFixed(2),'—','تكتيك الحصار (أسوار العدو)'):''}</table><p class="sm">الجرحى (${hurtAll}) رجعوا لمدينتك. ماتوا ${deadAll}.</p>${win?`<p>${'★'.repeat(stars)+'☆'.repeat(3-stars)}<br>${c.win}<br>الغنيمة: ${resTxt(prizes)}</p>`:'<p>الغزوة فشلت. قوّي مدينتك (قلعة وعلوم وثكنة)، أو غيّر فئات الخانات ضد نوع العدو، وجرب تاني.</p>'}</div>`;
+ const html=`<div class="rep ${win?'w':'l'}"><div class="vs"><span>قوتك<br><b>${mine}</b></span><i>⚔</i><span>${c.n}<br><b>${foe}</b></span></div><p class="sm">القادة: ${heroes}</p>${t1}${t2}<table>${row(Math.round(raw),Math.round(EN_POW[i]),'القوة الخام (مع ميزة القادة)')}${row('×'+dev.toFixed(2),'—','تطوير مدينتك')}${row('×'+(1+.35*share).toFixed(2),'—','التكتيك ضد '+U[main].n)}${siege>1?row('×'+siege.toFixed(2),'—','تكتيك الحصار (أسوار العدو)'):''}</table><p class="sm">الخسائر نزلت من احتياط القلعة. الجرحى (${hurtAll}) راحوا للمستشفى وبيرجعوا لاحتياط نوعهم بعد العلاج. ماتوا ${deadAll}${lostFull?` (منهم ${lostFull} ماتوا لأن المستشفى كان ممتلئ)`:''}.</p>${win?`<p>${'★'.repeat(stars)+'☆'.repeat(3-stars)}<br>${c.win}<br>الغنيمة: ${resTxt(prizes)}</p>`:'<p>الغزوة فشلت. قوّي مدينتك ودرّب احتياط أكتر، أو غيّر قادتك ضد نوع العدو، وجرب تاني.</p>'}</div>`;
  mode='home';playing=false;over=true;msgT=0;$('#msg').textContent='';$('#end h1').textContent=win?'🏆 فوز: '+c.n:'هزيمة';$('#end p').innerHTML=html;$('#end').hidden=false;$('#menu').hidden=true;
  if(AC&&!save.mute)(win?[294,370,440,587]:[294,247,196,147]).forEach((f,j)=>tone(f,.5,.18,'triangle',j*.22))}
 function finish(win){if(over)return;over=true;const prizes={g:0,w:0,s:0,f:0};let stars=0,title,text;
@@ -896,7 +901,7 @@ const ICO=CITY.ic.map(src=>{const i=new Image();i.src=src;return i}),IC=(k,sz=30
 const PIC={};{const load=(k,src)=>{const i=new Image();i.src=src;PIC[k]=i};load('base',CITY.base);for(const k in CITY.spr)load(k,CITY.img[k])}
 const CW=CITY.w,CH=CITY.h,US=CW/29,CP=(l,d,y=0)=>[CW/2+l*US,CH/2+(d*.2955-(y-.8)*.9553)*US];
 const CTRAPS=[CP(-2.4,23.6),CP(2.4,23.6),CP(-2.8,25.9),CP(2.8,25.9)];
-const DECOR={warhall:{n:'قاعة الحرب',go:'war'},archers:{n:'معسكر الرماة',go:'army'},stables:{n:'مضمار الفروسية',go:'army'},fountain:{n:'',go:null},camel:{n:'متجر الجمل',go:'trade'},wish:{n:'دار الأمنيات',go:'wish'},forge:{n:'الحدادة',go:'forge'},jail:{n:'السجن',go:'jail'},heroes:{n:'منصة الأبطال',go:'heroes'},alliance:{n:'مقر الحلف',go:'alliance'},arena:{n:'ساحة العنقاء',go:'tasks'}};
+const DECOR={warhall:{n:'قاعة الحرب',go:'war'},archers:{n:'معسكر الرماة',go:'army'},stables:{n:'المستشفى',go:'hosp'},fountain:{n:'',go:null},camel:{n:'متجر الجمل',go:'trade'},wish:{n:'دار الأمنيات',go:'wish'},forge:{n:'الحدادة',go:'forge'},jail:{n:'السجن',go:'jail'},heroes:{n:'منصة الأبطال',go:'heroes'},alliance:{n:'مقر الحلف',go:'alliance'},arena:{n:'ساحة العنقاء',go:'tasks'}};
 let cfx=[],citySel=null;
 const zMin=()=>Math.max(VW/CW,VH/CH),zMax=()=>zMin()*3.2;
 const zoomClamp=z=>mode=='home'?clamp(z,zMin(),zMax()):clamp(z,.4,1.8);
@@ -1051,7 +1056,8 @@ function openPanel(kind){closeRadial();saveHome();const d=daily();$('#panel').hi
  if(kind=='paths'){$('#panel h1').textContent='مسار المدينة';const cur=save.path,cost=300;
   L.innerHTML=`<p>اختار اتجاه لمدينتك. مسار واحد بس، وتغييره بيكلف ${cost}🪙. المستوى التاني بيتفتح مع القلعة 4.</p>`+Object.entries(PATHS).map(([k,v])=>`<div class="item"><div style="font-size:30px">${v.e}</div><div><b>${v.n}</b>${cur==k?' ✅ مسارك'+(pRank()>1?' · المستوى 2':''):''}<br>${v.d}<br><small>المستوى 2: ${PR2[k]}</small></div>${cur==k?'':`<button data-p="${k}" class="${cur&&!can({g:cost})?'off':'red'}">${cur?'غيّر · '+cost+'🪙':'اختار'}</button>`}</div>`).join('');
   L.querySelectorAll('[data-p]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.p;if(save.path){if(!can({g:cost}))return say('محتاج '+cost+'🪙');pay({g:cost})}save.path=k;saveHome();persist();sfx('horn');say('مسارك: '+PATHS[k].n,4);openPanel('paths');ui()})}
- if(kind=='form'){$('#panel h1').textContent='تشكيل الجيش';formPanel(L)}
+ if(kind=='form'){$('#panel h1').textContent='اختيار القادة';formPanel(L)}
+ if(kind=='hosp'){$('#panel h1').textContent='المستشفى';hospPanel(L)}
  $('#panel').dataset.kind=kind;
  if(kind=='tasks'){$('#panel h1').textContent='المهام';const P=dayPts(d),got=d.chest||{};let h=`<div class="ttabs">${['المقترحة','اليومية','زيادة القوة'].map((n,i)=>`<button data-tab="${i}" class="${taskTab==i?'on':''}">${n}</button>`).join('')}</div>`;
   const row=(icon,title,p,need,rw,label,id,off)=>`<div class="item">${IC(icon,42)}<div><b>${title}</b><br>${rw}<i class="bar"><u style="width:${Math.min(100,p/need*100)}%"></u><s>${Math.min(p,need)}/${need}</s></i></div>${label?`<button data-i="${id}" class="${off?'off':'go'}">${label}</button>`:''}</div>`;
