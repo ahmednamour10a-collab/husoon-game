@@ -360,7 +360,7 @@ function unitStep(u,dt){const s=U[u.type];u.cool-=dt;u.hit-=dt;u.swing-=dt;if(u.
  if(walk(u,last?goal.x:nx,last?goal.y:ny,s.spd*(u.v||1)*(u.boost>0?1.6:1)*(buff>1?1.2:1)*(terr[Math.round(u.y)][Math.round(u.x)]==3?.7:1),dt))u.path.shift()}
 function separate(){for(let i=0;i<units.length;i++){const a=units[i];for(let j=i+1;j<units.length;j++){const b=units[j];if(a.on||b.on)continue;const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;if(d<.16&&d>1e-6){const l=Math.sqrt(d),p=(.4-l)*.06/l;
  for(const[u,s]of[[a,-1],[b,1]]){const X=u.x+dx*p*s,Y=u.y+dy*p*s,cx=Math.round(X),cy=Math.round(Y);if(inMap(cx,cy)&&!occ[cy][cx]&&walk_(cx,cy)){u.x=X;u.y=Y}}}}}}
-function economy(dt){if(mode=='home'){for(const b of blds){if(b.team||!works(b)||!B[b.type].p)continue;b.stored=Math.min(full(b),(b.stored||0)+B[b.type].amt*scaled(b)*dt/10)}return}const keep=blds.find(b=>b.type=='keep'&&!b.team);if(!keep)return;const k=centre(keep);
+function economy(dt){if(mode=='home'){for(const b of blds){if(b.team||!works(b)||!B[b.type].p)continue;b.stored=Math.min(full(b),(b.stored||0)+B[b.type].amt*scaled(b)*prodMul()*dt/10)}return}const keep=blds.find(b=>b.type=='keep'&&!b.team);if(!keep)return;const k=centre(keep);
  res.g+=dt*.9;res.w+=dt*.25;res.s+=dt*.15;res.f+=dt*.3;
  for(const b of blds){if(b.team||!B[b.type].p)continue;const c=centre(b),w=b.worker||(b.worker={x:c.x,y:c.y,st:'work',t:rnd(2,4),anim:0,face:1});
   w.moving=false;if(w.st=='work'){w.t-=dt;if(w.t<=0)w.st='go'}
@@ -714,10 +714,10 @@ function saveHome(){if(mode!='home')return;save.home={b:blds.filter(b=>!b.team&&
 function goHome(){endTut();reset(0);mode='home';
  let fresh=!save.home;if(fresh)save.home={b:[],t:[],res:{g:400,w:420,s:300,f:220},ts:Date.now()};loadHome();
  // the city keeps working while the game is closed
- {const secs=Math.min(8*3600,(Date.now()-save.home.ts)/1000);for(const b of blds)if(B[b.type].p&&works(b))b.stored=Math.min(full(b),(b.stored||0)+B[b.type].amt*scaled(b)*secs/10)}
- over=false;paintGround();cityLook();saveHome();
+ {const secs=Math.min(8*3600,(Date.now()-save.home.ts)/1000);for(const b of blds)if(B[b.type].p&&works(b))b.stored=Math.min(full(b),(b.stored||0)+B[b.type].amt*scaled(b)*prodMul()*secs/10)}
+ over=false;paintGround();cityLook();{const away=fresh?0:(Date.now()-save.home.ts)/60000;raidCheck(away)}saveHome();
  
- if(fresh||!save.tut)startTut();ui()}
+ if(fresh||!save.tut)startTut();ui();if(save.raidRep&&!save.raidSeen){setTimeout(()=>openPanel('raid'),700)}}
 function placeArmy(){units=[];const s=SIDES[side],d=DOCS[doc];sel=new Set();let i=0;
  const put=t=>{const col=i%6,row=i/6|0,[x,y]=freeNear(side==1?s.x+row*.9:s.x-2.5+col,side==1?s.y-2.5+col:s.y+row*.9),u=spawn(t,0,x,y);i++;
   u.hp*=d.hp||1;u.max=u.hp;u.v=d.v||1;if(doc=='volley'){if(t=='archer')u.r=1;if(t=='sword'||t=='knight')u.k*=.85}if(doc=='siege'&&t=='cat'){u.sg=1.4;u.hp*=.6;u.max=u.hp}u.face=-1};
@@ -759,7 +759,7 @@ setInterval(trainTick,2000);let arrNote=0;setInterval(()=>{const M=save.march;if
 let armyTab=0,trTier=1,fmCity=0,fmSlots=null;
 const mulC=(c,n)=>Object.fromEntries(Object.entries(c).map(([k,v])=>[k,Math.round(v*n)]));
 const fmtT=s=>{s=Math.max(0,Math.ceil(s));return (s/60|0)+':'+String(s%60).padStart(2,'0')};
-const costK=k=>mulC(TRC[kb(k)],TCM[kt(k)-1]),timeK=k=>TRT[kb(k)]*TTM[kt(k)-1];
+const costK=k=>mulC(TRC[kb(k)],TCM[kt(k)-1]),timeK=k=>TRT[kb(k)]*TTM[kt(k)-1]*trainMul(kb(k));
 function armyPanel(L){trainTick();const b=TRK[armyTab],k=kk(b,trTier),own=troops(),T=save.train,lock=b=='cat'&&lvl()<3,tl=lvl()<TLV[trTier-1],noB=!hasH('barracks');
  let mx=1e9;const C1=costK(k);for(const r in C1)mx=Math.min(mx,Math.floor(resH()[r]/C1[r]));mx=Math.max(0,Math.min(mx,300));
  const tabs=TRK.map((x,i)=>`<button data-tab="${i}" class="${armyTab==i?'on':''}">${U[x].n}</button>`).join('');
@@ -779,7 +779,7 @@ function armyPanel(L){trainTick();const b=TRK[armyTab],k=kk(b,trTier),own=troops
 const EN_POW=[260,480,760,380],EN_MAIN=['sword','archer','knight','sword'],PW={sword:9,archer:10,knight:13,cat:12},CTR={sword:'knight',knight:'archer',archer:'sword'};
 const EN_MIX=[{sword:.6,archer:.4},{archer:.5,sword:.3,knight:.2},{knight:.45,sword:.35,archer:.2},{sword:.5,archer:.3,knight:.2}];
 const HBS=[.05,.06,.08],SPD={sword:1,archer:1,knight:.75,cat:1.5},SLOT_L=[1,1,2,3,4];
-const PWK=k=>PW[kb(k)]*TM[kt(k)-1],slotCap=()=>30+12*lvl(),slotOpen=i=>lvl()>=SLOT_L[i];
+const PWK=k=>PW[kb(k)]*TM[kt(k)-1]*pathPow(kb(k)),slotCap=()=>30+12*lvl(),slotOpen=i=>lvl()>=SLOT_L[i];
 const tgt=i=>i==3?{x:215,y:262}:NODES[i],dist=i=>{const a=tgt(i);return Math.hypot(a.x-HOME.x,a.y-HOME.y)},kmOf=i=>Math.round(dist(i)*.85);
 const etaOf=(i,S)=>{const m=Math.max(0,...S.filter(s=>s.k&&s.n>0).map(s=>SPD[kb(s.k)]));return Math.max(8,Math.round(dist(i)/10*(m||1)))};
 const ownKeys=()=>{const o=troops(),r=[];TRK.forEach(b=>[1,2,3].forEach(t=>{const k=kk(b,t);if((o[k]||0)>0)r.push(k)}));return r};
@@ -845,7 +845,7 @@ $('#again').textContent='ارجع لمدينتك';$('#again').onclick=goHome;
 $('#info').onclick=()=>{if(alert_){look(alert_.x+.5,alert_.y+.5,cam.z);alert_=null}};
 /* ----- castle levels: they open new choices, never stronger troops ----- */
 const lvl=()=>save.castle||1;
-const cap=()=>1500+1000*blds.reduce((a,b)=>a+(!b.team&&b.type=='store'?b.lv||1:0),0);
+const cap=()=>Math.round((1500+1000*blds.reduce((a,b)=>a+(!b.team&&b.type=='store'?b.lv||1:0),0))*capMul());
 const NEED={market:2,store:2,gate:2,oil:2,tower:3,science:3};
 const LEVELS=[null,null,
  {c:{w:200,s:150},req:'ابني مزرعة وحطّاب ومحجر وثكنة',ok:()=>['farm','camp','quarry','barracks'].every(has),open:'السوق، المخزن، خنادق النار، المناجم، وتطوير المباني'},
@@ -870,15 +870,15 @@ function cityWalls(){const L=lvl();
 function clearCity(){for(let x=18;x<=31;x++){for(let y=31;y<34;y++)terr[y][x]=1}for(let y=16;y<=30;y++)for(let x=16;x<=31;x++)terr[y][x]=(x>=19&&x<=30&&y>=19&&y<=30)?0:(terr[y][x]>1?1:terr[y][x])}
 const scaled=b=>1+.25*((b.lv||1)-1);
 function openPlot(i){const p=PLOTS[i],b=plotB(p),d=B[p.t];$('#panel').hidden=false;$('#panel h1').textContent=d.n+(b&&UPGRADABLE.includes(p.t)?' · مستوى '+b.lv:'');
- const row=(text,label,off)=>`<div class="item">${ico('build',34)}<div>${text}</div>${label?`<button data-i="0" class="${off?'off':'red'}">${label}</button>`:''}</div>`;
+ const row=(text,label,off)=>`<div class="item">${ico('build',34)}<div>${text}${p.t=='store'?'<br>🛡️ بيحمي '+guard()+' من كل مورد من الغارات':''}</div>${label?`<button data-i="0" class="${off?'off':'red'}">${label}</button>`:''}</div>`;
  let h;if(lvl()<p.L)h=row('<b>'+ABOUT[p.t]+'</b><br>🔒 بيتفتح مع القلعة مستوى '+p.L);
  else if(!b)h=row('<b>'+ABOUT[p.t]+'</b><br>التكلفة: '+resTxt(d.c),'ابني',!can(d.c));
  else if(b.until)h=row('<b>'+ABOUT[p.t]+'</b><br>🔨 فاضل '+clock(b.until-Date.now()));
  else if(!UPGRADABLE.includes(p.t))h=row('<b>'+ABOUT[p.t]+'</b><br>شغال.');
  else if(b.lv>=lvl())h=row('<b>'+ABOUT[p.t]+'</b><br>عشان تطوره أكتر لازم تطور القلعة الأول.');
  else h=row('<b>المستوى '+(b.lv+1)+'</b><br>'+ABOUT[p.t]+' أكتر<br>التكلفة: '+resTxt(upPrice(b)),'طوّر',!can(upPrice(b)));
- $('#list').innerHTML=h;const bt=$('#list [data-i]');if(bt)bt.onclick=()=>{const now=plotB(p),price=now?upPrice(now):d.c;if(!can(price))return;if(busy().length>=BUILDERS){$('#panel').hidden=true;return say('البنّائين الاتنين مشغولين')}pay(price);
-  if(now){progress('up');now.isUp=1;now.until=Date.now()+now.lv*30000}else{const n=add(p.t,p.x,p.y,0);n.lv=1;n.until=Date.now()+8000}
+ $('#list').innerHTML=h;const bt=$('#list [data-i]');if(bt)bt.onclick=()=>{const now=plotB(p),price=now?upPrice(now):d.c;if(!can(price))return;if(busy().length>=BN()){$('#panel').hidden=true;return say('كل البنّائين مشغولين')}pay(price);
+  if(now){progress('up');now.isUp=1;now.until=Date.now()+Math.round(now.lv*30000*buildMul())}else{const n=add(p.t,p.x,p.y,0);n.lv=1;n.until=Date.now()+Math.round(8000*buildMul())}
   progress('build');sfx('build');cityFx(p.t);$('#panel').hidden=true;saveHome();say('البنّا بدأ في '+d.n,3);ui()}}
 function openTrap(i){const p=TRAPS[i];if(lvl()<2)return say('خنادق النار بتتفتح مع القلعة مستوى ٢');if(traps.some(f=>f.x==p.x&&f.y==p.y))return say('الخندق جاهز');if(!can(B.oil.c))return say('محتاج '+resTxt(B.oil.c));pay(B.oil.c);traps.push({x:p.x,y:p.y,burn:0});sfx('build');saveHome();ui()}
 function cityTap(sx,sy){if(mode=='home')return pictureTap(sx,sy);const b=tileB(sx,sy),[x,y]=screenToTile(sx,sy);closeRadial();
@@ -932,7 +932,7 @@ function drawCity(dt){const t=performance.now()/1000;g.setTransform(1,0,0,1,0,0)
   if(b&&b.until){tag(q[0],q[1]-q[2]*.55,'🔨 '+clock(b.until-Date.now()),k*1.1,'#ffd34d')}
   if(nm)tag(q[0],y,nm,k*.85);
   if(id=='wish'&&!daily().wished){const yy=q[3]+q[2]*.34+Math.sin(t*3)*4,R=23*k,im=ICO[10];ell(q[0],yy,R,R,'#f4e6c0');g.strokeStyle='#b9842c';g.lineWidth=4;g.beginPath();g.arc(q[0],yy,R,0,7);g.stroke();if(im.complete)g.drawImage(im,q[0]-R*.75,yy-R*.75,R*1.5,R*1.5)}
-  const can_=b&&!b.until&&UPGRADABLE.includes(id)&&b.lv<lvl()&&can(upPrice(b))&&busy().length<BUILDERS;
+  const can_=b&&!b.until&&UPGRADABLE.includes(id)&&b.lv<lvl()&&can(upPrice(b))&&busy().length<BN();
   if(can_){const yy=y-4+Math.sin(t*5)*4,xx=q[0]+66*k;poly('#ffd34d',[[xx-13,yy],[xx,yy-18],[xx+13,yy],[xx+5,yy],[xx+5,yy+13],[xx-5,yy+13],[xx-5,yy]])}
   if(b&&!b.until&&B[id].p&&b.stored>=B[id].amt){const[x,by]=bubbleAt(b),yy=by+Math.sin(t*3+q[0])*7,R=30*k;poly('#f4e6c0',[[x-R*.35,yy+R*.8],[x,yy+R*1.45],[x+R*.35,yy+R*.8]]);ell(x,yy,R,R,'#f4e6c0');g.strokeStyle='#b9842c';g.lineWidth=4;g.beginPath();g.arc(x,yy,R,0,7);g.stroke();g.font=`${32*k}px system-ui`;g.fillStyle='#000';g.textAlign='center';g.fillText(RES[B[id].p],x,yy+11*k)}}
  for(const f of cfx){f.l-=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;g.globalAlpha=clamp(f.l/f.m*1.6,0,1);if(f.text){g.font=`bold ${24*k}px system-ui`;g.textAlign='center';g.lineWidth=5;g.strokeStyle='#000c';g.strokeText(f.text,f.x,f.y);g.fillStyle='#ffe9a8';g.fillText(f.text,f.x,f.y)}else{f.vy+=240*dt;ell(f.x,f.y,f.r,f.r,f.c)}}g.globalAlpha=1;cfx=cfx.filter(f=>f.l>0);
@@ -951,7 +951,22 @@ function pictureTap(sx,sy){tapAt=performance.now();const x=(sx-VW/2)/cam.z+cam.x
  sfx('build');if(id=='keep')return openPanel('castle');if(DECOR[id])return openPanel(DECOR[id].go);
  const i=PLOTS.findIndex(p=>p.t==id),b=plotB(PLOTS[i]);if(!b)return openPlot(i);if(B[id].p&&!b.until&&b.stored>=B[id].amt)collect(b);citySel=id;return openRadial(b)}
 /* ----- builders and harvest ----- */
-const BUILDERS=2,busy=()=>blds.filter(b=>!b.team&&b.until);
+const BN=()=>2+(save.b3?1:0),busy=()=>blds.filter(b=>!b.team&&b.until);
+/* ----- city paths, builders limit, warehouse and raids ----- */
+const PATHS={cav:{n:'الفرسان والمشاة',e:'🐎',d:'سيّاف وفارس: قوة +10٪، وتدريبهم أسرع 25٪'},arch:{n:'الرماة والحصار',e:'🏹',d:'رامي ومنجنيق: قوة +10٪، وتدريبهم أسرع 25٪'},eco:{n:'الازدهار',e:'💰',d:'إنتاج المباني +15٪، والقوافل أسرع 25٪'},build:{n:'العمران',e:'🏗️',d:'البناء والترقية أسرع 25٪، والمخزن +25٪ سعة وحماية +20٪'}};
+const PR2={cav:'قوة +18٪ وتدريب أسرع 35٪',arch:'قوة +18٪ وتدريب أسرع 35٪',eco:'إنتاج +30٪ وقوافل أسرع 35٪',build:'بناء أسرع 40٪، مخزن +50٪ سعة وحماية +40٪'};
+const pRank=()=>save.path?(lvl()>=4?2:1):0,PV=[0,.10,.18];
+const inP=b=>(save.path=='cav'&&(b=='sword'||b=='knight'))||(save.path=='arch'&&(b=='archer'||b=='cat'));
+const pathPow=b=>inP(b)?1+PV[pRank()]:1,trainMul=b=>inP(b)?(pRank()>1?.65:.75):1;
+const prodMul=()=>save.path=='eco'?1+[0,.15,.3][pRank()]:1,carMul=()=>save.path=='eco'?(pRank()>1?.65:.75):1;
+const buildMul=()=>save.path=='build'?[1,.75,.6][pRank()]:1,capMul=()=>save.path=='build'?[1,1.25,1.5][pRank()]:1,guardMul=()=>save.path=='build'?[1,1.2,1.4][pRank()]:1;
+const storeLv=()=>{const b=blds.find(x=>!x.team&&x.type=='store');return b&&!(b.until&&!b.isUp)?(b.lv||1):0};
+const guard=()=>Math.round((150+500*storeLv())*guardMul());
+function buyBuilder(){if(save.b3)return;if(lvl()<2)return say('العامل التالت بيتفتح مع القلعة مستوى ٢');if(!can({g:250}))return say('محتاج 250🪙');pay({g:250});save.b3=1;saveHome();sfx('horn');say('وصل عامل تالت!',4);ui()}
+function raidCheck(away){if(lvl()<2||!save.tut)return null;const now=Date.now();if(now-(save.lastRaid||0)<30*60000||away<20||Math.random()>Math.min(.8,away/150))return null;
+ const tw=blds.filter(b=>!b.team&&b.type=='tower').length,rate=Math.max(.1,.3-.025*tw),pr=guard(),lost={},safe={};
+ for(const k in res){const l=Math.floor(Math.max(0,res[k]-pr)*rate);res[k]-=l;lost[k]=l;safe[k]=Math.min(res[k],pr)}
+ save.lastRaid=now;save.raidSeen=0;save.raidRep={lost,rate:Math.round(rate*100),pr,tw};return save.raidRep}
 const clock=ms=>{const v=Math.max(0,Math.ceil(ms/1000));return(v/60|0)+':'+String(v%60).padStart(2,'0')};
 const full=b=>Math.round(B[b.type].amt*scaled(b)*30);
 function works(b){if(b.until){if(Date.now()>=b.until){b.until=0;if(b.isUp){b.lv++;b.isUp=0}say(B[b.type].n+' خلص!',3);cityFx(b.type,'جاهز!');sfx('build');puff(b.x+.5,b.y+.5,'#ffd34d',18,30,1.2);saveHome()}return false}return true}
@@ -961,7 +976,7 @@ function cityOverlay(){if(mode!='home')return;const t=performance.now()/1000;g.t
   if(b.until){const p=iso(b.x+1,b.y+1,92);for(const[a,d]of[[0,0],[2,0],[2,2],[0,2]])line('#8a5a2c',3,...iso(b.x+a,b.y+d),...iso(b.x+a,b.y+d,44));line('#a8743f',3,...iso(b.x,b.y+2,28),...iso(b.x+2,b.y+2,28),...iso(b.x+2,b.y,28));
    g.fillStyle='#24120aee';g.fillRect(p[0]-28,p[1]-11,56,21);g.strokeStyle='#ffd34d';g.lineWidth=1.5;g.strokeRect(p[0]-28,p[1]-11,56,21);g.fillStyle='#fff';g.font='bold 13px system-ui';g.fillText('🔨 '+clock(b.until-Date.now()),p[0],p[1]+4);continue}
   if(UPGRADABLE.includes(b.type)){g.fillStyle='#24120a';g.fillRect(c[0]-13,c[1]+26,26,17);g.strokeStyle='#ffd34d';g.lineWidth=1.5;g.strokeRect(c[0]-13,c[1]+26,26,17);g.fillStyle='#fff';g.font='bold 12px system-ui';g.fillText(b.lv||1,c[0],c[1]+39);
-   if(b.lv<lvl()&&can(upPrice(b))&&busy().length<BUILDERS){const y=c[1]+34+Math.sin(t*5)*2;poly('#ffd34d',[[c[0]+15,y],[c[0]+23,y-11],[c[0]+31,y],[c[0]+26,y],[c[0]+26,y+8],[c[0]+20,y+8],[c[0]+20,y]])}}
+   if(b.lv<lvl()&&can(upPrice(b))&&busy().length<BN()){const y=c[1]+34+Math.sin(t*5)*2;poly('#ffd34d',[[c[0]+15,y],[c[0]+23,y-11],[c[0]+31,y],[c[0]+26,y],[c[0]+26,y+8],[c[0]+20,y+8],[c[0]+20,y]])}}
   const k=B[b.type].p;if(k&&b.stored>=B[b.type].amt){const p=iso(b.x+1,b.y+1,100),y=p[1]+Math.sin(t*3+b.x)*4;poly('#f4e6c0',[[p[0]-7,y+13],[p[0],y+25],[p[0]+7,y+13]]);ell(p[0],y,19,19,'#f4e6c0');g.strokeStyle='#b9842c';g.lineWidth=2.5;g.beginPath();g.arc(p[0],y,19,0,7);g.stroke();g.font='20px system-ui';g.fillStyle='#000';g.fillText(RES[k],p[0],y+7)}}}
 let radialB=null;
 function closeRadial(){radialB=null;citySel=null;$('#radial').hidden=true}
@@ -1007,6 +1022,10 @@ function openPanel(kind){closeRadial();saveHome();const d=daily();$('#panel').hi
   L.querySelectorAll('.hcard[data-i]').forEach(b=>b.onclick=e=>{e.stopPropagation();heroSel=+b.dataset.i;openPanel('heroes')});
   L.querySelectorAll('[data-pick]').forEach(b=>b.onclick=e=>{e.stopPropagation();const i=+b.dataset.pick;if(lvl()<HNEED[i])return;save.hero=i;persist();openPanel('heroes')})}
  if(kind=='army'){$('#panel h1').textContent='الجيش';armyPanel(L)}
+ if(kind=='raid'){const R=save.raidRep;$('#panel h1').textContent='غارة قطاع طرق!';if(R){const tot=Object.values(R.lost).reduce((a,b)=>a+b,0);L.innerHTML=`<div class="item" style="flex-direction:column;align-items:stretch"><b>${tot?'نهبوا من مخزنك: '+resTxt(R.lost):'حاولوا ينهبوا بس المخزن حماك كله!'}</b><p>🛡️ المخزن حمى ${R.pr} من كل مورد.<br>🗼 الأبراج (${R.tw}) نزلت نسبة النهب لـ ${R.rate}٪.<br>الإنتاج اللي لسه بالمباني ما انسرق.</p></div><p>كل ما طوّرت المخزن وبنيت أبراج أكتر، خسرت أقل. وكل ما صرفت مواردك بدل ما تكدسها، ما في شي ينسرق.</p>`;save.raidSeen=1;persist()}}
+ if(kind=='paths'){$('#panel h1').textContent='مسار المدينة';const cur=save.path,cost=300;
+  L.innerHTML=`<p>اختار اتجاه لمدينتك. مسار واحد بس، وتغييره بيكلف ${cost}🪙. المستوى التاني بيتفتح مع القلعة 4.</p>`+Object.entries(PATHS).map(([k,v])=>`<div class="item"><div style="font-size:30px">${v.e}</div><div><b>${v.n}</b>${cur==k?' ✅ مسارك'+(pRank()>1?' · المستوى 2':''):''}<br>${v.d}<br><small>المستوى 2: ${PR2[k]}</small></div>${cur==k?'':`<button data-p="${k}" class="${cur&&!can({g:cost})?'off':'red'}">${cur?'غيّر · '+cost+'🪙':'اختار'}</button>`}</div>`).join('');
+  L.querySelectorAll('[data-p]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.p;if(save.path){if(!can({g:cost}))return say('محتاج '+cost+'🪙');pay({g:cost})}save.path=k;saveHome();persist();sfx('horn');say('مسارك: '+PATHS[k].n,4);openPanel('paths');ui()})}
  if(kind=='form'){$('#panel h1').textContent='تشكيل الجيش';formPanel(L)}
  if(kind=='armyOLD'){L.innerHTML=['sword','archer','knight','cat'].map(k=>item('army',U[k].n,'دم '+U[k].hp+' · ضرب '+U[k].dmg+' · '+COSTP[k]+' نقاط · '+{sword:'قوي على الفرسان',archer:'يضرب من بعيد',knight:'يصيد الرماة والمناجيق',cat:'يهد المباني'}[k])).join('')+'<p>بتشكّل جيشك قبل كل غزوة، بنفس النقاط لكل اللاعبين.</p>'}
  $('#panel').dataset.kind=kind;
@@ -1054,7 +1073,7 @@ function mine(i){const m=MINES[i],c=$('#card'),G=save.gather;if(lvl()<2){c.inner
  if(G&&G.i==i){const left=Math.ceil((G.end-Date.now())/1000);if(left>0){c.innerHTML=`<p><b>${m.n}</b> · القافلة هترجع بعد ${left/60|0}:${String(left%60).padStart(2,'0')}</p>`;setTimeout(()=>{if(!$('#menu').hidden&&save.gather&&c.textContent.includes(m.n))mine(i)},1000)}
    else{c.innerHTML=`<p>القافلة وصلت: ${resTxt(m.rw)}</p><button class="red" id="send">استلم</button>`;$('#send').onclick=()=>{give(m.rw);delete save.gather;persist();showMenu()}}return}
  if(G){c.innerHTML='<p>القافلة مشغولة في منجم تاني.</p>';return}
- c.innerHTML=`<p><b>${m.n}</b> · ${resTxt(m.rw)} بعد ${m.min} دقايق</p><button class="red" id="send">ابعت قافلة</button>`;$('#send').onclick=()=>{save.gather={i,end:Date.now()+m.min*60000};persist();showMenu();mine(i)}}
+ c.innerHTML=`<p><b>${m.n}</b> · ${resTxt(m.rw)} بعد ${Math.round(m.min*carMul()*10)/10} دقايق</p><button class="red" id="send">ابعت قافلة</button>`;$('#send').onclick=()=>{save.gather={i,end:Date.now()+Math.round(m.min*carMul()*60000)};persist();showMenu();mine(i)}}
 function runMarch(){const M=save.march;if(!M)return;marching=true;const n=tgt(M.i),c=CITIES[M.i],km=kmOf(M.i);let lastT=0;
  $('#story').hidden=true;
  (function move(){if(!marching||!save.march)return;const now=Date.now(),k=Math.max(0,Math.min(1,(now-M.t0)/(M.end-M.t0)));
@@ -1070,14 +1089,14 @@ const NEWS=['📢 الجواسيس: واحة النخيل أبراجها قلي�
 function chrome_(){const home=mode=='home'&&playing;{const tk=$('#ticker'),n=NEWS[(Date.now()/7000|0)%NEWS.length];tk.hidden=!home;if(tk.dataset.h!=n){tk.textContent=n;tk.dataset.h=n}}for(const id of['#profile','#side','#side2','#glory'])$(id).hidden=!home;document.body.classList.toggle('home',home);$('#mini').style.display=home?'none':'';$('#info').style.display=home?'none':'';
  if(!home){$('#quest').hidden=true;closeRadial();return}const h=HEROES[hero()],c=['#0f5c48','#4a2a6a','#7a3a12'][hero()],g_=save.glory||0;
  const p=`<svg width="52" height="52" viewBox="0 0 48 48"><rect width="48" height="48" rx="8" fill="${c}"/><path d="M10 48q2-13 14-13t14 13z" fill="#7a1f2b"/><ellipse cx="24" cy="25" rx="10" ry="12" fill="#d9a372"/><path d="M14 27q2 14 10 14t10-14q-4 6-10 6t-10-6z" fill="#3b2314"/><path d="M12 19q0-13 12-13t12 13q-12-6-24 0z" fill="#f4ead2"/><path d="M13 16q11-6 22 0" stroke="#b9842c" stroke-width="2" fill="none"/><circle cx="24" cy="11" r="3" fill="#2f86c9"/><circle cx="20" cy="24" r="1.4" fill="#24120a"/><circle cx="28" cy="24" r="1.4" fill="#24120a"/></svg><b>${h.n}</b>`;
- const jobs=busy(),ham=[0,1].map(i=>`<button class="round" data-s="builder${i}">${IC(9,28)}${jobs[i]?clock(jobs[i].until-Date.now()):'فاضي'}</button>`).join('');
+ const jobs=busy(),ham=Array.from({length:BN()},(_,i)=>i).map(i=>`<button class="round" data-s="builder${i}">${IC(9,28)}${jobs[i]?clock(jobs[i].until-Date.now()):'فاضي'}</button>`).join('')+(!save.b3&&lvl()>=2?`<button class="round small" data-s="b3">+عامل 250🪙</button>`:'');
  const q=ham+`<button class="round" data-s="castle">${IC(13,30)}قلعة ${lvl()}${LEVELS[lvl()+1]&&LEVELS[lvl()+1].ok()&&can(LEVELS[lvl()+1].c)?'<i class="dot"></i>':''}</button>`;
  const ev=(k,ic,n,dot)=>`<button class="round" data-s="${k}">${IC(ic,34)}${n}${dot?'<i class="dot"></i>':''}</button>`;
- const q2=ev('tasks',1,'مهام',claimable())+ev('wish',10,'هدية',!daily().wished)+ev('trade',2,'التاجر')+ev('jail',11,'الأسرى',(save.prisoners||[]).length)+`<button class="round small" data-s="mute">${save.mute?'🔇':'🔊'}</button>`;
+ const q2=ev('tasks',1,'مهام',claimable())+ev('wish',10,'هدية',!daily().wished)+ev('trade',2,'التاجر')+(lvl()>=2?ev('paths',13,'المسار',!save.path):'')+ev('jail',11,'الأسرى',(save.prisoners||[]).length)+`<button class="round small" data-s="mute">${save.mute?'🔇':'🔊'}</button>`;
  const gl=`⚔️ المجد ${g_} · ${g_<50?'أمير':g_<150?'ملك':'سلطان'}`;
  for(const[id,html]of[['#profile',p],['#side',q],['#side2',q2],['#glory',gl]]){const el=$(id);if(el.dataset.h!=html){el.innerHTML=html;el.dataset.h=html}}}
 $('#side2').onclick=$('#profile').onclick=e=>{const b=e.target.closest('button');if(!b)return openPanel('heroes');if(b.dataset.s=='mute'){save.mute=!save.mute;persist();ui()}else openPanel(b.dataset.s)};
-$('#side').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.s;if(k.startsWith('builder')){const j=busy()[+k.slice(7)];if(j){const c=centre(j);look(c.x+.5,c.y+.5,cam.z);openRadial(j)}else say('البنّا فاضي. دوس على مبنى وطوّره',3)}else openPanel(k)};
+$('#side').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.s;if(k=='b3')return buyBuilder();if(k.startsWith('builder')){const j=busy()[+k.slice(7)];if(j){const c=centre(j);look(c.x+.5,c.y+.5,cam.z);openRadial(j)}else say('البنّا فاضي. دوس على مبنى وطوّره',3)}else openPanel(k)};
 function showStory(i){const c=CITIES[i];$('#menu').hidden=true;$('#story').hidden=false;$('#story h1').textContent=c.n;$('#storyText').textContent=c.story;
  $('#goals').innerHTML=i==3?'★ اقضي على المعسكر':'★ اهدم قصر العدو<br>★ خلّص في أقل من '+c.fast/120+' دقيقة<br>★ رجّع ٤٠٪ من جيشك سالم';
  $('#go').textContent='شكّل جيشك';$('#go').onclick=()=>openFormation(i);$('#back').onclick=()=>{$('#story').hidden=true;showMenu()}}
