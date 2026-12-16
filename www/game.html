@@ -184,6 +184,7 @@ if((save.hv||0)<5){const old=!!(save.troops||save.fm||save.home),TMo=[1,1.8,2.9]
    if(save.march&&save.march.slots){save.march.slots.forEach(s=>{if(s.k)addT(s.k,s.n)});delete save.march;save.migNote='جيشك اللي كان ماشي رجع للقلعة بعد التحديث. تقدر تسيّره من جديد.'}}
   else for(const k in D)rs[k]=D[k];
   save.rsv=rs;delete save.troops;delete save.fm;save.team=[1,3,0];save.hosp=[];save.hl=1;save.hv=5}
+if((save.hv||0)<6){const o={};[1,3,6].forEach(j=>o[j]=1);if(save.hero!=null&&save.hero>=0)o[save.hero]=1;for(const k in (save.hr||{}))if(save.hr[k]>0)o[k]=1;(save.team||[]).forEach(j=>o[j]=1);save.own=o;save.med=save.med||{};save.gear=save.gear||{};save.team=(save.team||[]).filter(j=>o[j]);if(!save.team.length)save.team=[1,3,6].slice();save.hv=6}
 const persist=()=>{try{localStorage.husoon=JSON.stringify(save)}catch(e){}};
 
 const UP={steel:{n:'🗡️ أسلحة دمشقية',d:'+8% ضرب المشاة والفرسان'},bows:{n:'🏹 أقواس أقوى',d:'+8% ضرب الرماة'},walls:{n:'🧱 حجر متين',d:'+12% صلابة أسوارك وأبراجك'},eco:{n:'🌾 عمال مهرة',d:'+8% إنتاج'}};
@@ -768,7 +769,7 @@ const canR=c=>Object.entries(c).every(([k,v])=>resH()[k]>=v),payR=c=>{Object.ent
 const RS=()=>save.rsv||(save.rsv={sword:15,archer:10,knight:4,cat:0});
 const hl=()=>save.hl||1,HL_MAX=5;
 /* مؤقت: السعة وسرعة العلاج بتتغير لما نجيب أرقام من ألعاب مرجعية */
-const hospCap=()=>40*hl(),hospSpeed=()=>1+.25*(hl()-1),hospUpCost=()=>({w:150*hl(),s:120*hl(),g:80*hl()}),healSec=n=>Math.max(60,n*8)/hospSpeed();
+const hospCap=()=>PQ('hospCapPerLevel')*hl(),hospSpeed=()=>1+PQ('hospSpeedPerLevel')*(hl()-1),hospUpCost=()=>{const u=PQ('hospUpCost');return{w:u.w*hl(),s:u.s*hl(),g:u.g*hl()}},healSec=n=>Math.max(60,n*8)/hospSpeed();
 const hurtN=()=>(save.hosp||[]).reduce((a,b)=>a+b.n,0);
 function hospTick(){const now=Date.now();let ch=false;save.hosp=(save.hosp||[]).filter(b=>{if(now>=b.end){RS()[b.k]=(RS()[b.k]||0)+b.n;ch=true;return false}return true});if(ch)persist();return ch}
 function trainTick(){let ch=hospTick();const T=save.train;if(T&&Date.now()>=T.end){RS()[T.k]=(RS()[T.k]||0)+T.n;delete save.train;persist();ch=true}return ch}
@@ -797,20 +798,19 @@ function hospPanel(L){trainTick();const H=save.hosp||[],mxl=hl()>=HL_MAX,nxt=hos
  L.querySelectorAll('[data-heal]').forEach(x=>x.onclick=e=>{e.stopPropagation();const b=(save.hosp||[])[+x.dataset.heal];if(!b)return;const g=Math.ceil(b.n/4);if(resH().g<g)return say('الذهب مش كفاية');payR({g});b.end=0;trainTick();hospPanel(L)});
  const u=L.querySelector('[data-hup]');if(u)u.onclick=e=>{e.stopPropagation();if(lvl()<hl()+1)return say('رقّي القلعة الأول');if(!can(nxt))return say('الموارد مش كفاية');pay(nxt);save.hl=hl()+1;saveHome();persist();sfx('horn');hospPanel(L);ui()}}
 /* ---- فريق القادة: كل قائد بيتملى جيشه من احتياط نوعه ---- */
-const hcap=j=>HEROES[j].s>=4?80:60; /* مؤقت: الجودة والهلالات بتنضاف بالدورة الجاية */
 const EN_POW=[340,1150,3200,650],FORT=[0,.25,.45,0],EN_MAIN=['sword','archer','knight','sword'],PW={sword:10,archer:11,knight:16,cat:15},CTR={sword:'knight',knight:'archer',archer:'sword'};
 const EN_MIX=[{sword:.6,archer:.4},{archer:.5,sword:.3,knight:.2},{knight:.45,sword:.35,archer:.2},{sword:.5,archer:.3,knight:.2}];
 const SPD={sword:1,archer:1,knight:.75,cat:1.5};
 const PWK=k=>PW[k]*pathPow(k);
 const tgt=i=>i==3?{x:215,y:262}:NODES[i],dist=i=>{const a=tgt(i);return Math.hypot(a.x-HOME.x,a.y-HOME.y)},kmOf=i=>Math.round(dist(i)*.85);
 const etaOf=(i,S)=>{const m=Math.max(0,...S.filter(s=>s.n>0).map(s=>SPD[s.k]));return Math.max(8,Math.round(dist(i)/10*(m||1)))};
-const teamOf=()=>{const t=(save.team||[]).filter(j=>j>=0&&j<HEROES.length);const u=[];t.forEach(j=>{if(!u.includes(j))u.push(j)});return u.slice(0,5)};
+const teamOf=()=>{const t=(save.team||[]).filter(j=>j>=0&&j<HEROES.length&&own(j));const u=[];t.forEach(j=>{if(!u.includes(j))u.push(j)});return u.slice(0,5)};
 function allot(team){const pool={...RS()};return team.map(j=>{const k=HEROES[j].u,n=Math.max(0,Math.min(hcap(j),pool[k]||0));pool[k]=(pool[k]||0)-n;return{j,k,n}})}
 function openFormation(i){fmCity=i;city=i;$('#story').hidden=true;$('#menu').hidden=true;openPanel('form')}
 function formPanel(L){const c=CITIES[fmCity];save.team=teamOf();const T=save.team,A=allot(T);
- const cards=HEROES.map((h,j)=>{const on=T.includes(j),a=on?A[T.indexOf(j)]:null,hv=HERO_AV(j);return `<button data-tj="${j}" class="hcard ${on?'on':''}">${hv}<em>${on?(a.n?a.n+'/'+hcap(j):'⛔'):hcap(j)}</em><small>${'★'.repeat(h.s)} ${UN[h.u]}</small><b>${h.n}</b></button>`}).join('');
+ const cards=HEROES.map((h,j)=>({h,j})).filter(o=>own(o.j)).map(({h,j})=>{const on=T.includes(j),a=on?A[T.indexOf(j)]:null,hv=HERO_AV(j);return `<button data-tj="${j}" class="hcard ${on?'on':''}">${hv}<em>${on?(a.n?a.n+'/'+hcap(j):'⛔'):hcap(j)}</em><small>${'★'.repeat(h.s)} ${UN[h.u]}</small><b>${h.n}</b></button>`}).join('');
  const go=A.filter(a=>a.n>0),no=A.filter(a=>!a.n);
- L.innerHTML=`<p class="fhint">اختار القادة اللي بيطلعوا (حتى 5، أي نوع). كل قائد بيتملى جيشه لحاله من احتياط نوعه بحد حمولته: 3 نجوم 60 جندي، 4 نجوم 80 (مؤقت). انت ما بتوزّع جنود.<br>أغلب جيش <b>${c.n}</b>: ${nm(EN_MAIN[fmCity])}</p><p class="sm">احتياط القلعة: ${rsvLine()}</p><div class="hgrid">${cards}</div>${no.map(a=>`<p class="sm" style="color:#ff9a8a">⛔ ${HEROES[a.j].n} ما بيطلع: ما في احتياط ${U[a.k].n} بالقلعة. درّب ${U[a.k].n} من الثكنة.</p>`).join('')}<p id="fsum"></p><button class="red" id="atk">⚔️ سيّر الجيش</button>`;
+ L.innerHTML=`<p class="fhint">اختار القادة اللي بيطلعوا (حتى 5، أي نوع). كل قائد بيتملى جيشه لحاله من احتياط نوعه بحد حمولته: الحمولة بتتحدد بالنجوم وجودة الكرت والهلالات. انت ما بتوزّع جنود.<br>أغلب جيش <b>${c.n}</b>: ${nm(EN_MAIN[fmCity])}</p><p class="sm">احتياط القلعة: ${rsvLine()}</p><div class="hgrid">${cards}</div>${no.map(a=>`<p class="sm" style="color:#ff9a8a">⛔ ${HEROES[a.j].n} ما بيطلع: ما في احتياط ${U[a.k].n} بالقلعة. درّب ${U[a.k].n} من الثكنة.</p>`).join('')}<p id="fsum"></p><button class="red" id="atk">⚔️ سيّر الجيش</button>`;
  const n=go.reduce((a,s)=>a+s.n,0);let raw=0;go.forEach(s=>{raw+=s.n*PWK(s.k)*(1+hb(s.j,s.k))});
  L.querySelector('#fsum').innerHTML=go.length?`جنود: <b>${n}</b> · قوة تقريبية: <b>${Math.round(raw*devBase())}</b><br>🧭 ${kmOf(fmCity)} كم · وصول بعد <b>${fmtT(etaOf(fmCity,go))}</b>`:(T.length?'ولا قائد من اللي اخترتهم عنده احتياط.':'اختار قائد واحد على الأقل.');
  L.querySelector('#atk').classList.toggle('off',!go.length);
@@ -830,7 +830,7 @@ function autoBattle(M){const i=M.i,c=CITIES[i],S=M.slots;let cnt=0,raw=0;const b
  LS.forEach(s=>{const keep=Math.min(s.hurt,room);room-=keep;lostFull+=s.hurt-keep;s.hurtIn=keep;s.dead+=s.hurt-keep;s.hurt=keep;if(keep>0)(save.hosp=save.hosp||[]).push({k:s.k,n:keep,end:now+healSec(keep)*1000});RS()[s.k]=(RS()[s.k]||0)+s.ok});
  const deadAll=LS.reduce((a,s)=>a+s.dead,0),hurtAll=LS.reduce((a,s)=>a+s.hurt,0),okAll=cnt-deadAll-hurtAll;
  const mix=EN_MIX[i],EL=Object.keys(mix).map(k=>{const n=Math.max(1,Math.round(mix[k]*foe/PW[k])),kd=Math.round(n*lossFoe/100);return{k,n,kd,ok:n-kd}});
- let stars=0,prizes={g:0,w:0,s:0,f:0};
+ let stars=0,prizes={g:0,w:0,s:0,f:0};const mj=S[Math.random()*S.length|0].j;giveMedal(mj,PQ('raidMedal'));
  if(win){stars=1+(r<.7)+(r<.45);const first=!save.stars[i];save.stars[i]=Math.max(save.stars[i]||0,stars);if(i<3)save.won=Math.max(save.won,i+1);
   const amt=i==3?120+stars*20:Math.round((140+i*140)*(first?1:.6)*(1+stars*.15));for(const k in prizes)prizes[k]=amt;save.glory=(save.glory||0)+stars*(10+i*5);progress('raid');if(i<3)(save.prisoners=save.prisoners||[]).push(i)}
  else progress('raid');
@@ -838,7 +838,7 @@ function autoBattle(M){const i=M.i,c=CITIES[i],S=M.slots;let cnt=0,raw=0;const b
  const row=(a,b,n)=>`<tr><td>${a}</td><td>${n}</td><td>${b}</td></tr>`,heroes=S.map(s=>HEROES[s.j].n).join('، ');
  const t1=`<table class="bt"><tr><th>قائد</th><th>أرسلت</th><th>ماتوا</th><th>جرحى</th><th>ناجين</th></tr>${LS.map(s=>`<tr><td>${HEROES[s.j].n}<br><small>${U[s.k].n}</small></td><td>${s.n}</td><td class="d">${s.dead}</td><td class="h">${s.hurt}</td><td class="o">${s.ok}</td></tr>`).join('')}<tr class="tot"><td>المجموع</td><td>${cnt}</td><td class="d">${deadAll}</td><td class="h">${hurtAll}</td><td class="o">${okAll}</td></tr></table>`;
  const t2=`<table class="bt"><tr><th>العدو</th><th>عددهم</th><th>قُتلوا</th><th>نجوا</th></tr>${EL.map(e=>`<tr><td>${U[e.k].n}</td><td>${e.n}</td><td class="d">${e.kd}</td><td class="o">${e.ok}</td></tr>`).join('')}</table>`;
- const html=`<div class="rep ${win?'w':'l'}"><div class="vs"><span>قوتك<br><b>${mine}</b></span><i>⚔</i><span>${c.n}<br><b>${foe}</b></span></div><p class="sm">القادة: ${heroes}</p>${t1}${t2}<table>${row(Math.round(raw),Math.round(EN_POW[i]),'القوة الخام (مع ميزة القادة)')}${row('×'+dev.toFixed(2),'—','تطوير مدينتك')}${row('×'+(1+.35*share).toFixed(2),'—','التكتيك ضد '+U[main].n)}${siege>1?row('×'+siege.toFixed(2),'—','تكتيك الحصار (أسوار العدو)'):''}</table><p class="sm">الخسائر نزلت من احتياط القلعة. الجرحى (${hurtAll}) راحوا للمستشفى وبيرجعوا لاحتياط نوعهم بعد العلاج. ماتوا ${deadAll}${lostFull?` (منهم ${lostFull} ماتوا لأن المستشفى كان ممتلئ)`:''}.</p>${win?`<p>${'★'.repeat(stars)+'☆'.repeat(3-stars)}<br>${c.win}<br>الغنيمة: ${resTxt(prizes)}</p>`:'<p>الغزوة فشلت. قوّي مدينتك ودرّب احتياط أكتر، أو غيّر قادتك ضد نوع العدو، وجرب تاني.</p>'}</div>`;
+ const html=`<div class="rep ${win?'w':'l'}"><div class="vs"><span>قوتك<br><b>${mine}</b></span><i>⚔</i><span>${c.n}<br><b>${foe}</b></span></div><p class="sm">القادة: ${heroes}</p>${t1}${t2}<table>${row(Math.round(raw),Math.round(EN_POW[i]),'القوة الخام (مع ميزة القادة)')}${row('×'+dev.toFixed(2),'—','تطوير مدينتك')}${row('×'+(1+.35*share).toFixed(2),'—','التكتيك ضد '+U[main].n)}${siege>1?row('×'+siege.toFixed(2),'—','تكتيك الحصار (أسوار العدو)'):''}</table><p class="sm">🏅 ميدالية ${HEROES[mj].n} (واحد من القادة اللي قاتلوا).</p><p class="sm">الخسائر نزلت من احتياط القلعة. الجرحى (${hurtAll}) راحوا للمستشفى وبيرجعوا لاحتياط نوعهم بعد العلاج. ماتوا ${deadAll}${lostFull?` (منهم ${lostFull} ماتوا لأن المستشفى كان ممتلئ)`:''}.</p>${win?`<p>${'★'.repeat(stars)+'☆'.repeat(3-stars)}<br>${c.win}<br>الغنيمة: ${resTxt(prizes)}</p>`:'<p>الغزوة فشلت. قوّي مدينتك ودرّب احتياط أكتر، أو غيّر قادتك ضد نوع العدو، وجرب تاني.</p>'}</div>`;
  mode='home';playing=false;over=true;msgT=0;$('#msg').textContent='';$('#end h1').textContent=win?'🏆 فوز: '+c.n:'هزيمة';$('#end p').innerHTML=html;$('#end').hidden=false;$('#menu').hidden=true;
  if(AC&&!save.mute)(win?[294,370,440,587]:[294,247,196,147]).forEach((f,j)=>tone(f,.5,.18,'triangle',j*.22))}
 function finish(win){if(over)return;over=true;const prizes={g:0,w:0,s:0,f:0};let stars=0,title,text;
@@ -1019,12 +1019,37 @@ const HEROES=[
  {n:'الأشرف خليل',t:'فاتح عكا',u:'cat',s:3},
  {n:'طورغوت ريس',t:'قائد البحر',u:'archer',s:3}];
 const UN={sword:'مشاة',archer:'رماة',knight:'فرسان',cat:'عجلات'};
-const HRK=j=>(save.hr||{})[j]||0,hrMax=()=>5,knF=()=>1,sp=(j,b)=>b;
-/* مؤقت: نسب القوة تتبدل لما نوصل لنظام المهارات */
-const hb=(j,k)=>k&&kb(k)==HEROES[j].u?(HEROES[j].s==4?.06:.04)+.015*HRK(j):0;
-const hrCost=j=>{const r=HRK(j)+1,m=r*HEROES[j].s;return{g:40*m,w:60*m,s:40*m}};
+/* ===== جدول الأسعار والأرقام المركزي =====
+   src: 'أحمد' = رقم حدده أحمد بنفسه · 'مؤقت' = ما إله مصدر من ألعاب مرجعية لسا، بيتبدل لما نوثّقه */
+const PRICES={
+ unlock:{v:10,src:'أحمد'},
+ crescent:{v:[5,8,12,18,25],src:'أحمد'},
+ capBase:{v:{3:60,4:80},src:'أحمد'},
+ quality:{v:[1,1.15,1.3,1.5,1.75],src:'أحمد'},
+ capPerCrescent:{v:.04,src:'أحمد'},
+ setBonus:{v:.10,src:'أحمد'},
+ raidMedal:{v:1,src:'أحمد'},
+ gearCost:{f:(p,s)=>({g:60*p*(s-1),w:80*p*(s-1),s:60*p*(s-1)}),src:'مؤقت'},
+ heroBonus:{v:{3:.04,4:.06},src:'مؤقت'},
+ crescentBonus:{v:.015,src:'مؤقت'},
+ hospCapPerLevel:{v:40,src:'مؤقت'},
+ hospSpeedPerLevel:{v:.25,src:'مؤقت'},
+ hospUpCost:{v:{w:150,s:120,g:80},src:'مؤقت'},
+ healFastDiv:{v:4,src:'مؤقت'},
+ training:{v:TRC,src:'مؤقت'},
+ trainTime:{v:TRT,src:'مؤقت'}};
+const PQ=k=>PRICES[k].v;
+const QN=['عادي','متوسط','متقدم','أسطوري','خارق'],QC=['#b9c0c9','#4fae5a','#3b82d6','#9b5de5','#e0b030'],QCN=['فضي','أخضر','أزرق','بنفسجي','ذهبي'],GEAR=['خوذة','درع','سلاح','حزام','حذاء'];
+const STARTERS=[1,3,6]; /* مؤقت لحد السحب: يعقوب المنصور (مشاة)، الغزنوي (رماة)، شيركوه (فرسان) */
+const own=j=>!!(save.own&&save.own[j]),HRK=j=>(save.hr||{})[j]||0,MED=j=>(save.med||{})[j]||0,GP=j=>(save.gear||{})[j]||0,QI=j=>Math.min(4,GP(j)),setOK=j=>GP(j)>=5;
+const hrMax=()=>5,knF=()=>1,sp=(j,b)=>b;
+const hcapN=(j,g,c)=>Math.round(PQ('capBase')[HEROES[j].s]*PQ('quality')[Math.min(4,g)]*(1+PQ('capPerCrescent')*c));
+const hcap=j=>hcapN(j,GP(j),HRK(j));
+const hb=(j,k)=>k&&kb(k)==HEROES[j].u?PQ('heroBonus')[HEROES[j].s]+PQ('crescentBonus')*HRK(j):0; /* مؤقت: بتتبدل بالمهارات التاريخية */
+const hrCost=j=>PQ('crescent')[HRK(j)];
 const moons=j=>[1,2,3,4,5].map(i=>`<span style="color:${i<=HRK(j)?'#ffd24a':'#5b4a2a'};font-size:17px">☾</span>`).join('');
-const hero=()=>save.hero||0;
+const hero=()=>own(save.hero)?save.hero:(HEROES.findIndex((h,j)=>own(j)));
+function giveMedal(j,n){save.med=save.med||{};save.med[j]=(save.med[j]||0)+n;persist()}
 function ico(k,sz=24){const P={city:'<path d="M3 21V9h3V6h3v3h2V4h2v5h2V6h3v3h3v12h-7v-5a2 2 0 0 0-4 0v5z" fill="#e8c57e"/>',world:'<circle cx="12" cy="12" r="9" fill="#2f7f9e"/><path d="M5 8l5-3 3 3-2 3-4-1zM13 13l5-1 1 4-4 4-3-4z" fill="#c9b060"/>',
  hero:'<path d="M12 2l5 8v3H7v-3z" fill="#ffd34d"/><path d="M7 13h10l-1 5-4 4-4-4z" fill="#dca877"/><path d="M9 17l3 5 3-5z" fill="#3b2314"/>',army:'<path d="M4 3l13 13-2 2L2 5V3zM20 3L7 16l2 2L22 5V3z" fill="#dfe6ee"/><path d="M5 15l4 4-3 3-4-4zM19 15l-4 4 3 3 4-4z" fill="#e0a83a"/>',
  task:'<path d="M5 3h14v18H5z" fill="#efe0b8"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#7a4a1c" stroke-width="1.8"/>',build:'<path d="M3 8l6-5 6 5-2 2-2-2v13H7V8L5 10z" fill="#c9ced6"/><path d="M14 11h7v4h-7z" fill="#a8743f"/>',
@@ -1044,11 +1069,20 @@ function openPanel(kind){closeRadial();saveHome();const d=daily();$('#panel').hi
  const item=(icon,title,text,btnText,id,off)=>`<div class="item">${ico(icon,34)}<div><b>${title}</b><br>${text}</div>${btnText?`<button data-i="${id}" class="${off?'off':'red'}">${btnText}</button>`:''}</div>`;
  if(kind=='castle'){$('#panel h1').textContent='القلعة · مستوى '+lvl();const N_=LEVELS[lvl()+1];L.innerHTML=N_?item('city','المستوى '+(lvl()+1),'بيفتح: '+N_.open+'<br>الشرط: '+N_.req+(N_.ok()?' ✅':'')+'<br>التكلفة: '+resTxt(N_.c),'رقّي',0,!(N_.ok()&&can(N_.c))):'<p>قلعتك وصلت أعلى مستوى.</p>';L.innerHTML+='<p>الترقية بتفتح اختيارات جديدة، مش جنود أقوى.</p>'}
  if(kind=='heroes'){$('#panel h1').textContent='القادة';const sel=heroSel>=0?heroSel:hero();heroSel=sel;
-  const av=(i)=>{const C={sword:'#0f5c48',archer:'#1d4a7a',knight:'#6a1f2b',cat:'#7a3a12'}[HEROES[i].u],T=['#f4ead2','#e9e0f2','#c9402b','#dfe6ee','#2b2b2b','#e8d9a8','#8a2a2a','#cfd8e6'][i%8],sk=['#d9a372','#e6b98e','#c58d5c','#d1a177'][i%4];return `<svg viewBox="0 0 48 48" width="100%" style="display:block"><rect width="48" height="48" fill="${C}"/><path d="M6 48q3-14 18-14t18 14z" fill="#7a1f2b"/><ellipse cx="24" cy="25" rx="9" ry="11" fill="${sk}"/><path d="M15 28q1 12 9 12t9-12q-4 5-9 5t-9-5z" fill="#3b2314"/><path d="M12 20q0-14 12-14t12 14q-12-6-24 0z" fill="${T}"/><path d="M13 17q11-6 22 0" stroke="#b9842c" stroke-width="2" fill="none"/><circle cx="24" cy="11" r="2.6" fill="#2f86c9"/><circle cx="20.5" cy="24" r="1.3" fill="#24120a"/><circle cx="27.5" cy="24" r="1.3" fill="#24120a"/></svg>`};
-  const cards=HEROES.map((h,i)=>`<button data-i="${i}" class="hcard ${sel==i?'on':''} ${hero()==i?'cur':''}">${av(i)}<small>${'★'.repeat(h.s)}</small><b>${h.n}</b></button>`).join('');
-  const h=HEROES[sel];
-  L.innerHTML=`<div class="hgrid">${cards}</div><div class="hdet"><div class="hav">${av(sel)}</div><div><b>${h.n} · ${h.t}</b> <span style="color:#b9842c">${'★'.repeat(h.s)}</span><br>نوع الوحدة: <b>${UN[h.u]}</b><br>${moons(sel)} <small>+${(hb(sel,h.u)*100).toFixed(1).replace('.0','')}٪ قوة لخانته لما تكون خانته ${UN[h.u]}</small><br><button data-pick="${sel}" class="${hero()==sel?'off':'red'}">${hero()==sel?'القائد الحالي':'اختار هالقائد'}</button></div></div><div class="item"><div><b>ترقية القائد · هلال ${HRK(sel)+1}</b><br>${HRK(sel)>=hrMax()?'الهلالات كاملة':resTxt(hrCost(sel))}<br><small>كل هلال +1.5٪ قوة لخانته</small></div>${HRK(sel)>=hrMax()?'':`<button data-up="${sel}" class="${can(hrCost(sel))?'red':'off'}">رقّي</button>`}</div><p>قادة اللعبة أبطال تاريخيون حقيقيون. ميزة كل قائد وطريقة الحصول عليه بيجوا بالمراحل الجاية.</p>`;
-  L.querySelectorAll('[data-up]').forEach(b=>b.onclick=e=>{e.stopPropagation();const j=+b.dataset.up;if(!can(hrCost(j))||HRK(j)>=hrMax())return say('الموارد مش كفاية');pay(hrCost(j));(save.hr=save.hr||{})[j]=HRK(j)+1;saveHome();persist();sfx('horn');openPanel('heroes');ui()});
+  const medal=(j,sz)=>`<span class="medal" style="display:inline-block;width:${sz}px;height:${sz}px;border-radius:50%;overflow:hidden;border:2px solid #e0b030;vertical-align:middle;background:#222">${HERO_AV(j)}</span>`;
+  const cards=HEROES.map((h,i)=>{const o=own(i);return `<button data-i="${i}" class="hcard ${sel==i?'on':''} ${hero()==i?'cur':''}" style="border:2px solid ${o?QC[QI(i)]:'#4a3a2a'}"><span style="${o?'':'filter:grayscale(1) brightness(.55);display:block'}">${HERO_AV(i)}</span><em>${o?hcap(i):MED(i)+'/'+PQ('unlock')}</em><small>${'★'.repeat(h.s)} ${UN[h.u]}</small><b>${h.n}</b></button>`}).join('');
+  const h=HEROES[sel],o=own(sel),m=MED(sel),c=HRK(sel),g=GP(sel),q=QI(sel),nxtCres=c<hrMax()?hrCost(sel):0;
+  const gcost=g<5?PRICES.gearCost.f(g+1,h.s):null;
+  let det=`<div class="hdet"><div class="hav" style="border:3px solid ${QC[q]}">${HERO_AV(sel)}</div><div><b>${h.n} · ${h.t}</b> <span style="color:#b9842c">${'★'.repeat(h.s)}</span><br>النوع: <b>${UN[h.u]}</b> · الجودة: <b style="color:${QC[q]}">${QN[q]}</b> (${QCN[q]})<br>${moons(sel)}${o?'':' <small>(مقفول)</small>'}<br>الحمولة: <b>${o?hcap(sel):hcapN(sel,0,0)}</b> جندي${o&&setOK(sel)?'<br>🛡️ الطقم كامل: +10٪ قوة المهارة (بتفعل مع المهارات)':''}`;
+  det+=`<br>${medal(sel,28)} ميداليات ${h.n}: <b>${m}</b></div></div>`;
+  if(!o)det+=`<div class="item"><div><b>فتح القائد</b><br>${PQ('unlock')} ميدالية من ميدالياته${m>=PQ('unlock')?'':' (عندك '+m+')'}</div><button data-unlock="${sel}" class="${m>=PQ('unlock')?'red':'off'}">افتح</button></div>`;
+  else{det+=`<div class="item"><div><b>الهلال ${c+1}${c>=hrMax()?' — كاملة':''}</b><br>${c>=hrMax()?'الهلالات الخمسة كاملة':nxtCres+' ميدالية من ميدالياته (عندك '+m+')'}<br><small>الهلالات هي مستوى المهارة، وكل هلال +4٪ حمولة</small></div>${c>=hrMax()?'':`<button data-cres="${sel}" class="${m>=nxtCres?'red':'off'}">رقّي</button>`}</div>`;
+   det+=`<div class="item" style="flex-direction:column;align-items:stretch"><b>العتاد · ${g}/5 قطع</b><p>${GEAR.map((n,i)=>`<span style="color:${i<g?'#ffd24a':'#8a7a5a'}">${i<g?'✔':'○'} ${n}</span>`).join(' · ')}</p><p><small>كل قطعة بترقّي درجة الكرت: عادي ← متوسط ← متقدم ← أسطوري ← خارق. القطعة الخامسة بتكمل الطقم وبتعطي +10٪ قوة مهارة.</small></p>${gcost?`<button data-gear="${sel}" class="${can(gcost)?'red':'off'}">اصنع ${GEAR[g]} · ${resTxt(gcost)}${g<4?' → '+QN[g+1]+' (حمولة '+hcapN(sel,g+1,c)+')':' → طقم كامل'}</button>`:'<p>الطقم كامل.</p>'}</div>`;
+   det+=`<button data-pick="${sel}" class="${hero()==sel?'off':''}">${hero()==sel?'القائد المعروض':'اعرضه بالبروفايل'}</button>`}
+  L.innerHTML=`<div class="hgrid">${cards}</div>${det}<p class="sm">القادة بيتفتحوا بميدالياتهم. بعد كل غزوة واحد من القادة اللي قاتلوا بياخد ميدالية من ميدالياته. أرقام الفتح والهلالات من أحمد؛ تكلفة العتاد ومزايا الهلال مؤقتة.</p>`;
+  L.querySelectorAll('[data-unlock]').forEach(b=>b.onclick=e=>{e.stopPropagation();const j=+b.dataset.unlock;if(MED(j)<PQ('unlock'))return say('محتاج '+PQ('unlock')+' ميداليات');save.med[j]-=PQ('unlock');(save.own=save.own||{})[j]=1;persist();sfx('horn');say('انفتح القائد: '+HEROES[j].n,4);openPanel('heroes');ui()});
+  L.querySelectorAll('[data-cres]').forEach(b=>b.onclick=e=>{e.stopPropagation();const j=+b.dataset.cres;if(HRK(j)>=hrMax()||MED(j)<hrCost(j))return say('الميداليات مش كفاية');save.med[j]-=hrCost(j);(save.hr=save.hr||{})[j]=HRK(j)+1;persist();sfx('horn');openPanel('heroes')});
+  L.querySelectorAll('[data-gear]').forEach(b=>b.onclick=e=>{e.stopPropagation();const j=+b.dataset.gear,gg=GP(j);if(gg>=5)return;const cs=PRICES.gearCost.f(gg+1,HEROES[j].s);if(!can(cs))return say('الموارد مش كفاية');pay(cs);(save.gear=save.gear||{})[j]=gg+1;saveHome();persist();sfx('horn');openPanel('heroes');ui()});
   L.querySelectorAll('.hcard[data-i]').forEach(b=>b.onclick=e=>{e.stopPropagation();heroSel=+b.dataset.i;openPanel('heroes')});
   L.querySelectorAll('[data-pick]').forEach(b=>b.onclick=e=>{e.stopPropagation();save.hero=+b.dataset.pick;persist();openPanel('heroes')})}
  if(kind=='army'){$('#panel h1').textContent='الجيش';armyPanel(L)}
