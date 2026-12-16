@@ -123,7 +123,9 @@ button.on{background:linear-gradient(#b99443,#6d511a)!important;color:#1a1208!im
 body.home #tabs.nav button:first-child .ic{background:radial-gradient(#4a3b2a,#17110b)!important;border-color:#c9a45a!important}
 #tabs.nav,#bar{background:linear-gradient(#1c150e,#0b0805)!important;border-top:1px solid #8a6d38!important}
 .screen h1{color:#ecd08a!important}
-input[type=range]{direction:ltr}</style>
+input[type=range]{direction:ltr}.slot{flex-direction:column;align-items:stretch!important;gap:6px!important}.slot .sh{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.slot select{flex:1;min-width:90px;background:#1b130c;color:#e5d3a4;border:1px solid #6e5530;border-radius:6px;padding:5px;font-family:inherit;font-size:13px}.slot .sl{display:flex;gap:8px;align-items:center;direction:ltr}.slot .sl input{flex:1}.slot .sl span{min-width:28px;text-align:center;font-weight:700;color:#ffd24a}.slot .sl em{font-style:normal;color:#9d8758;font-size:12px}.slot.lk{opacity:.55;font-size:13px}#list .fhint{width:min(380px,100%);font-size:12.5px;color:#c9b27a;margin:0 0 4px}#fsum{width:min(380px,100%);margin:6px 0}
+.rep .bt{font-size:12px}.rep .bt th{color:#c9a45a;font-weight:500;padding:3px;border-bottom:1px solid #6a4a22}.rep .bt td.d{color:#e86a5a}.rep .bt td.h{color:#e6b04a}.rep .bt td.o{color:#7fd18a}.rep .bt tr.tot td{border-top:1px solid #8a6230;font-weight:700}.rep .sm{font-size:12px;color:#c9b27a;margin:4px 0}
+</style>
 <div id="app">
 <canvas id="c"></canvas>
 <div class="panel" id="top"></div>
@@ -746,50 +748,87 @@ function startDefend(){saveHome();reset(0);mode='defend';loadHome();waveT=40;let
 
 
 const TRK=['sword','archer','knight','cat'],TRC={sword:{f:10,w:8},archer:{f:8,w:12},knight:{f:18,g:10},cat:{w:25,s:12,g:8}},TRT={sword:6,archer:6,knight:12,cat:20},TRD={sword:'مشاة: خط دفاع صلب، بيوقف الفرسان',archer:'رماة: ضرب من بعيد، بيضربوا المشاة',knight:'فرسان: سرعة وصيد، بيصيدوا الرماة',cat:'عجلات: بتهد الأسوار والأبراج'};
+const TM=[1,1.7,2.6],TCM=[1,1.8,3.2],TTM=[1,1.5,2.2],TLV=[1,3,5],RN=['','','II','III'];
+const kb=k=>k.replace(/[23]$/,''),kt=k=>/2$/.test(k)?2:/3$/.test(k)?3:1,kk=(b,t)=>t>1?b+t:b;
+const nm=k=>U[kb(k)].n+(kt(k)>1?' '+RN[kt(k)]:'');
 const hasH=t=>save.home.b.some(b=>b[0]==t),resH=()=>mode=='home'?res:save.home.res;
 const canR=c=>Object.entries(c).every(([k,v])=>resH()[k]>=v),payR=c=>{Object.entries(c).forEach(([k,v])=>resH()[k]-=v);if(mode=='home')saveHome();else persist()};
 function troops(){if(!save.troops)save.troops={sword:15,archer:10,knight:4,cat:0};return save.troops}
-function trainTick(){const T=save.train;if(T&&Date.now()>=T.end){troops()[T.k]+=T.n;delete save.train;persist();return true}return false}
-setInterval(trainTick,2000);
-let armyTab=0,fmCity=0,fmSel=null;
-const mulC=(c,n)=>Object.fromEntries(Object.entries(c).map(([k,v])=>[k,v*n]));
+function trainTick(){const T=save.train;if(T&&Date.now()>=T.end){const o=troops();o[T.k]=(o[T.k]||0)+T.n;delete save.train;persist();return true}return false}
+setInterval(trainTick,2000);let arrNote=0;setInterval(()=>{const M=save.march;if(M&&Date.now()>=M.end&&mode=='home'&&playing&&!arrNote){arrNote=1;say('🚩 جيشك وصل! افتح الخريطة لتشوف المعركة',6)}if(!M)arrNote=0},3000);
+let armyTab=0,trTier=1,fmCity=0,fmSlots=null;
+const mulC=(c,n)=>Object.fromEntries(Object.entries(c).map(([k,v])=>[k,Math.round(v*n)]));
 const fmtT=s=>{s=Math.max(0,Math.ceil(s));return (s/60|0)+':'+String(s%60).padStart(2,'0')};
-function armyPanel(L){trainTick();const k=TRK[armyTab],own=troops(),T=save.train,lock=k=='cat'&&lvl()<3,noB=!hasH('barracks');
- let mx=1e9;for(const r in TRC[k])mx=Math.min(mx,Math.floor(resH()[r]/TRC[k][r]));mx=Math.max(0,Math.min(mx,300));
+const costK=k=>mulC(TRC[kb(k)],TCM[kt(k)-1]),timeK=k=>TRT[kb(k)]*TTM[kt(k)-1];
+function armyPanel(L){trainTick();const b=TRK[armyTab],k=kk(b,trTier),own=troops(),T=save.train,lock=b=='cat'&&lvl()<3,tl=lvl()<TLV[trTier-1],noB=!hasH('barracks');
+ let mx=1e9;const C1=costK(k);for(const r in C1)mx=Math.min(mx,Math.floor(resH()[r]/C1[r]));mx=Math.max(0,Math.min(mx,300));
  const tabs=TRK.map((x,i)=>`<button data-tab="${i}" class="${armyTab==i?'on':''}">${U[x].n}</button>`).join('');
- const busy=T?`<p>⏳ تدريب ${T.n} ${U[T.k].n} · باقي ${fmtT((T.end-Date.now())/1000)}</p><button data-fast="1" class="red">إنهاء فوراً · ${Math.ceil((T.end-Date.now())/10000)}🪙</button>`:'';
- L.innerHTML=`<div class="ttabs">${tabs}</div><div class="item" style="flex-direction:column;align-items:stretch"><div style="display:flex;gap:10px;align-items:center">${ico('army',44)}<div><b>${U[k].n}</b> · عندك ${own[k]}<br>${TRD[k]}<br>دم ${U[k].hp} · ضرب ${U[k].dmg}</div></div>
- ${lock?'<p>بتتفتح مع القلعة مستوى 3.</p>':noB?'<p>ابني ثكنة بمدينتك الأول.</p>':T?busy:`<label style="margin-top:8px;display:block">الكمية: <b id="qv">${Math.min(10,mx)}</b></label><input type="range" id="qs" min="0" max="${mx}" value="${Math.min(10,mx)}" style="width:100%;accent-color:#caa24c"><p id="qc"></p><div style="display:flex;gap:8px"><button class="red" id="tr">تدريب</button><button id="trf">فوراً</button></div>`}</div>
- <p>إجمالي جنودك: ${TRK.reduce((a,x)=>a+own[x],0)} · الثكنة بتتدرب جيش واحد كل مرة.</p>`;
- L.querySelectorAll('[data-tab]').forEach(b=>b.onclick=e=>{e.stopPropagation();armyTab=+b.dataset.tab;armyPanel(L)});
+ const tt=[1,2,3].map(t=>`<button data-tier="${t}" class="${trTier==t?'on':''}">${t==1?'I':RN[t]}${lvl()<TLV[t-1]?' 🔒':''}</button>`).join('');
+ const busy=T?`<p>⏳ تدريب ${T.n} ${nm(T.k)} · باقي ${fmtT((T.end-Date.now())/1000)}</p><button data-fast="1" class="red">إنهاء فوراً · ${Math.ceil((T.end-Date.now())/10000)}🪙</button>`:'';
+ const mine=TRK.map(x=>[1,2,3].map(t=>({k:kk(x,t),n:own[kk(x,t)]||0})).filter(o=>o.n)).flat().map(o=>`${nm(o.k)} ${o.n}`).join(' · ');
+ L.innerHTML=`<div class="ttabs">${tabs}</div><div class="ttabs" style="margin-top:4px">${tt}</div><div class="item" style="flex-direction:column;align-items:stretch"><div style="display:flex;gap:10px;align-items:center">${ico('army',44)}<div><b>${nm(k)}</b> · عندك ${own[k]||0}<br>${TRD[b]}<br>دم ${Math.round(U[b].hp*TM[trTier-1])} · ضرب ${Math.round(U[b].dmg*TM[trTier-1])} · قوة ${Math.round(PW[b]*TM[trTier-1]*10)/10}</div></div>
+ ${lock?'<p>بتتفتح مع القلعة مستوى 3.</p>':tl?`<p>المستوى ${RN[trTier]} بيتفتح مع القلعة مستوى ${TLV[trTier-1]}.</p>`:noB?'<p>ابني ثكنة بمدينتك الأول.</p>':T?busy:`<label style="margin-top:8px;display:block">الكمية: <b id="qv">${Math.min(10,mx)}</b></label><input type="range" id="qs" min="0" max="${mx}" value="${Math.min(10,mx)}" style="width:100%;accent-color:#caa24c"><p id="qc"></p><div style="display:flex;gap:8px"><button class="red" id="tr">تدريب</button><button id="trf">فوراً</button></div>`}</div>
+ <p>جنودك: ${mine||'ما في'}<br>الثكنة بتتدرب جيش واحد كل مرة.</p>`;
+ L.querySelectorAll('[data-tab]').forEach(x=>x.onclick=e=>{e.stopPropagation();armyTab=+x.dataset.tab;armyPanel(L)});
+ L.querySelectorAll('[data-tier]').forEach(x=>x.onclick=e=>{e.stopPropagation();trTier=+x.dataset.tier;armyPanel(L)});
  const f=L.querySelector('[data-fast]');if(f)f.onclick=()=>{const g=Math.ceil((T.end-Date.now())/10000);if(resH().g<g){say('الذهب مش كفاية');return}payR({g});T.end=0;trainTick();armyPanel(L)};
- const qs=L.querySelector('#qs');if(qs){const up=()=>{const n=+qs.value,c=mulC(TRC[k],n);L.querySelector('#qv').textContent=n;L.querySelector('#qc').textContent='التكلفة: '+resTxt(c)+' · الوقت: '+fmtT(n*TRT[k]);L.querySelector('#tr').classList.toggle('off',!n);L.querySelector('#trf').classList.toggle('off',!n)};qs.oninput=up;up();
-  L.querySelector('#tr').onclick=()=>{const n=+qs.value;if(!n)return;payR(mulC(TRC[k],n));save.train={k,n,end:Date.now()+n*TRT[k]*1000};persist();progress('train');armyPanel(L)};
-  L.querySelector('#trf').onclick=()=>{const n=+qs.value;if(!n)return;const g=Math.ceil(n*TRT[k]/10);if(resH().g<g){say('الذهب مش كفاية للتسريع');return}payR({...mulC(TRC[k],n),g});troops()[k]+=n;persist();armyPanel(L)}}}
-function openFormation(i){fmCity=i;city=i;const own=troops();fmSel={};TRK.forEach(k=>fmSel[k]=own[k]);$('#story').hidden=true;$('#menu').hidden=true;openPanel('form')}
-function formPanel(L){const c=CITIES[fmCity],own=troops(),h=HEROES[hero()];
- const calc=()=>{let n=0,raw=0;TRK.forEach(k=>{n+=fmSel[k];raw+=fmSel[k]*PW[k]});return[n,Math.round(raw*devBonus())]};
- L.innerHTML=`<div class="item">${ico('hero',34)}<div><b>القائد: ${h.n}</b><br>${h.t} · ${h.d}</div><button data-hero="1">غيّر</button></div>
- <div class="item" style="flex-direction:column;align-items:stretch"><b>${c.n} · ${c.d}</b>${TRK.map(k=>`<label style="margin-top:8px;display:block">${U[k].n} <b id="v_${k}">${fmSel[k]}</b> / ${own[k]}</label><input type="range" data-k="${k}" min="0" max="${own[k]}" value="${fmSel[k]}" style="width:100%;accent-color:#caa24c" ${own[k]?'':'disabled'}>`).join('')}
- <p id="fsum"></p></div><button class="red" id="atk">⚔️ اهجم</button><p>الخسائر بتنخصم من جنودك (جزء بيرجع جرحى). درّب أكتر من تاب الجيش.</p>`;
- const up=()=>{const[n,p]=calc();L.querySelector('#fsum').innerHTML=`عدد الجنود: <b>${n}</b> · القوة التقريبية: <b>${p}</b>`;L.querySelector('#atk').classList.toggle('off',!n)};
- L.querySelectorAll('[data-k]').forEach(r=>r.oninput=()=>{fmSel[r.dataset.k]=+r.value;L.querySelector('#v_'+r.dataset.k).textContent=r.value;up()});up();
- L.querySelector('[data-hero]').onclick=()=>openPanel('heroes');
- L.querySelector('#atk').onclick=()=>{if(!calc()[0]){say('اختار جنود');return}save.army={...fmSel};persist();$('#panel').hidden=true;autoBattle()}}
+ const qs=L.querySelector('#qs');if(qs){const up=()=>{const n=+qs.value,c=mulC(C1,n);L.querySelector('#qv').textContent=n;L.querySelector('#qc').textContent='التكلفة: '+resTxt(c)+' · الوقت: '+fmtT(n*timeK(k));L.querySelector('#tr').classList.toggle('off',!n);L.querySelector('#trf').classList.toggle('off',!n)};qs.oninput=up;up();
+  L.querySelector('#tr').onclick=()=>{const n=+qs.value;if(!n)return;payR(mulC(C1,n));save.train={k,n,end:Date.now()+n*timeK(k)*1000};persist();progress('train');armyPanel(L)};
+  L.querySelector('#trf').onclick=()=>{const n=+qs.value;if(!n)return;const g=Math.ceil(n*timeK(k)/10);if(resH().g<g){say('الذهب مش كفاية للتسريع');return}payR({...mulC(C1,n),g});troops()[k]=(troops()[k]||0)+n;persist();armyPanel(L)}}}
+/* ----- formation: 5 slots, each one = a hero (optional) + one troop group ----- */
 const EN_POW=[260,480,760,380],EN_MAIN=['sword','archer','knight','sword'],PW={sword:9,archer:10,knight:13,cat:12},CTR={sword:'knight',knight:'archer',archer:'sword'};
-function devBonus(){let b=1+.04*lvl();if(hasH('science'))b+=.06;if(hasH('barracks'))b+=.05;if(hasH('store'))b+=.03;if(hero()==2)b+=.05;if(hero()==1)b+=.04;if(hero()==0)b+=.03;return b}
-function autoBattle(){const i=city,c=CITIES[i],A=save.army||army;let cnt=0,raw=0;for(const k in A){cnt+=A[k]||0;raw+=(A[k]||0)*(PW[k]||0)}
- const main=EN_MAIN[i],ctr=Object.keys(CTR).find(k=>CTR[k]==main),share=cnt?((A[ctr]||0)/cnt):0,dev=devBonus(),mult=dev*(1+.35*share);
- const mine=Math.round(raw*mult),foe=Math.round(EN_POW[i]*(.9+Math.random()*.25)),win=mine>foe;
- const r=foe/Math.max(1,mine),lossMine=Math.round(cnt*(win?Math.min(.75,.12+r*.55):.85)),lossFoe=win?100:Math.round(Math.min(90,mine/foe*80));
- let stars=0,prizes={g:0,w:0,s:0,f:0},html='';{const T=troops(),part=cnt?lossMine/cnt:0;TRK.forEach(k=>{const d=Math.round((A[k]||0)*part*.6);T[k]=Math.max(0,T[k]-d)})}
+const EN_MIX=[{sword:.6,archer:.4},{archer:.5,sword:.3,knight:.2},{knight:.45,sword:.35,archer:.2},{sword:.5,archer:.3,knight:.2}];
+const HBS=[.05,.06,.08],SPD={sword:1,archer:1,knight:.75,cat:1.5},SLOT_L=[1,1,2,3,4];
+const PWK=k=>PW[kb(k)]*TM[kt(k)-1],slotCap=()=>30+12*lvl(),slotOpen=i=>lvl()>=SLOT_L[i];
+const tgt=i=>i==3?{x:215,y:262}:NODES[i],dist=i=>{const a=tgt(i);return Math.hypot(a.x-HOME.x,a.y-HOME.y)},kmOf=i=>Math.round(dist(i)*.85);
+const etaOf=(i,S)=>{const m=Math.max(0,...S.filter(s=>s.k&&s.n>0).map(s=>SPD[kb(s.k)]));return Math.max(8,Math.round(dist(i)/10*(m||1)))};
+const ownKeys=()=>{const o=troops(),r=[];TRK.forEach(b=>[1,2,3].forEach(t=>{const k=kk(b,t);if((o[k]||0)>0)r.push(k)}));return r};
+function fmFix(){const own=troops(),S=[];const old=save.fm||[];for(let i=0;i<5;i++)S.push(old[i]?{...old[i]}:{k:null,n:0,h:-1});
+ const used={},hu={};S.forEach((s,i)=>{if(!slotOpen(i)){s.k=null;s.n=0;s.h=-1;return}if(s.h>=0&&(lvl()<HNEED[s.h]||hu[s.h]))s.h=-1;if(s.h>=0)hu[s.h]=1;
+  if(s.k){const room=(own[s.k]||0)-(used[s.k]||0);s.n=Math.max(0,Math.min(s.n,room,slotCap()));if(!s.n)s.k=null;else used[s.k]=(used[s.k]||0)+s.n}});
+ if(!old.length){const ks=ownKeys();let j=0;S.forEach((s,i)=>{if(!slotOpen(i)||s.k)return;while(j<ks.length&&(own[ks[j]]||0)-(used[ks[j]]||0)<=0)j++;if(j>=ks.length)return;const k=ks[j],n=Math.min(slotCap(),own[k]-(used[k]||0));s.k=k;s.n=n;used[k]=(used[k]||0)+n});
+  if(S[0]&&slotOpen(0)&&!hu[hero()]&&S[0].h<0)S[0].h=hero()}
+ return S}
+function openFormation(i){fmCity=i;city=i;fmSlots=fmFix();$('#story').hidden=true;$('#menu').hidden=true;openPanel('form')}
+function formPanel(L){const c=CITIES[fmCity],own=troops(),S=fmSlots;
+ const usedBy=(k,ex)=>S.reduce((a,s,i)=>a+(i!=ex&&s.k==k?s.n:0),0);
+ const dv=()=>devBase();
+ const calc=()=>{let n=0,raw=0;S.forEach(s=>{if(s.k&&s.n){n+=s.n;raw+=s.n*PWK(s.k)*(1+(s.h>=0?HBS[s.h]:0))}});return[n,Math.round(raw*dv())]};
+ const rows=S.map((s,i)=>{if(!slotOpen(i))return `<div class="item slot lk"><b>خانة ${i+1}</b> 🔒 بتتفتح مع القلعة مستوى ${SLOT_L[i]}</div>`;
+  const ks=ownKeys().filter(k=>(own[k]||0)-usedBy(k,i)>0||k==s.k),mx=s.k?Math.min(slotCap(),(own[s.k]||0)-usedBy(s.k,i)):0;
+  const hs=HEROES.map((h,j)=>({h,j})).filter(o=>lvl()>=HNEED[o.j]&&(o.j==s.h||!S.some((t,q)=>q!=i&&t.h==o.j)));
+  return `<div class="item slot" data-s="${i}"><div class="sh"><b>خانة ${i+1}</b><select data-hs="${i}"><option value="-1">بدون قائد</option>${hs.map(o=>`<option value="${o.j}" ${o.j==s.h?'selected':''}>${o.h.n}${s.h==o.j?' (+'+Math.round(HBS[o.j]*100)+'٪)':''}</option>`).join('')}</select>
+  <select data-ks="${i}"><option value="">— فاضية —</option>${ks.map(k=>`<option value="${k}" ${k==s.k?'selected':''}>${nm(k)} (${(own[k]||0)-usedBy(k,i)})</option>`).join('')}</select></div>
+  ${s.k?`<div class="sl"><span id="sv${i}">${s.n}</span><input type="range" data-ns="${i}" min="0" max="${mx}" value="${s.n}" style="accent-color:#caa24c"><em>/${mx}</em></div>`:''}</div>`}).join('');
+ L.innerHTML=`<p class="fhint">كل خانة = قائد (اختياري) + فئة جنود. أقصى عدد للخانة ${slotCap()} جندي. نوّع الفئات ضد العدو: <b>${nm(EN_MAIN[fmCity])}</b> هو الغالب.</p>${rows}<p id="fsum"></p><button class="red" id="atk">⚔️ سيّر الجيش</button>`;
+ const up=()=>{const[n,p]=calc(),eta=etaOf(fmCity,S);L.querySelector('#fsum').innerHTML=`جنود: <b>${n}</b> · قوة تقريبية: <b>${p}</b><br>🧭 ${kmOf(fmCity)} كم · وصول بعد <b>${fmtT(eta)}</b> (الأبطأ بالجيش بيحدد السرعة)`;L.querySelector('#atk').classList.toggle('off',!n)};
+ L.querySelectorAll('[data-hs]').forEach(e=>e.onchange=()=>{S[+e.dataset.hs].h=+e.value;formPanel(L)});
+ L.querySelectorAll('[data-ks]').forEach(e=>e.onchange=()=>{const s=S[+e.dataset.ks],k=e.value||null;s.k=k;s.n=k?Math.min(slotCap(),(own[k]||0)-usedBy(k,+e.dataset.ks)):0;formPanel(L)});
+ L.querySelectorAll('[data-ns]').forEach(e=>{e.oninput=()=>{S[+e.dataset.ns].n=+e.value;L.querySelector('#sv'+e.dataset.ns).textContent=e.value;up()};e.onchange=()=>{if(!S[+e.dataset.ns].n)S[+e.dataset.ns].k=null;formPanel(L)}});up();
+ L.querySelector('#atk').onclick=()=>{const sl=S.filter(s=>s.k&&s.n>0).map(s=>({k:s.k,n:s.n,h:s.h}));if(!sl.length){say('اختار جنود');return}
+  save.fm=S.map(s=>({...s}));const T=troops();sl.forEach(s=>T[s.k]-=s.n);const sec=etaOf(fmCity,sl),t=Date.now();save.march={i:fmCity,slots:sl,t0:t,end:t+sec*1000};persist();$('#panel').hidden=true;showMenu()}}
+function devBase(){let b=1+.04*lvl();if(hasH('science'))b+=.06;if(hasH('barracks'))b+=.05;if(hasH('store'))b+=.03;return b}
+function devBonus(){return devBase()+(hero()==2?.05:hero()==1?.04:.03)}
+function alloc(total,w){const S=w.reduce((a,b)=>a+b,0)||1,r=w.map(x=>total*x/S),f=r.map(Math.floor);let left=total-f.reduce((a,b)=>a+b,0);r.map((x,i)=>[x-f[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){f[i]++;left--}});return f}
+function autoBattle(M){const i=M.i,c=CITIES[i],S=M.slots;let cnt=0,raw=0,hAdd=0;const by={};
+ S.forEach(s=>{cnt+=s.n;const p=s.n*PWK(s.k);raw+=p;if(s.h>=0)hAdd+=p*HBS[s.h];by[s.k]=(by[s.k]||0)+s.n});
+ const main=EN_MAIN[i],ctr=Object.keys(CTR).find(k=>CTR[k]==main),cn=Object.keys(by).filter(k=>kb(k)==ctr).reduce((a,k)=>a+by[k],0),share=cnt?cn/cnt:0,dev=devBase(),mult=dev*(1+.35*share);
+ const mine=Math.round((raw+hAdd)*mult),foe=Math.round(EN_POW[i]*(.9+Math.random()*.25)),win=mine>foe;
+ const r=foe/Math.max(1,mine),lossT=Math.round(cnt*(win?Math.min(.75,.12+r*.55):.85)),lossFoe=win?100:Math.round(Math.min(90,mine/foe*80));
+ const ks=Object.keys(by),lw=alloc(lossT,ks.map(k=>by[k]*(kb(k)==CTR[main]?1.6:1)*(kb(k)=='cat'?.6:1))),LS={};
+ ks.forEach((k,j)=>{const l=Math.min(by[k],lw[j]),d=Math.round(l*.6);LS[k]={sent:by[k],dead:d,hurt:l-d,ok:by[k]-l}});
+ const lossMine=ks.reduce((a,k)=>a+LS[k].dead+LS[k].hurt,0),deadAll=ks.reduce((a,k)=>a+LS[k].dead,0),hurtAll=lossMine-deadAll;
+ const mix=EN_MIX[i],EL=Object.keys(mix).map(k=>{const n=Math.max(1,Math.round(mix[k]*foe/PW[k])),kd=Math.round(n*lossFoe/100);return{k,n,kd,ok:n-kd}});
+ {const T=troops();ks.forEach(k=>{T[k]=(T[k]||0)+LS[k].sent-LS[k].dead})}
+ let stars=0,prizes={g:0,w:0,s:0,f:0};
  if(win){stars=1+(r<.7)+(r<.45);const first=!save.stars[i];save.stars[i]=Math.max(save.stars[i]||0,stars);if(i<3)save.won=Math.max(save.won,i+1);
   const amt=i==3?90+stars*15:Math.round((120+i*90)*(first?1:.6)*(1+stars*.15));for(const k in prizes)prizes[k]=amt;save.glory=(save.glory||0)+stars*(10+i*5);progress('raid');if(i<3)(save.prisoners=save.prisoners||[]).push(i)}
  else progress('raid');
- for(const k in prizes)save.home.res[k]=Math.min(cap(),save.home.res[k]+prizes[k]);save.home.ts=Date.now();persist();
- const row=(a,b,n)=>`<tr><td>${a}</td><td>${n}</td><td>${b}</td></tr>`,ks=['sword','archer','knight','cat'];
- html=`<div class="rep ${win?'w':'l'}"><div class="vs"><span>قوتك<br><b>${mine}</b></span><i>⚔</i><span>${c.n}<br><b>${foe}</b></span></div><table>${row(Math.round(raw),Math.round(EN_POW[i]),'القوة الخام')}${row('×'+dev.toFixed(2),'—','تطوير مدينتك')}${row('×'+(1+.35*share).toFixed(2),'—','التكتيك ضد '+U[main].n)}${row(lossMine+' جندي ('+Math.round(lossMine*.4)+' رجعوا جرحى)',lossFoe+'٪','الخسائر')}</table>
- <div class="un">${ks.map(k=>A[k]?`<span>${U[k].n} ${A[k]}</span>`:'').join('')}</div>${win?`<p>${'★'.repeat(stars)+'☆'.repeat(3-stars)}<br>${c.win}<br>الغنيمة: ${resTxt(prizes)}</p>`:'<p>الغزوة فشلت. قوّي مدينتك (قلعة وعلوم وثكنة)، أو شكّل جيشك ضد نوع العدو، وجرب تاني.</p>'}</div>`;
+ for(const k in prizes)save.home.res[k]=Math.min(cap(),save.home.res[k]+prizes[k]);save.home.ts=Date.now();delete save.march;persist();
+ const row=(a,b,n)=>`<tr><td>${a}</td><td>${n}</td><td>${b}</td></tr>`,heroes=[...new Set(S.filter(s=>s.h>=0).map(s=>HEROES[s.h].n))].join('، ')||'بدون قائد';
+ const t1=`<table class="bt"><tr><th>فئتك</th><th>أرسلت</th><th>ماتوا</th><th>جرحى</th><th>سالمين</th></tr>${ks.map(k=>`<tr><td>${nm(k)}</td><td>${LS[k].sent}</td><td class="d">${LS[k].dead}</td><td class="h">${LS[k].hurt}</td><td class="o">${LS[k].ok}</td></tr>`).join('')}<tr class="tot"><td>المجموع</td><td>${cnt}</td><td class="d">${deadAll}</td><td class="h">${hurtAll}</td><td class="o">${cnt-lossMine}</td></tr></table>`;
+ const t2=`<table class="bt"><tr><th>العدو</th><th>عددهم</th><th>قُتلوا</th><th>نجوا</th></tr>${EL.map(e=>`<tr><td>${U[e.k].n}</td><td>${e.n}</td><td class="d">${e.kd}</td><td class="o">${e.ok}</td></tr>`).join('')}</table>`;
+ const html=`<div class="rep ${win?'w':'l'}"><div class="vs"><span>قوتك<br><b>${mine}</b></span><i>⚔</i><span>${c.n}<br><b>${foe}</b></span></div><p class="sm">القادة: ${heroes}</p>${t1}${t2}<table>${row(Math.round(raw),Math.round(EN_POW[i]),'القوة الخام')}${row('+'+Math.round(hAdd),'—','قادة الخانات')}${row('×'+dev.toFixed(2),'—','تطوير مدينتك')}${row('×'+(1+.35*share).toFixed(2),'—','التكتيك ضد '+U[main].n)}</table><p class="sm">الجرحى (${hurtAll}) رجعوا لمدينتك. ماتوا ${deadAll}.</p>${win?`<p>${'★'.repeat(stars)+'☆'.repeat(3-stars)}<br>${c.win}<br>الغنيمة: ${resTxt(prizes)}</p>`:'<p>الغزوة فشلت. قوّي مدينتك (قلعة وعلوم وثكنة)، أو غيّر فئات الخانات ضد نوع العدو، وجرب تاني.</p>'}</div>`;
  mode='home';playing=false;over=true;msgT=0;$('#msg').textContent='';$('#end h1').textContent=win?'🏆 فوز: '+c.n:'هزيمة';$('#end p').innerHTML=html;$('#end').hidden=false;$('#menu').hidden=true;
  if(AC&&!save.mute)(win?[294,370,440,587]:[294,247,196,147]).forEach((f,j)=>tone(f,.5,.18,'triangle',j*.22))}
 function finish(win){if(over)return;over=true;const prizes={g:0,w:0,s:0,f:0};let stars=0,title,text;
@@ -997,15 +1036,15 @@ function showMenu(){over=true;playing=false;marching=false;$('#end').hidden=true
  NODES.forEach((n,i)=>{const lock=i>save.won;h+=`<g data-c="${i}" style="cursor:pointer" opacity="${lock?.5:1}"><circle cx="${n.x}" cy="${n.y-8}" r="48" fill="#0000"/>${i==save.won?`<circle cx="${n.x}" cy="${n.y-4}" r="30" fill="none" stroke="#ffd24a" stroke-width="3" stroke-dasharray="7 6"><animateTransform attributeName="transform" type="rotate" from="0 ${n.x} ${n.y-4}" to="360 ${n.x} ${n.y-4}" dur="9s" repeatCount="indefinite"/></circle>`:''}<text x="${n.x}" y="${n.y+38}" text-anchor="middle" font-size="15" font-weight="700" ${TX}>${lock?'🔒 ':''}${CITIES[i].n}</text><text x="${n.x}" y="${n.y+55}" text-anchor="middle" font-size="15" paint-order="stroke" stroke="#2a160a" stroke-width="3.5" fill="#ffd24a">${'★'.repeat(save.stars[i]||0)+'☆'.repeat(3-(save.stars[i]||0))}</text></g>`});
  const camp={x:215,y:262};h+=`<g data-camp="1" style="cursor:pointer"><circle cx="${camp.x}" cy="${camp.y}" r="36" fill="#0000"/><text x="${camp.x}" y="${camp.y+30}" text-anchor="middle" font-size="13" font-weight="700" ${TX}>قطاع طرق</text></g>`;
  MINES.forEach((m,i)=>{const busy=save.gather&&save.gather.i==i;h+=`<g data-m="${i}" style="cursor:pointer" opacity="${lvl()<2?.5:1}"><circle cx="${m.x}" cy="${m.y}" r="34" fill="#0000"/><text x="${m.x}" y="${m.y+26}" text-anchor="middle" font-size="12" font-weight="700" ${TX}>${busy?'⛺ ':''}${m.n}</text></g>`});
- h+='<g id="march"></g>';$('#map').innerHTML=h;$('#card').innerHTML='<p>اختار قلعة على الخريطة.</p>';
- document.querySelector('#map [data-camp]').onclick=()=>{if(marching)return;$('#card').innerHTML='<p><b>معسكر قطاع الطرق</b> · غنيمة متكررة</p><button class="red" id="send">سيّر الجيش</button>';$('#send').onclick=()=>march(3,{x:215,y:262})};
+ h+='<g id="march"></g>';$('#map').innerHTML=h;$('#card').innerHTML='<p>اختار قلعة على الخريطة.</p>';if(save.march)runMarch();
+ document.querySelector('#map [data-camp]').onclick=()=>{if(marching)return;$('#card').innerHTML='<p><b>معسكر قطاع الطرق</b> · غنيمة متكررة</p><button class="red" id="send">جهّز الجيش</button>';$('#send').onclick=()=>showStory(3)};
  document.querySelectorAll('#map [data-m]').forEach(el=>el.onclick=()=>{if(!marching)mine(+el.dataset.m)});
  document.querySelectorAll('#map [data-c]').forEach(g2=>g2.onclick=()=>{const i=+g2.dataset.c;if(marching)return;if(i>save.won){$('#card').innerHTML='<p>لازم تفتح القلعة اللي قبلها.</p>';return}
   wmRadial(i)})}
 function wmRadial(i){const n=NODES[i],c=CITIES[i];document.querySelectorAll('#map .rad').forEach(e=>e.remove());
  const acts=[['📜','تفاصيل',-155,()=>{$('#card').innerHTML=`<p><b>${c.n}</b> · الصعوبة: ${c.d}<br>${c.story}</p>`}],
   ['👁','استطلاع',-90,()=>{$('#card').innerHTML=`<p><b>${c.n}</b><br>أبراج: ${c.towers} · حجم الحامية: ${c.size} · هجوم كل ${c.every} ثانية تقريباً<br>الجوائز: ${'★'.repeat(save.stars[i]||0)||'ما تفتحت بعد'}</p>`}],
-  ['⚔️','هجوم',-25,()=>{document.querySelectorAll('#map .rad').forEach(e=>e.remove());march(i)}]];
+  ['⚔️','هجوم',-25,()=>{document.querySelectorAll('#map .rad').forEach(e=>e.remove());showStory(i)}]];
  let h='<g class="rad">';acts.forEach((a,k)=>{const an=a[2]*Math.PI/180,x=n.x+Math.cos(an)*58,y=n.y-6+Math.sin(an)*58;
   h+=`<g data-r="${k}" style="cursor:pointer"><line x1="${n.x}" y1="${n.y-6}" x2="${x}" y2="${y}" stroke="#ffd24a" stroke-width="2" opacity=".6"/><circle cx="${x}" cy="${y}" r="22" fill="#2a160a" stroke="#ffd24a" stroke-width="2.5"/><text x="${x}" y="${y+6}" text-anchor="middle" font-size="19">${a[0]}</text><text x="${x}" y="${y+37}" text-anchor="middle" font-size="12" font-weight="700" ${'paint-order="stroke" stroke="#2a160a" stroke-width="3.5" fill="#fff6dc"'}>${a[1]}</text></g>`});
  h+='</g>';$('#map').insertAdjacentHTML('beforeend',h);
@@ -1016,11 +1055,16 @@ function mine(i){const m=MINES[i],c=$('#card'),G=save.gather;if(lvl()<2){c.inner
    else{c.innerHTML=`<p>القافلة وصلت: ${resTxt(m.rw)}</p><button class="red" id="send">استلم</button>`;$('#send').onclick=()=>{give(m.rw);delete save.gather;persist();showMenu()}}return}
  if(G){c.innerHTML='<p>القافلة مشغولة في منجم تاني.</p>';return}
  c.innerHTML=`<p><b>${m.n}</b> · ${resTxt(m.rw)} بعد ${m.min} دقايق</p><button class="red" id="send">ابعت قافلة</button>`;$('#send').onclick=()=>{save.gather={i,end:Date.now()+m.min*60000};persist();showMenu();mine(i)}}
-function march(i,to){marching=true;const n=to||NODES[i],t0=performance.now();$('#card').innerHTML='<p>جيشك في الطريق...</p>';
- (function move(){if(!marching)return;const k=Math.min(1,(performance.now()-t0)/2200),x=HOME.x+(n.x-HOME.x)*k,y=HOME.y+(n.y-HOME.y)*k;let h='';
-  for(let j=0;j<4;j++){const px=x-j*9,py=y+j*6-Math.abs(Math.sin(k*40+j))*4;h+=`<path d="M${px-5} ${py+10}l2-12h6l2 12z" fill="#149b76" stroke="#1d0f08"/><circle cx="${px}" cy="${py-6}" r="4" fill="#dca877" stroke="#1d0f08"/><path d="M${px-4} ${py-8}l4-8 4 8z" fill="#dfe6ee" stroke="#1d0f08"/>`}
-  $('#march').innerHTML=h+`<path d="M${x+7} ${y+8}v-30l16 5-16 6" fill="#149b76" stroke="#1d0f08" stroke-width="2"/>`;
-  if(k<1)requestAnimationFrame(move);else{marching=false;$('#menu').hidden=true;showStory(i)}})()}
+function runMarch(){const M=save.march;if(!M)return;marching=true;const n=tgt(M.i),c=CITIES[M.i],km=kmOf(M.i);let lastT=0;
+ $('#story').hidden=true;
+ (function move(){if(!marching||!save.march)return;const now=Date.now(),k=Math.max(0,Math.min(1,(now-M.t0)/(M.end-M.t0)));
+  if(k>=1){marching=false;$('#menu').hidden=true;autoBattle(M);return}
+  const x=HOME.x+(n.x-HOME.x)*k,y=HOME.y+(n.y-HOME.y)*k,ph=now/1000;let h=`<line x1="${HOME.x}" y1="${HOME.y}" x2="${n.x}" y2="${n.y}" stroke="#2a160a" stroke-width="6" stroke-linecap="round" opacity=".35"/><line x1="${HOME.x}" y1="${HOME.y}" x2="${n.x}" y2="${n.y}" stroke="#ffd24a" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 9" stroke-dashoffset="${-(ph*14)%10}"/><line x1="${HOME.x}" y1="${HOME.y}" x2="${x}" y2="${y}" stroke="#149b76" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 9" stroke-dashoffset="${-(ph*14)%10}"/>`;
+  for(let j=0;j<4;j++){const px=x-j*9,py=y+j*6-Math.abs(Math.sin(ph*9+j))*4;h+=`<path d="M${px-5} ${py+10}l2-12h6l2 12z" fill="#149b76" stroke="#1d0f08"/><circle cx="${px}" cy="${py-6}" r="4" fill="#dca877" stroke="#1d0f08"/><path d="M${px-4} ${py-8}l4-8 4 8z" fill="#dfe6ee" stroke="#1d0f08"/>`}
+  const left=(M.end-now)/1000;h+=`<path d="M${x+7} ${y+8}v-30l16 5-16 6" fill="#149b76" stroke="#1d0f08" stroke-width="2"/><g transform="translate(${x+10},${y-38})"><rect x="-26" y="-12" width="52" height="17" rx="8" fill="#2a160a" stroke="#ffd24a"/><text x="0" y="1" text-anchor="middle" font-size="12" font-weight="700" fill="#fff6dc">${fmtT(left)}</text></g>`;
+  $('#march').innerHTML=h;
+  if(now-lastT>300){lastT=now;$('#card').innerHTML=`<p>🚩 جيشك رايح <b>${c.n}</b><br>المسافة ${km} كم · باقي <b id="eta">${fmtT(left)}</b><br><small>مدينتك بتبقى محمية. فيك ترجع لها والجيش بيكمل طريقه.</small></p>`}
+  requestAnimationFrame(move)})()}
 $('#mycity').onclick=()=>{marching=false;goHome()};
 const NEWS=['📢 الجواسيس: واحة النخيل أبراجها قليلة، وأي ناحية تنفع','📢 قافلة القوافل وصلت متجر الجمل','💡 دوس على قاعة الحرب قبل ما تغزو','💡 دار الأمنيات بتديك هدية كل يوم','💡 الفارس بيصيد الرماة، والسيّاف بيوقف الفارس'];
 function chrome_(){const home=mode=='home'&&playing;{const tk=$('#ticker'),n=NEWS[(Date.now()/7000|0)%NEWS.length];tk.hidden=!home;if(tk.dataset.h!=n){tk.textContent=n;tk.dataset.h=n}}for(const id of['#profile','#side','#side2','#glory'])$(id).hidden=!home;document.body.classList.toggle('home',home);$('#mini').style.display=home?'none':'';$('#info').style.display=home?'none':'';
