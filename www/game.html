@@ -143,9 +143,51 @@ body.home #tabs.nav button:first-child .ic{background:radial-gradient(#4a3b2a,#1
 .screen h1{color:#ecd08a!important}
 input[type=range]{direction:ltr}.slot{flex-direction:column;align-items:stretch!important;gap:6px!important}.slot .sh{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.slot select{flex:1;min-width:90px;background:#1b130c;color:#e5d3a4;border:1px solid #6e5530;border-radius:6px;padding:5px;font-family:inherit;font-size:13px}.slot .sl{display:flex;gap:8px;align-items:center;direction:ltr}.slot .sl input{flex:1}.slot .sl span{min-width:28px;text-align:center;font-weight:700;color:#ffd24a}.slot .sl em{font-style:normal;color:#9d8758;font-size:12px}.slot.lk{opacity:.55;font-size:13px}#list .fhint{width:min(380px,100%);font-size:12.5px;color:#c9b27a;margin:0 0 4px}#fsum{width:min(380px,100%);margin:6px 0}
 .rep .bt{font-size:12px}.rep .bt th{color:#c9a45a;font-weight:500;padding:3px;border-bottom:1px solid #6a4a22}.rep .bt td.d{color:#e86a5a}.rep .bt td.h{color:#e6b04a}.rep .bt td.o{color:#7fd18a}.rep .bt tr.tot td{border-top:1px solid #8a6230;font-weight:700}.rep .sm{font-size:12px;color:#c9b27a;margin:4px 0}
+/* ===== مواصفات واجهة حصون — دفعة ١ (١٧/١٢) ===== */
+:root{
+ --g0:#FFEFC2;--g1:#F2CE7E;--g2:#D9A24A;--g3:#A9762B;--g4:#6B4614;
+ --panel-bg:#17120E;--bar-bg:#0C0F12;--ink:#FBF3E2;--ink2:#C9B695;
+ --ok:#6FBF73;--bad:#E0483C;--xp:#4A8BE0;
+ --sh-panel:0 8px 24px rgba(0,0,0,.45);
+ --sh-text:0 1px 0 #000,0 0 6px rgba(0,0,0,.6);
+ --top-h:56px;--bar-h:68px;
+}
+/* الفينييت: المدينة جوّا إطار (٤٠٪ على آخر ١٢٪ من كل حافة) */
+#vig{position:absolute;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity .3s;
+ background:
+  linear-gradient(to bottom,rgba(0,0,0,.4),rgba(0,0,0,0) 12%),
+  linear-gradient(to top,rgba(0,0,0,.4),rgba(0,0,0,0) 12%),
+  linear-gradient(to right,rgba(0,0,0,.4),rgba(0,0,0,0) 12%),
+  linear-gradient(to left,rgba(0,0,0,.4),rgba(0,0,0,0) 12%)}
+body.home #vig{opacity:1}
+/* الشريط العلوي: ٥٦ بكسل + منطقة الأمان، تدرّج ٩٢→٥٥٪، شعرة ذهبية تحته */
+#top{top:0!important;left:0!important;right:0!important;border-radius:0!important;border:0!important;
+ border-bottom:1px solid rgba(217,162,74,.45)!important;
+ min-height:calc(var(--top-h) + env(safe-area-inset-top,0px))!important;
+ padding:calc(4px + env(safe-area-inset-top,0px)) 8px 4px!important;
+ background:linear-gradient(rgba(10,14,17,.92),rgba(10,14,17,.55))!important;
+ box-shadow:0 2px 12px rgba(0,0,0,.45)!important;color:var(--ink)!important;
+ text-shadow:var(--sh-text);font-variant-numeric:tabular-nums;align-items:center}
+#top span{display:inline-flex;align-items:center;gap:4px}
+#top span+span{border-inline-start:1px solid rgba(217,162,74,.18);padding-inline-start:6px}
+/* الشريط السفلي: ٦٨ بكسل (قرار أحمد: التسمية ١٦ والأيقونة أصغر) */
+#bar{left:0!important;right:0!important;bottom:0!important;border-radius:0!important;border:0!important;
+ border-top:1px solid rgba(217,162,74,.45)!important;background:rgba(12,15,18,.94)!important;
+ box-shadow:0 -2px 12px rgba(0,0,0,.5)!important;
+ padding:4px 6px calc(6px + env(safe-area-inset-bottom,0px))!important}
+#tabs.nav{min-height:var(--bar-h)}
+#tabs.nav button{position:relative;transition:transform 180ms cubic-bezier(.2,.8,.2,1),background-color 180ms}
+#tabs.nav button.on{background:rgba(217,162,74,.08)!important;transform:translateY(-2px);
+ box-shadow:inset 0 2px 0 var(--g2),0 2px 8px rgba(0,0,0,.35)!important;color:var(--g1)!important}
+#tabs.nav button:active{transform:scale(.96);transition-duration:90ms}
+#tabs.nav button img.ic{width:22px!important;height:22px!important}
+.panel{box-shadow:var(--sh-panel)!important}
+#msg{bottom:calc(var(--bar-h) + 22px)!important}
+
 </style>
 <div id="app">
 <canvas id="c"></canvas>
+<div id="vig"></div>
 <div class="panel" id="top"></div>
 <canvas id="mini" width="224" height="116"></canvas>
 <div class="panel" id="info"></div>
@@ -817,10 +859,12 @@ function ui(){if(!playing)return;
  $('#info').classList.toggle('alarm',!!alert_);
  $('#info').textContent=alert_?'⚠️ قلعتك تُهاجَم! اضغط هنا':mode=='home'?'مدينتك · مجد '+(save.glory||0):mode=='plan'?'خطط للمعركة':mode=='raid'?'الوقت '+mm(360-T):'الموجة '+waveN+'/4'+(waveN<4?' · '+mm(waveT):'');
  let tabs,items='';
- if(mode=='home'){const nav=(a,k,n,on)=>btn(a,IC(k,38)+n,'',on?'on':'');
+ if(mode=='home'){const nav=(a,k,n,on)=>btn(a,IC(k,24)+n,'',on?'on':'');
   /* تعليق الافتتاح: ما يظهر زر قبل مبناه — المستند §٨.١ */
   /* تسميات قصيرة (٤ أحرف أو أقل) حتى تبان كاملة بخط ١٦ على ٣٦٠ بكسل — المستند §٩ */
-  tabs=nav('raid',4,'عالم')+nav('open:heroes',0,'أبطال')+nav('open:tasks',1,'مهام')+(hasH('barracks')?nav('open:army',11,'جيش'):'')+nav('defend',3,'دفاع');
+  /* تبويبات المواصفة بعد تعديل أحمد: المدينة، العالم، الجيش، الأبطال، المهام — والدفاع زر جوّا لوح الجيش */
+  const pk_=$('#panel').hidden?'':($('#panel').dataset.kind||'');
+  tabs=nav('city',13,'المدينة',!pk_?'on':'')+nav('raid',4,'العالم')+(hasH('barracks')?nav('open:army',11,'الجيش',pk_=='army'?'on':''):nav('armyneed',11,'الجيش'))+nav('open:heroes',0,'الأبطال',pk_=='heroes'?'on':'')+nav('open:tasks',1,'المهام',pk_=='tasks'?'on':'');
   items=buildOpen?Object.keys(B).filter(k=>k!='keep'&&k!='tent').map(k=>btn('b:'+k,B[k].n,lvl()<(NEED[k]||1)?'🔒 قلعة '+NEED[k]:cost(B[k].c)+(B[k].d?' · '+B[k].d:''),(tool==k?'on ':'')+(can(B[k].c)&&lvl()>=(NEED[k]||1)?'':'off'))).join('')+btn('b:demolish','🔨 هدم','',tool=='demolish'?'on':''):''}
  else if(mode=='plan'){const p=points(),march=!!save.march;tabs=btn('home','رجوع')+btn('fight','⚔️ اهجم','تكلفة '+resTxt(ENTRY_COST),'red')+(march?`<button class="on">جيشك: ${carried()}</button>`:`<button class="on">الجيش ${armyN()}/${armyCap()}</button>`);
   items=march?'':['sword','archer','knight','cat'].map(k=>btn('plus:'+k,'+ '+U[k].n+' '+army[k],'قوة '+PW[k],armyN()>=armyCap()?'off':'')+btn('minus:'+k,'− '+U[k].n,'',army[k]?'':'off')).join('')}
@@ -839,6 +883,8 @@ $('#bar').onclick=e=>{const bt=e.target.closest('button');if(!bt||!bt.dataset.a)
  else if(a=='open'){openPanel(k)}
  else if(a=='speed')speed=speed%3+1;
  else if(a=='mute'){save.mute=!save.mute;persist()}
+ else if(a=='city'){$('#panel').hidden=true;closeRadial();tool=null;buildOpen=false;citySel=null;ui()}
+ else if(a=='armyneed'){say('ابنِ الثكنة أولاً ليكون لديك جيش',4)}
  else if(a=='raid'){if(!has('barracks'))say('ابنِ الثكنة أولاً ليكون لديك جيش');else{saveHome();showMenu()}}
  else if(a=='defend'){if(!has('barracks'))say('ابنِ الثكنة أولاً');else startDefend()}
  else if(a=='now')waveT=Math.min(waveT,3);
@@ -935,7 +981,8 @@ function armyPanel(L){trainTick();const k=TRK[armyTab],T=save.train,lock=k=='cat
  const busy=T?`<p>⏳ تدريب ${T.n} ${U[T.k].n} · باقي ${fmtT((T.end-Date.now())/1000)}</p><button data-fast="1" class="red">${nearFree(T.end)?'أنهِ الآن':'إنهاء فوراً · '+AR(Math.ceil((T.end-Date.now())/10000))+'🪙'}</button>`:'';
  L.innerHTML=`<div class="ttabs">${tabs}</div><div class="item" style="flex-direction:column;align-items:stretch"><div style="display:flex;gap:10px;align-items:center">${ico('army',44)}<div><b>${U[k].n}</b> · احتياطك ${RS()[k]||0}<br>${TRD[k]}<br>دم ${U[k].hp} · ضرب ${U[k].dmg} · قوة ${PW[k]}</div></div>
  ${lock?'<p>بتتفتح مع القلعة مستوى 3.</p>':noB?'<p>ابني الثكنة بمدينتك الأول.</p>':T?busy:`<p style="margin-top:8px">الكمية: <b id="qv">${trN}</b></p><div class="ttabs"><button data-q="-10">−١٠</button><button data-q="-1">−١</button><button data-q="1">+١</button><button data-q="10">+١٠</button><button data-q="max">أقصى</button></div><p id="qc"></p><div style="display:flex;gap:8px"><button class="red" id="tr">تدريب</button><button id="trf">فوراً</button></div>`}</div>
- <p>احتياط القلعة: ${rsvLine()}${hurtN()?'<br>🩹 جرحى بالمستشفى: '+hurtN():''}<br>الجيش احتياطي دائم في القلعة. وما تدرّبه يزيد احتياط نوعه، والقادة يأخذون جيشهم من احتياط نوعهم بأنفسهم عند الخروج.</p><button data-hosp="1">🩹 المستشفى</button>`;
+ <p>احتياط القلعة: ${rsvLine()}${hurtN()?'<br>🩹 جرحى بالمستشفى: '+hurtN():''}<br>الجيش احتياطي دائم في القلعة. وما تدرّبه يزيد احتياط نوعه، والقادة يأخذون جيشهم من احتياط نوعهم بأنفسهم عند الخروج.</p><button data-hosp="1">🩹 المستشفى</button><button data-def="1">🛡️ تمرين الدفاع</button>`;
+ const defB=L.querySelector('[data-def]');if(defB)defB.onclick=e=>{e.stopPropagation();$('#panel').hidden=true;if(!has('barracks'))say('ابنِ الثكنة أولاً');else startDefend()};
  L.querySelectorAll('[data-tab]').forEach(x=>x.onclick=e=>{e.stopPropagation();armyTab=+x.dataset.tab;armyPanel(L)});
  L.querySelectorAll('[data-q]').forEach(x=>x.onclick=e=>{e.stopPropagation();const v=x.dataset.q;trN=v=='max'?mx:Math.max(0,Math.min(mx,trN+ +v));armyPanel(L)});
  const hb_=L.querySelector('[data-hosp]');if(hb_)hb_.onclick=e=>{e.stopPropagation();openPanel('hosp')};
