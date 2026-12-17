@@ -1,0 +1,12 @@
+الخطوط المستخدمة داخل www/game.html (مضمّنة كـdata URI):
+
+1) Cairo — https://fonts.google.com/specimen/Cairo
+   Copyright 2019 The Cairo Project Authors. SIL Open Font License, Version 1.1.
+   يُستخدم للنصوص العادية بأوزان 400–700.
+
+2) Reem Kufi — https://fonts.google.com/specimen/Reem+Kufi
+   Copyright 2015 The Reem Kufi Project Authors. SIL Open Font License, Version 1.1.
+   يُستخدم للعناوين.
+
+نص الرخصة الكامل: https://openfontlicense.org/open-font-license-official-text/
+الاستخدام التجاري مسموح، ولا يُشترط ذكر، لكن ملف الرخصة هذا يبقى مع الخط كما تشترط OFL.
