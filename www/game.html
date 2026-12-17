@@ -391,6 +391,12 @@ function wave(){const c=CITIES[city];sfx('horn');waveN++;waveT=c.every;const n=M
  if(waveN>1&&units.filter(u=>u.team&&u.type=='cat').length<3){const u=spawn('cat',1,8,15);u.o={m:'attack'}}
  say('⚠️ الموجة '+waveN+(waveN>1?': العدو قادم من طريقين!':': العدو زاحف إليك!'),5);shake=.25}
 function ignite(f){f.burn=5;shake=.15;puff(f.x,f.y,'#ffb02e',20,6,1.2);for(const o of traps)if(!o.burn&&hyp(o.x-f.x,o.y-f.y)<=1.05)ignite(o)}
+function autoOrders(){
+ const hq=units.find(u=>!u.team&&u.type=='hero'&&u.hp>0);
+ if(hq&&skillCd<=0){skillCd=45;shake=.2;rally=10;for(const u of units)if(!u.team&&hyp(u.x-hq.x,u.y-hq.y)<6){u.hp=Math.min(u.max,u.hp+u.max*.35);u.boost=10;puff(u.x,u.y,'#ffd34d',7,20,.7)}say(HEROES[hero()].n+': اثبتوا أيها الرجال!')}
+ for(const u of units){if(u.team||u.hp<=0||u.on)continue;const m=u.o&&u.o.m;
+  if(!m||m=='hold'||m=='move'){u.o={m:'attack'};u.path=null;u.gk=null}}
+}
 function step(dt){if(over)return;T+=dt;if(mode=='defend')waveT-=dt;skillCd-=dt;rally-=dt;if(mode=='defend'){if(waveT<=0&&waveN<4)wave();if(waveN>=4&&!units.some(u=>u.team))finish(true)}
  if(mode=='raid'){if(!units.some(u=>!u.team))finish(false);else if(T>360)finish(false)}
  if(mode!='raid')economy(dt);
@@ -398,6 +404,7 @@ function step(dt){if(over)return;T+=dt;if(mode=='defend')waveT-=dt;skillCd-=dt;r
  if(heroBack>0){heroBack-=dt;if(heroBack<=0){const k=blds.find(b=>b.type=='keep'&&!b.team);if(k){const[x,y]=freeNear(k.x+1,k.y+4);spawn('hero',0,x,y);say('القائد رجع للمعركة')}}}
  for(const b of blds){b.cool-=dt;b.hit-=dt;b.born=Math.max(0,b.born-dt);const s=B[b.type];if(!s.rng||b.cool>0)continue;const c=centre(b),e=units.find(u=>u.team!=b.team&&u.hp>0&&hyp(u.x-c.x,u.y-c.y)<=s.rng);if(e){b.cool=s.cd;shoot(b,b.type=='keep'?90:62,e,s.dmg*(!b.team&&hero()==3&&b.type=='tower'?1+sp(3,.15):1),'arrow')}}
  thinkT-=dt;if(thinkT<=0){thinkT=.7;commander()}
+ if(autoFight&&mode!='home'){autoT-=dt;if(autoT<=0){autoT=.9;autoOrders()}}
  for(const u of units)u.crowd=0;for(const u of units)if(u.hp>0&&u.foe&&alive(u.foe))u.foe.crowd++;
  for(const u of units)if(u.hp>0)unitStep(u,dt);
  separate();
@@ -697,12 +704,13 @@ function ui(){if(!playing)return;
  else if(mode=='plan'){const p=points(),march=!!save.march;tabs=btn('home','رجوع')+btn('fight','⚔️ اهجم','تكلفة '+resTxt(ENTRY_COST),'red')+(march?`<button class="on">جيشك: ${carried()}</button>`:`<button class="on">الجيش ${armyN()}/${armyCap()}</button>`);
   items=march?'':['sword','archer','knight','cat'].map(k=>btn('plus:'+k,'+ '+U[k].n+' '+army[k],'قوة '+PW[k],armyN()>=armyCap()?'off':'')+btn('minus:'+k,'− '+U[k].n,'',army[k]?'':'off')).join('')}
  else{tabs=btn('speed','⏩ ×'+speed)+btn('mute',save.mute?'🔇':'🔊')+(mode=='defend'&&!waveN?btn('now','ابدأ الهجوم','','red'):'')+btn('quit',mode=='raid'?'انسحب':'إنهاء');
-  items=btn('skill','🔥 صيحة القائد',skillCd>0?Math.ceil(skillCd)+' ث':'قوة وشفا',skillCd>0?'off':'red')+btn('s:all','كل الجيش')+btn('box','⬚ تحديد','اسحب مربعاً',boxMode?'on':'')+btn('atk','هجوم','على القلعة','red')+btn('retreat','🩹 انسحاب الجرحى',retreat?'يعمل':'واقف',retreat?'on':'')+btn('s:hero','القائد')
+  items=btn('skill','🔥 صيحة القائد',skillCd>0?Math.ceil(skillCd)+' ث':'قوة وشفا',skillCd>0?'off':'red')+btn('s:all','كل الجيش')+btn('box','⬚ تحديد','اسحب مربعاً',boxMode?'on':'')+btn('auto','🤖 تلقائي',autoFight?'يلعب عنك':'يلعب عنك بضغطة',autoFight?'on':'red')+btn('atk','هجوم','على القلعة','red')+btn('retreat','🩹 انسحاب الجرحى',retreat?'يعمل':'واقف',retreat?'on':'')+btn('s:hero','القائد')
    +['sword','archer','knight','cat'].map(k=>btn('s:'+k,U[k].n,units.filter(u=>!u.team&&u.type==k).length+'')).join('')}
  $('#tabs').classList.toggle('nav',mode=='home');
  const extra=mode=='plan'?`<div class="row" style="margin-bottom:4px">${SIDES.map((x,i)=>btn('side:'+i,'من '+x.n,'',side==i?'on':'')).join('')}</div><div class="row">${Object.entries(DOCS).map(([k,d])=>btn('doc:'+k,'خطة '+d.n,d.d,doc==k?'on':'')).join('')}</div>`:'';
  for(const[id,html]of[['#extra',extra],['#tabs',tabs],['#items',items]]){const el=$(id);if(el.dataset.h!=html&&!pressing){const sc=el.scrollLeft;el.innerHTML=html;el.dataset.h=html;el.scrollLeft=sc}}}
 let pressing=false;
+let autoFight=false,autoT=0;
 $('#bar').addEventListener('pointerdown',()=>pressing=true);
 addEventListener('pointerup',()=>setTimeout(()=>pressing=false,60));addEventListener('pointercancel',()=>pressing=false);
 $('#bar').onclick=e=>{const bt=e.target.closest('button');if(!bt||!bt.dataset.a)return;pressing=false;const[a,k]=bt.dataset.a.split(':');
@@ -722,6 +730,7 @@ $('#bar').onclick=e=>{const bt=e.target.closest('button');if(!bt||!bt.dataset.a)
  else if(a=='b'){if(lvl()<(NEED[k]||1)){say('تحتاج القلعة مستوى '+NEED[k]);return}tool=tool==k?null:k;if(tool)say(k=='wall'?'اسحب بإصبعك لترسم السور (وبإصبعين تتحرك)':k=='demolish'?'اضغط على مبنى لتهدمه':'اضغط على المكان الذي تريد البناء فيه',4)}
  else if(a=='box'){boxMode=!boxMode;tool=null;if(boxMode)say('اسحب مربعاًاً حول الجنود')}
  else if(a=='s'){sel=new Set(units.filter(u=>!u.team&&(k=='all'||u.type==k)));const f=[...sel][0];if(k=='hero'&&f)[cam.x,cam.y]=iso(f.x,f.y);say(sel.size?'اخترت '+sel.size+'. اضغط على هدف أو مكان':'لا أحد')}
+ else if(a=='auto'){autoFight=!autoFight;say(autoFight?'التلقائي بيلعب عنك — اضغط عليه لترجع تلعب بإيدك':'رجعت تلعب بإيدك',4);ui()}
  else if(a=='atk'){if(!sel.size)sel=new Set(units.filter(u=>!u.team));for(const u of sel){u.o={m:'attack'};u.on=null;u.path=null}say('هجوم!')}
  else if(a=='retreat'){retreat=!retreat;if(!retreat)for(const u of units)if(u.o.m=='retreat')u.o=u.prev||{m:'hold',x:u.x,y:u.y};say(retreat?'الجريح يعود للعلاج':'لا ينسحب أحد')}
  else if(a=='skill'){const h=units.find(u=>!u.team&&u.type=='hero');if(skillCd<=0&&h){skillCd=45;shake=.2;
@@ -840,7 +849,7 @@ function formPanel(L){const c=CITIES[fmCity];save.team=teamOf();const T=save.tea
   if(e.target.id=='atk'){const A2=allot(teamOf()),sl=A2.filter(a=>a.n>0);if(!sl.length){const z=A2[0];say(z?'لا يوجد احتياط '+U[z.k].n+' لـ'+HEROES[z.j].n+'. درّب من الثكنة.':'اختر القائد أولاً',4);return}const R_=RS();sl.forEach(s=>R_[s.k]-=s.n);const sec=etaOf(fmCity,sl),t=Date.now();save.march={i:fmCity,slots:sl,t0:t,end:t+sec*1000};persist();$('#panel').hidden=true;showMenu()}}}
 function devBase(){let b=1+.04*lvl();if(hasH('science'))b+=.06;if(hasH('barracks'))b+=.05;if(hasH('store'))b+=.03;return b}
 function alloc(total,w){const S=w.reduce((a,b)=>a+b,0)||1,r=w.map(x=>total*x/S),f=r.map(Math.floor);let left=total-f.reduce((a,b)=>a+b,0);r.map((x,i)=>[x-f[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){f[i]++;left--}});return f}
-function finish(win){if(over)return;over=true;const prizes={g:0,w:0,s:0,f:0};let stars=0,title,text,html='';
+function finish(win){if(over)return;over=true;autoFight=false;const prizes={g:0,w:0,s:0,f:0};let stars=0,title,text,html='';
  if(mode=='raid'){
   /* الخسائر من الميدان نفسه: من بقي واقفاً هو الناجي، والباقي جرحى بالمستشفى أو موتى */
   const S=(save.march&&save.march.slots)||[],now2=Date.now();
@@ -1304,7 +1313,7 @@ function syncNext(){const ns=$('#nextstep');if(!ns)return;const show=mode=='home
  if(!show){ns.hidden=true;ns.classList.remove('on');return}
  const st=nextStep(),lab='👉 '+st.t;if(ns.dataset.h!=lab){ns.textContent=lab;ns.dataset.h=lab}ns.hidden=false;ns.classList.add('on')}
 function chrome_(){const home=mode=='home'&&playing;{const tk=$('#ticker'),n=NEWS[(Date.now()/7000|0)%NEWS.length];tk.hidden=!home;if(tk.dataset.h!=n){tk.textContent=n;tk.dataset.h=n}}for(const id of['#profile','#side','#side2','#glory'])$(id).hidden=!home;document.body.classList.toggle('home',home);$('#mini').style.display=home?'none':'';$('#info').style.display=home?'none':'';
- if(!home){$('#quest').hidden=true;closeRadial();return}const h=HEROES[hero()],c=['#0f5c48','#1d4a7a','#6a5a1c','#4a2a6a','#6a1f2b','#7a3a12'][hero()%6]||'#0f5c48',g_=save.glory||0;
+ if(!home){$('#quest').hidden=true;closeRadial();syncNext();return}const h=HEROES[hero()],c=['#0f5c48','#1d4a7a','#6a5a1c','#4a2a6a','#6a1f2b','#7a3a12'][hero()%6]||'#0f5c48',g_=save.glory||0;
  const p=`<svg width="52" height="52" viewBox="0 0 48 48"><rect width="48" height="48" rx="8" fill="${c}"/><path d="M10 48q2-13 14-13t14 13z" fill="#7a1f2b"/><ellipse cx="24" cy="25" rx="10" ry="12" fill="#d9a372"/><path d="M14 27q2 14 10 14t10-14q-4 6-10 6t-10-6z" fill="#3b2314"/><path d="M12 19q0-13 12-13t12 13q-12-6-24 0z" fill="#f4ead2"/><path d="M13 16q11-6 22 0" stroke="#b9842c" stroke-width="2" fill="none"/><circle cx="24" cy="11" r="3" fill="#2f86c9"/><circle cx="20" cy="24" r="1.4" fill="#24120a"/><circle cx="28" cy="24" r="1.4" fill="#24120a"/></svg><b>${h.n}</b>`;
  const jobs=busy(),ham=Array.from({length:BN()},(_,i)=>i).map(i=>`<button class="round" data-s="builder${i}">${IC(9,28)}${jobs[i]?(nearFree(jobs[i].until)?'أنهِ الآن':clock(jobs[i].until-Date.now())):'فارغ'}</button>`).join('')+(!save.b3&&lvl()>=2?`<button class="round small" data-s="b3">+عامل 250🪙</button>`:'');
  const q=ham+`<button class="round" data-s="castle">${IC(13,30)}قلعة ${lvl()}${LEVELS[lvl()+1]&&LEVELS[lvl()+1].ok()&&can(LEVELS[lvl()+1].c)?'<i class="dot"></i>':''}</button>`;
