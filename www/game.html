@@ -1176,30 +1176,32 @@ $('#quest').onclick=()=>{const q=QUESTS[save.quest||0];if(!q)return;if(q.ok()){g
 let buildOpen=false,marching=false;
 const HEROES=[
  {n:'عبد الرحمن الداخل',t:'صقر قريش',u:'knight',s:5,lvl:1,role:'الأمير'},
- {n:'يعقوب المنصور الموحدي',t:'فاتح الأرك',u:'sword',s:3,lvl:28,role:'التاجر'},
+ {n:'يعقوب المنصور الموحدي',t:'فاتح الأرك',u:'sword',s:4,lvl:28,role:'التاجر'},
  {n:'يوسف بن تاشفين',t:'أمير المرابطين',u:'sword',s:5,lvl:4,role:'الفارسة'},
  {n:'محمود الغزنوي',t:'سلطان غزنة',u:'archer',s:4,lvl:26,role:'المبارز'},
- {n:'أحمد بن طولون',t:'مؤسس الدولة الطولونية',u:'sword',s:3,lvl:22,role:'الوالي'},
+ {n:'أحمد بن طولون',t:'مؤسس الدولة الطولونية',u:'sword',s:4,lvl:22,role:'الوالي'},
  {n:'عماد الدين زنكي',t:'أتابك الموصل',u:'cat',s:4,lvl:10,role:'القائد'},
- {n:'أسد الدين شيركوه',t:'قائد الحملات',u:'knight',s:3,lvl:25,role:'الحامل'},
+ {n:'أسد الدين شيركوه',t:'قائد الحملات',u:'knight',s:4,lvl:25,role:'الحامل'},
  {n:'الكامل محمد',t:'سلطان المنصورة',u:'sword',s:3,lvl:8,role:'الحكيم'},
  {n:'الظاهر بيبرس',t:'سلطان المماليك',u:'knight',s:5,lvl:19,role:'الحصار'},
  {n:'سيف الدولة الحمداني',t:'أمير الثغور',u:'knight',s:3,lvl:16,role:'المفاوض'},
  {n:'المنصور بن أبي عامر',t:'حاجب الأندلس',u:'knight',s:3,lvl:12,role:'الجاسوس'},
  {n:'سيف الدين قلاوون',t:'سلطان المماليك',u:'cat',s:4,lvl:14,role:'الطبيب'},
  {n:'الأشرف خليل',t:'فاتح عكا',u:'cat',s:4,lvl:6,role:'المهندس'},
- {n:'طورغوت ريس',t:'قائد البحر',u:'archer',s:3,lvl:24,role:'العريف'},
+ {n:'طورغوت ريس',t:'قائد البحر',u:'archer',s:4,lvl:24,role:'العريف'},
  /* ألب أرسلان ومحمد الفاتح (المستند §٧) مضافان في آخر القائمة حتى ما تتغير أرقام الأبطال بحفظ أحمد.
-    النجوم ٤ مؤقتة: §٧ ما بيذكر نجوم، والنجوم من نظام السحب القديم — ٤ تبعّدهم عن السحب بلا ما يلمسوا التوازن. */
- {n:'ألب أرسلان',t:'سلطان ملاذكرد',u:'archer',s:4,lvl:2,role:'الرامية'},
- {n:'محمد الفاتح',t:'فاتح القسطنطينية',u:'cat',s:4,lvl:30,role:'الفاتح'}];
+    النجوم عرض قوة بقرار أحمد (١٧/١٢): ألب أرسلان ٢، محمد الفاتح ٥، وأي بطل بعد القلعة ٢٠ ما ينزل عن ٤.
+    مؤقت: قدراتهما الحقيقية (وابل: سكت رماة العدو ٥ ثوان · الختم: مضاعفة سرعة احتلال المعقل) بدها
+    مؤقتات داخل حلقة المعركة — هلق في بونص قوة على وحدتهم بس. لما تنبني المؤقتات تنشال الخانتان 14 و15 من skPow. */
+ {n:'ألب أرسلان',t:'سلطان ملاذكرد',u:'archer',s:2,lvl:2,role:'الرامية'},
+ {n:'محمد الفاتح',t:'فاتح القسطنطينية',u:'cat',s:5,lvl:30,role:'الفاتح'}];
 const UN={sword:'مشاة',archer:'رماة',knight:'فرسان',cat:'عجلات'};
 /* ===== جدول الأسعار والأرقام المركزي =====
    src: 'أحمد' = رقم حدده أحمد بنفسه · 'مؤقت' = ما إله مصدر من ألعاب مرجعية لسا، بيتبدل لما نوثّقه */
 const PRICES={
  unlock:{v:10,src:'أحمد'},
  crescent:{v:[5,8,12,18,25],src:'أحمد'},
- capBase:{v:{3:60,4:80,5:100},src:'أحمد'}, /* الخمس نجوم = 100، مشتق من منحنى أحمد 60←80←100 */
+ capBase:{v:{2:40,3:60,4:80,5:100},src:'أحمد للثلاث والأربع والخمس (60←80←100) · ٤٠ لنجمتين مؤقت: المستند ما فيه نجوم، والنجوم صارت عرض قوة بقرار أحمد ١٧/١٢'}, /* الخمس نجوم = 100، مشتق من منحنى أحمد 60←80←100 */
  quality:{v:[1,1.15,1.3,1.5,1.75],src:'أحمد'},
  capPerCrescent:{v:.04,src:'أحمد'},
  setBonus:{v:.10,src:'أحمد'},
@@ -1234,7 +1236,9 @@ function cantAfford(c){const R=res||save.home.res||{},BB=(mode=='home'&&blds)?bl
  return 'تحتاج '+AR(need)+' '+nm+'. '+(two.length?two.join('، أو ')+'.':'ارفع الإنتاج أو طوّر المخزن.');}
 const QN=['عادي','متوسط','متقدم','أسطوري','خارق'],QC=['#b9c0c9','#4fae5a','#3b82d6','#9b5de5','#e0b030'],QCN=['فضي','أخضر','أزرق','بنفسجي','ذهبي'],GEAR=['خوذة','درع','سلاح','حزام','حذاء'];
 const STARTERS=[1,3,6]; /* مؤقت لحد السحب: يعقوب المنصور (مشاة)، الغزنوي (رماة)، شيركوه (فرسان) */
-const own=j=>!!(save.own&&save.own[j]),HRK=j=>(save.hr||{})[j]||0,MED=j=>(save.med||{})[j]||0,GP=j=>(save.gear||{})[j]||0,QI=j=>Math.min(4,GP(j)),setOK=j=>GP(j)>=5;
+/* فتح البطل بمستوى القلعة (المستند §٧ + قرار أحمد ١٧/١٢): البطل ينفتح لما توصل القلعة لمستواه،
+   وأي بطل كان مفتوحاً قبل التغيير يضل مفتوح — حفظ أحمد ما ينكسر. الميداليات للأهلة فقط، مش بوابة فتح. */
+const own=j=>!!((save.own&&save.own[j])||(HEROES[j]&&lvl()>=HEROES[j].lvl)),HRK=j=>(save.hr||{})[j]||0,MED=j=>(save.med||{})[j]||0,GP=j=>(save.gear||{})[j]||0,QI=j=>Math.min(4,GP(j)),setOK=j=>GP(j)>=5;
 const hrMax=()=>5,knF=()=>1,sp=(j,b)=>b;
 const hcapN=(j,g,c)=>Math.round(PQ('capBase')[HEROES[j].s]*PQ('quality')[Math.min(4,g)]*(1+PQ('capPerCrescent')*c));
 const hcap=j=>hcapN(j,GP(j),HRK(j));
@@ -1273,7 +1277,7 @@ const hero=()=>{const hu=units.find(u=>u.type=='hero'&&!u.team&&u.hj!=null);if(h
 function giveMedal(j,n){save.med=save.med||{};save.med[j]=(save.med[j]||0)+n;persist()}
 /* ===== v30: دار الأبطال: السحب، الخواتم، الحدث الأسبوعي، بطاقات السحب ===== */
 Object.assign(PRICES,{
- drawMedals:{v:[3,5],src:'أحمد'},wholeHero:{v:.03,src:'أحمد'},pity:{v:15,src:'أحمد'},freeDrawHours:{v:12,src:'أحمد'},
+ drawMedals:{v:[3,5],src:'أحمد'},freeDrawHours:{v:12,src:'أحمد'}, /* wholeHero وpity انشالوا: السحب ما بيفتح أبطال بعد قرار أحمد ١٧/١٢ */
  cardGold:{v:500,src:'أحمد'},cardDailyCap:{v:2,src:'أحمد'},startCards:{v:2,src:'أحمد'},firstWinCard:{v:1,src:'أحمد'},allTasksCard:{v:1,src:'أحمد'},chest120Card:{v:1,src:'أحمد'},
  achPerCard:{v:6,src:'أحمد'},gloryPerCard:{v:300,src:'أحمد'},eventRewards:{v:{r3:3,r4:1,cards:2},src:'أحمد'},
  unownedWeight:{v:3,src:'مؤقت'},dupMedals:{v:5,src:'مؤقت'},
@@ -1292,26 +1296,25 @@ function achCheck(){if(!save.home||!save.own)return;const c=Math.floor(achN()/PQ
 function glCheck(){if(!save.own)return;const b=Math.floor((save.glory||0)/PQ('gloryPerCard'))-(save.g300||0);if(b>0){save.g300=(save.g300||0)+b;grant('card',b,'glory')}}
 setInterval(()=>{if(save.home){achCheck();glCheck()}},3000);
 /* السحب */
-const DRAW_POOL=()=>HEROES.map((h,j)=>j).filter(j=>HEROES[j].s==3),drawW=j=>own(j)?1:PQ('unownedWeight');
-const drawOdds=()=>{const P=DRAW_POOL(),W=P.reduce((a,j)=>a+drawW(j),0),w=PQ('wholeHero');return P.map(j=>({j,pm:(1-w)*drawW(j)/W,pw:w*drawW(j)/W}))};
+const DRAW_POOL=()=>HEROES.map((h,j)=>j).filter(j=>HEROES[j].s==3),drawW=j=>1;
+const drawOdds=()=>{const P=DRAW_POOL(),W=P.reduce((a,j)=>a+drawW(j),0);return P.map(j=>({j,pm:drawW(j)/W}))};
 function pickW(P){const W=P.reduce((a,j)=>a+drawW(j),0);let x=Math.random()*W;for(const j of P){x-=drawW(j);if(x<=0)return j}return P[P.length-1]}
 let lastDraw='';const freeLeft=()=>Math.max(0,(save.freeAt||0)-Date.now());
 function doDraw(free){if(free){if(freeLeft()>0)return;save.freeAt=Date.now()+PQ('freeDrawHours')*3600000}else{if((save.cards||0)<1){say('ما عندك بطاقات سحب',2.5);return}save.cards--}
- save.draws=(save.draws||0)+1;save.pity=(save.pity||0)+1;const P=DRAW_POOL(),un=P.filter(j=>!own(j));let whole=false,j,msg;
- if(save.pity>=PQ('pity')){whole=true;j=pickW(un.length?un:P)}else if(Math.random()<PQ('wholeHero')){whole=true;j=pickW(P)}else j=pickW(P);
- if(whole){save.pity=0;if(own(j)){grant('med:'+j,PQ('dupMedals'),'duplicate');msg=`⚠️ مكرر! ظهر <b>${HEROES[j].n}</b> وهو عندك، فأعاد إليك ${PQ('dupMedals')} ميدالية من ميدالياته`}else{(save.own=save.own||{})[j]=1;msg=`🎉 قائد كامل جديد: <b>${HEROES[j].n}</b>`}}
- else{const r=PQ('drawMedals'),n=r[0]+(Math.random()*(r[1]-r[0]+1)|0);grant('med:'+j,n,'draw');msg=`🏅 ${n} ميداليات <b>${HEROES[j].n}</b>${own(j)?' (للهلالات)':' ('+MED(j)+'/'+PQ('unlock')+' للفتح)'}`}
+ /* السحب ما بيفتح أبطال — الفتح بمستوى القلعة (§٧ وقرار أحمد). السحب بيعطي ميداليات لأهلة القادة. */
+ save.draws=(save.draws||0)+1;const P=DRAW_POOL(),j=pickW(P);let msg;
+ const r=PQ('drawMedals'),n=r[0]+(Math.random()*(r[1]-r[0]+1)|0);grant('med:'+j,n,'draw');msg=`🏅 ${n} ميداليات <b>${HEROES[j].n}</b>`;
  lastDraw=msg;persist();sfx('horn');achCheck()}
 const shopLeft=()=>{const d=today();if(!save.shop||save.shop.day!=d)save.shop={day:d,n:0};return PQ('cardDailyCap')-save.shop.n};
 const hfmt=ms=>{const s=Math.ceil(ms/1000),h=s/3600|0,m=(s%3600)/60|0;return h+'س '+m+'د'};
 const pct=x=>(x*100).toFixed(x<.01?2:1)+'٪';
 function heroTab(L){evt();const t=hTab;let h='';
- if(t==1){const od=drawOdds(),pit=save.pity||0,fl=freeLeft();
-  h=`${lastDraw?`<div class="item" style="background:#3a2a10"><div>${lastDraw}</div></div>`:''}<div class="item" style="flex-direction:column;align-items:stretch"><b>🎴 السحب</b><p>كل سحب: ${PQ('drawMedals')[0]}–${PQ('drawMedals')[1]} ميدالية لقائد واحد (الأرجح لغير المملوك)، وفرصة ${pct(PQ('wholeHero'))} لقائد كامل. والسحب من قادة الثلاث نجوم، وقادة الأربع نجوم من الحدث الأسبوعي.</p>
-  <p>ضمان: قائد كامل كل ${PQ('pity')} سحب · العدّاد <b>${pit}/${PQ('pity')}</b> · مجموع سحوبك ${save.draws||0}</p><i class="bar"><u style="width:${pit/PQ('pity')*100}%"></u><s>${pit}/${PQ('pity')}</s></i>
+ if(t==1){const od=drawOdds(),fl=freeLeft();
+  h=`${lastDraw?`<div class="item" style="background:#3a2a10"><div>${lastDraw}</div></div>`:''}<div class="item" style="flex-direction:column;align-items:stretch"><b>🎴 السحب</b><p>السحب ما بيفتح قادة — القادة ينفتحوا بمستوى القلعة. كل سحب: ${PQ('drawMedals')[0]}–${PQ('drawMedals')[1]} ميدالية لقائد واحد، والميداليات ترفع أهلة قدرته.</p>
+  <p>مجموع سحوبك ${save.draws||0}</p>
   <div style="display:flex;gap:8px;margin-top:8px"><button data-a="draw" class="${(save.cards||0)>0?'red':'off'}">اسحب · بطاقة (${save.cards||0})</button><button data-a="free" class="${fl?'off':'red'}">${fl?'مجانية بعد '+hfmt(fl):'🎁 سحبة مجانية'}</button></div>
   <button data-a="buy" class="${shopLeft()>0&&can({g:PQ('cardGold')})?'':'off'}" style="margin-top:8px">متجر: بطاقة بـ${PQ('cardGold')}🪙 · باقي اليوم ${shopLeft()}</button></div>
-  <div class="item" style="flex-direction:column;align-items:stretch"><b>احتمال كل قائد (للسحب الواحد)</b><table class="bt"><tr><th>القائد</th><th>ميداليات</th><th>قائد كامل</th></tr>${od.map(o=>`<tr><td>${HEROES[o.j].n}<br><small>${own(o.j)?'مفتوح':MED(o.j)+'/'+PQ('unlock')}</small></td><td>${pct(o.pm)}</td><td>${pct(o.pw)}</td></tr>`).join('')}</table><p class="sm">قائد كامل مكرر يعيد إليك ${PQ('dupMedals')} ميدالية منه. وتأتي بطاقات السحب من: حملة البداية، وأول فوز بكل قلعة، وإكمال المهام اليومية الست، وصندوق 120 نقطة، والحدث الأسبوعي، وكل ${PQ('achPerCard')} إنجاز، كل ${PQ('gloryPerCard')} مجد، والمتجر.</p></div>`}
+  <div class="item" style="flex-direction:column;align-items:stretch"><b>احتمال كل قائد (للسحب الواحد)</b><table class="bt"><tr><th>القائد</th><th>ميداليات</th></tr>${od.map(o=>`<tr><td>${HEROES[o.j].n}<br><small>${own(o.j)?'مفتوح':'🔒 قلعة '+HEROES[o.j].lvl}</small></td><td>${pct(o.pm)}</td></tr>`).join('')}</table><p class="sm">وتأتي بطاقات السحب من: حملة البداية، وأول فوز بكل قلعة، وإكمال المهام اليومية الست، وصندوق 120 نقطة، والحدث الأسبوعي، وكل ${PQ('achPerCard')} إنجاز، كل ${PQ('gloryPerCard')} مجد، والمتجر.</p></div>`}
  else if(t==2){const R=save.ring||{},own_=HEROES.map((x,j)=>j).filter(own);
   h=`<p>الخواتم عملة عامة بدرجات 3 و4 و5، مصدرها الأحداث فقط. يتحول الخاتم إلى ميدالية واحدة من درجته لقائد <b>تملكه</b> (لا يفتح قائداً جديداً). ودرجة الخاتم = نجوم القائد.</p><p>خواتمك: ${[3,4,5].map(g=>g+'★ <b>'+(R[g]||0)+'</b>').join(' · ')}</p>`+own_.map(j=>{const g=HEROES[j].s,n=R[g]||0;return `<div class="item"><div style="width:44px">${HERO_AV(j)}</div><div><b>${HEROES[j].n}</b> · ${'★'.repeat(g)}<br>ميدالياته: ${MED(j)}</div><button data-a="ring:${j}:1" class="${n?'go':'off'}">+1</button><button data-a="ring:${j}:all" class="${n?'go':'off'}">الكل</button></div>`}).join('')}
  else if(t==3){const e=evt(),hj=evHero(),M=PQ('eventMilestones'),F=PQ('eventFinal'),RW=PQ('eventRewards');
@@ -1353,18 +1356,17 @@ function openPanel(kind){if(kind=='heroesB'){hTab=1;kind='heroes'}closeRadial();
  if(kind=='heroes'&&hTab>0){$('#panel h1').textContent='دار الأبطال';heroTab(L)}
  if(kind=='heroes'&&hTab==0){$('#panel h1').textContent='القادة';const sel=heroSel>=0?heroSel:hero();heroSel=sel;
   const medal=(j,sz)=>`<span class="medal" style="display:inline-block;width:${sz}px;height:${sz}px;border-radius:50%;overflow:hidden;border:2px solid #e0b030;vertical-align:middle;background:#222">${HERO_AV(j)}</span>`;
-  const cards=HEROES.map((h,i)=>{const o=own(i);return `<button data-i="${i}" class="hcard ${sel==i?'on':''} ${hero()==i?'cur':''}" style="border:2px solid ${o?QC[QI(i)]:'#4a3a2a'}"><span style="${o?'':'filter:grayscale(1) brightness(.55);display:block'}">${HERO_AV(i)}</span><em>${o?hcap(i):MED(i)+'/'+PQ('unlock')}</em><small>${'★'.repeat(h.s)} ${UN[h.u]}</small><b>${h.n}</b></button>`}).join('');
+  const cards=HEROES.map((h,i)=>{const o=own(i);return `<button data-i="${i}" class="hcard ${sel==i?'on':''} ${hero()==i?'cur':''}" style="border:2px solid ${o?QC[QI(i)]:'#4a3a2a'}"><span style="${o?'':'filter:grayscale(1) brightness(.55);display:block'}">${HERO_AV(i)}</span><em>${o?hcap(i):'🔒 قلعة '+h.lvl}</em><small>${'★'.repeat(h.s)} ${UN[h.u]}</small><b>${h.n}</b></button>`}).join('');
   const h=HEROES[sel],o=own(sel),m=MED(sel),c=HRK(sel),g=GP(sel),q=QI(sel),nxtCres=c<hrMax()?hrCost(sel):0;
   const gcost=g<5?PRICES.gearCost.f(g+1,h.s):null;
   let det=`<div class="hdet"><div class="hav" style="border:3px solid ${QC[q]}">${HERO_AV(sel)}</div><div><b>${h.n} · ${h.t}</b> <span style="color:#b9842c">${'★'.repeat(h.s)}</span><br>النوع: <b>${UN[h.u]}</b> · الجودة: <b style="color:${QC[q]}">${QN[q]}</b> (${QCN[q]})<br>${moons(sel)}${o?'':' <small>(مقفول)</small>'}<br>الحمولة: <b>${o?hcap(sel):hcapN(sel,0,0)}</b> جندي${o&&setOK(sel)?'<br>🛡️ الطقم كامل: +10٪ قوة المهارة (بتفعل مع المهارات)':''}`;
   det+=`<br>${medal(sel,28)} ميداليات ${h.n}: <b>${m}</b></div></div>`;
   det+=`<div class="item" style="flex-direction:column;align-items:stretch"><b>✨ ${SK[sel].n}</b> <small>مستوى ${skL(sel)}/5${o?'':' (لما تفتحه)'}</small><p>${SK[sel].d}<br>الأثر الحالي: <b>${skTxt(sel,skL(sel))}</b>${o&&setOK(sel)?' <small>(مع +10٪ الطقم)</small>':''}</p><table class="bt"><tr>${[1,2,3,4,5].map(l=>`<th>${l}</th>`).join('')}</tr><tr>${[1,2,3,4,5].map(l=>{const a=PQ('skills')[sel],x=a.a[l-1]*skSet(sel);return `<td style="${l==skL(sel)?'background:#5a4318;font-weight:700':''}">${sel==5?x.toFixed(2):Math.round(x*100)+'٪'}</td>`}).join('')}</tr></table><small>المستوى = عدد الأهلة (أقل مستوى 1). الأرقام الأولى من كل مهارة.</small></div>`;
-  if(!o)det+=`<div class="item"><div><b>فتح القائد</b><br>${PQ('unlock')} ميدالية من ميدالياته${m>=PQ('unlock')?'':' (عندك '+m+')'}</div><button data-unlock="${sel}" class="${m>=PQ('unlock')?'red':'off'}">افتح</button></div>`;
+  if(!o)det+=`<div class="item"><div><b>يُفتح عند القلعة ${h.lvl}</b><br>قلعتك مستوى ${lvl()} · البطل ما بينفتح بميداليات ولا بسحب (المستند §٧)</div></div>`;
   else{det+=`<div class="item"><div><b>الهلال ${c+1}${c>=hrMax()?' — كاملة':''}</b><br>${c>=hrMax()?'الهلالات الخمسة كاملة':nxtCres+' ميدالية من ميدالياته (عندك '+m+')'}<br><small>الأهلة هي مستوى المهارة، وكل هلال +4٪ حمولة</small></div>${c>=hrMax()?'':`<button data-cres="${sel}" class="${m>=nxtCres?'red':'off'}">رقّي</button>`}</div>`;
    det+=`<div class="item" style="flex-direction:column;align-items:stretch"><b>العتاد · ${g}/5 قطع</b><p>${GEAR.map((n,i)=>`<span style="color:${i<g?'#ffd24a':'#8a7a5a'}">${i<g?'✔':'○'} ${n}</span>`).join(' · ')}</p><p><small>كل قطعة ترفع درجة البطاقة: عادي ← متوسط ← متقدم ← أسطوري ← خارق. والقطعة الخامسة تُكمل الطقم وتمنح +10٪ قوة مهارة.</small></p>${gcost?`<button data-gear="${sel}" class="${can(gcost)?'red':'off'}">اصنع ${GEAR[g]} · ${resTxt(gcost)}${g<4?' → '+QN[g+1]+' (حمولة '+hcapN(sel,g+1,c)+')':' → طقم كامل'}</button>`:'<p>الطقم كامل.</p>'}</div>`;
    det+=`<button data-pick="${sel}" class="${hero()==sel?'off':''}">${hero()==sel?'القائد المعروض':'اعرضه بالبروفايل'}</button>`}
-  L.innerHTML=`<div class="hgrid">${cards}</div>${det}<p class="sm">يُفتح القادة بميدالياتهم. بعد كل غزوة يأخذ أحد القادة الذين قاتلوا ميدالية من ميدالياته. أرقام الفتح والأهلة من أحمد، أما تكلفة العتاد ومزايا الهلال فمؤقتة.</p>`;
-  L.querySelectorAll('[data-unlock]').forEach(b=>b.onclick=e=>{e.stopPropagation();const j=+b.dataset.unlock;if(MED(j)<PQ('unlock'))return say('يحتاج '+PQ('unlock')+' ميداليات');save.med[j]-=PQ('unlock');(save.own=save.own||{})[j]=1;persist();sfx('horn');say('انفتح القائد: '+HEROES[j].n,4);openPanel('heroes');ui()});
+  L.innerHTML=`<div class="hgrid">${cards}</div>${det}<p class="sm">القائد يُفتح لما توصل قلعتك لمستواه (المستند §٧)، والميداليات ترفع أهلة قدرته. بعد كل غزوة يأخذ أحد القادة الذين قاتلوا ميدالية من ميدالياته. تكلفة العتاد ومزايا الهلال مؤقتة.</p>`;
   L.querySelectorAll('[data-cres]').forEach(b=>b.onclick=e=>{e.stopPropagation();const j=+b.dataset.cres;if(HRK(j)>=hrMax()||MED(j)<hrCost(j))return say('الميداليات غير كافية');save.med[j]-=hrCost(j);(save.hr=save.hr||{})[j]=HRK(j)+1;persist();sfx('horn');openPanel('heroes')});
   L.querySelectorAll('[data-gear]').forEach(b=>b.onclick=e=>{e.stopPropagation();const j=+b.dataset.gear,gg=GP(j);if(gg>=5)return;const cs=PRICES.gearCost.f(gg+1,HEROES[j].s);if(!can(cs))return say(cantAfford(cs),6);pay(cs);(save.gear=save.gear||{})[j]=gg+1;saveHome();persist();sfx('horn');openPanel('heroes');ui()});
   L.querySelectorAll('.hcard[data-i]').forEach(b=>b.onclick=e=>{e.stopPropagation();heroSel=+b.dataset.i;openPanel('heroes')});
