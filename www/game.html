@@ -700,43 +700,44 @@ const LOSS_HURT=.7;
 const barracksLv=()=>{const b=(blds||[]).find(x=>!x.team&&x.type=='barracks');return b?(b.lv||1):1};
 const armyCap=()=>20+10*Math.max(0,barracksLv()-1);
 /* ===== جدول الاقتصاد — ٣٠ مستوى =====
-   المصدر: مستند التصميم النسخة الخامسة §٤أ (الإنتاج والتخزين) و§٤ب (الكلف والمدد).
-   الإنتاج/ساعة والسقف: منقولة حرفياً من المستند، والسقف = ١٠ × إنتاج الساعة في كل صف (تحقّق).
-   كلفة القلعة = ١٢ × إنتاج الساعة، وحجر القلعة = ٦٠٪ منها، وترقية المبنى المنتج = ٤ × الإنتاج:
-   قاعدة المستند §٤، وطابقت حرفياً صفوف ١٦–٣٠ المنقولة (٢١٦٤×١٢=٢٥٩٦٨، ×٠٫٦=١٥٥٨١، ×٤=٨٦٥٦).
-   المدد ١٦–٣٠: منقولة من المستند. المدد ١–١٥: بانتظار المستند (النسخة السادسة) — الصفوف ناقصة من المستند نفسه.
-   نسبة الليلة على كل صف من ١ لـ٢٩ = ٦٦٫٧٪ (متحقَّق حسابياً). المستوى ٣٠ بلا كلفة لأنه آخر السلم. */
+   المصدر: مستند التصميم النسخة السادسة §٤أ (الإنتاج والتخزين) و§٤ب (الكلف والمدد) — منقول حرفياً.
+   food/wood/stone = الإنتاج في الساعة، cap = سقف المخزن (طعام) = ١٠ × إنتاج الساعة (طابق كل الصفوف الثلاثين).
+   castleCost = كلفة ترقية القلعة، castleStone = حجرها، upCost = ترقية مبنى منتج — كلها منقولة من المستند،
+   وطابقت قاعدة §٤ (١٢ ضعف الإنتاج / ٦٠٪ حجر / ٤ أضعاف) على الصفوف الثلاثين بلا استثناء.
+   castleMin/buildMin = مدة القلعة ومدة المبنى بالدقائق (من المستند: المستويات الأولى بالدقائق ثم بالساعات).
+   المستوى ٣٠ بلا كلفة لأنه آخر السلم (المستند §٤ب)، ومدة القلعة فيه ٤٨ ساعة والمبنى ١٨ ساعة.
+   نسبة الليلة على كل صف من ١ لـ٢٩ = ٦٦٫٧٪ (متحقَّق حسابياً). */
 const ECON={
-  1:{food:60,wood:60,stone:36,cap:600,castleCost:720,castleStone:432,upCost:240,castleH:null,buildH:null},
-  2:{food:76,wood:76,stone:46,cap:760,castleCost:912,castleStone:547,upCost:304,castleH:null,buildH:null},
-  3:{food:97,wood:97,stone:58,cap:970,castleCost:1164,castleStone:698,upCost:388,castleH:null,buildH:null},
-  4:{food:123,wood:123,stone:74,cap:1230,castleCost:1476,castleStone:886,upCost:492,castleH:null,buildH:null},
-  5:{food:156,wood:156,stone:94,cap:1560,castleCost:1872,castleStone:1123,upCost:624,castleH:null,buildH:null},
-  6:{food:198,wood:198,stone:119,cap:1980,castleCost:2376,castleStone:1426,upCost:792,castleH:null,buildH:null},
-  7:{food:252,wood:252,stone:151,cap:2520,castleCost:3024,castleStone:1814,upCost:1008,castleH:null,buildH:null},
-  8:{food:320,wood:320,stone:192,cap:3200,castleCost:3840,castleStone:2304,upCost:1280,castleH:null,buildH:null},
-  9:{food:406,wood:406,stone:244,cap:4060,castleCost:4872,castleStone:2923,upCost:1624,castleH:null,buildH:null},
-  10:{food:516,wood:516,stone:310,cap:5160,castleCost:6192,castleStone:3715,upCost:2064,castleH:null,buildH:null},
-  11:{food:655,wood:655,stone:393,cap:6550,castleCost:7860,castleStone:4716,upCost:2620,castleH:null,buildH:null},
-  12:{food:832,wood:832,stone:499,cap:8320,castleCost:9984,castleStone:5990,upCost:3328,castleH:null,buildH:null},
-  13:{food:1056,wood:1056,stone:634,cap:10560,castleCost:12672,castleStone:7603,upCost:4224,castleH:null,buildH:null},
-  14:{food:1342,wood:1342,stone:805,cap:13420,castleCost:16104,castleStone:9662,upCost:5368,castleH:null,buildH:null},
-  15:{food:1704,wood:1704,stone:1022,cap:17040,castleCost:20448,castleStone:12269,upCost:6816,castleH:null,buildH:null},
-  16:{food:2164,wood:2164,stone:1298,cap:21640,castleCost:25968,castleStone:15581,upCost:8656,castleH:8,buildH:4},
-  17:{food:2748,wood:2748,stone:1649,cap:27480,castleCost:32976,castleStone:19786,upCost:10992,castleH:9,buildH:4.5},
-  18:{food:3490,wood:3490,stone:2094,cap:34900,castleCost:41880,castleStone:25128,upCost:13960,castleH:10,buildH:5},
-  19:{food:4432,wood:4432,stone:2659,cap:44320,castleCost:53184,castleStone:31910,upCost:17728,castleH:11,buildH:5.5},
-  20:{food:5629,wood:5629,stone:3377,cap:56290,castleCost:67548,castleStone:40529,upCost:22516,castleH:12,buildH:6},
-  21:{food:7149,wood:7149,stone:4289,cap:71490,castleCost:85788,castleStone:51473,upCost:28596,castleH:13,buildH:6.5},
-  22:{food:9079,wood:9079,stone:5447,cap:90790,castleCost:108948,castleStone:65369,upCost:36316,castleH:14,buildH:7},
-  23:{food:11530,wood:11530,stone:6918,cap:115300,castleCost:138360,castleStone:83016,upCost:46120,castleH:15,buildH:7.5},
-  24:{food:14643,wood:14643,stone:8786,cap:146430,castleCost:175716,castleStone:105430,upCost:58572,castleH:16,buildH:8},
-  25:{food:18597,wood:18597,stone:11158,cap:185970,castleCost:223164,castleStone:133898,upCost:74388,castleH:18,buildH:9},
-  26:{food:23618,wood:23618,stone:14171,cap:236180,castleCost:283416,castleStone:170050,upCost:94472,castleH:20,buildH:10},
-  27:{food:29995,wood:29995,stone:17997,cap:299950,castleCost:359940,castleStone:215964,upCost:119980,castleH:22,buildH:11},
-  28:{food:38094,wood:38094,stone:22856,cap:380940,castleCost:457128,castleStone:274277,upCost:152376,castleH:24,buildH:12},
-  29:{food:48379,wood:48379,stone:29027,cap:483790,castleCost:580548,castleStone:348329,upCost:193516,castleH:36,buildH:15},
-  30:{food:61441,wood:61441,stone:36865,cap:614410,castleCost:null,castleStone:null,upCost:null,castleH:48,buildH:18}
+  1:{food:60,wood:60,stone:36,cap:600,castleCost:720,castleStone:432,upCost:240,castleMin:2,buildMin:1},
+  2:{food:76,wood:76,stone:46,cap:760,castleCost:912,castleStone:547,upCost:304,castleMin:5,buildMin:3},
+  3:{food:97,wood:97,stone:58,cap:970,castleCost:1164,castleStone:698,upCost:388,castleMin:10,buildMin:5},
+  4:{food:123,wood:123,stone:74,cap:1230,castleCost:1476,castleStone:886,upCost:492,castleMin:20,buildMin:10},
+  5:{food:156,wood:156,stone:94,cap:1560,castleCost:1872,castleStone:1123,upCost:624,castleMin:30,buildMin:15},
+  6:{food:198,wood:198,stone:119,cap:1980,castleCost:2376,castleStone:1426,upCost:792,castleMin:60,buildMin:30},
+  7:{food:252,wood:252,stone:151,cap:2520,castleCost:3024,castleStone:1814,upCost:1008,castleMin:90,buildMin:45},
+  8:{food:320,wood:320,stone:192,cap:3200,castleCost:3840,castleStone:2304,upCost:1280,castleMin:120,buildMin:60},
+  9:{food:406,wood:406,stone:244,cap:4060,castleCost:4872,castleStone:2923,upCost:1624,castleMin:150,buildMin:75},
+  10:{food:516,wood:516,stone:310,cap:5160,castleCost:6192,castleStone:3715,upCost:2064,castleMin:180,buildMin:90},
+  11:{food:655,wood:655,stone:393,cap:6550,castleCost:7860,castleStone:4716,upCost:2620,castleMin:210,buildMin:105},
+  12:{food:832,wood:832,stone:499,cap:8320,castleCost:9984,castleStone:5990,upCost:3328,castleMin:240,buildMin:120},
+  13:{food:1056,wood:1056,stone:634,cap:10560,castleCost:12672,castleStone:7603,upCost:4224,castleMin:300,buildMin:150},
+  14:{food:1342,wood:1342,stone:805,cap:13420,castleCost:16104,castleStone:9662,upCost:5368,castleMin:360,buildMin:180},
+  15:{food:1704,wood:1704,stone:1022,cap:17040,castleCost:20448,castleStone:12269,upCost:6816,castleMin:420,buildMin:210},
+  16:{food:2164,wood:2164,stone:1298,cap:21640,castleCost:25968,castleStone:15581,upCost:8656,castleMin:480,buildMin:240},
+  17:{food:2748,wood:2748,stone:1649,cap:27480,castleCost:32976,castleStone:19786,upCost:10992,castleMin:540,buildMin:270},
+  18:{food:3490,wood:3490,stone:2094,cap:34900,castleCost:41880,castleStone:25128,upCost:13960,castleMin:600,buildMin:300},
+  19:{food:4432,wood:4432,stone:2659,cap:44320,castleCost:53184,castleStone:31910,upCost:17728,castleMin:660,buildMin:330},
+  20:{food:5629,wood:5629,stone:3377,cap:56290,castleCost:67548,castleStone:40529,upCost:22516,castleMin:720,buildMin:360},
+  21:{food:7149,wood:7149,stone:4289,cap:71490,castleCost:85788,castleStone:51473,upCost:28596,castleMin:780,buildMin:390},
+  22:{food:9079,wood:9079,stone:5447,cap:90790,castleCost:108948,castleStone:65369,upCost:36316,castleMin:840,buildMin:420},
+  23:{food:11530,wood:11530,stone:6918,cap:115300,castleCost:138360,castleStone:83016,upCost:46120,castleMin:900,buildMin:450},
+  24:{food:14643,wood:14643,stone:8786,cap:146430,castleCost:175716,castleStone:105430,upCost:58572,castleMin:960,buildMin:480},
+  25:{food:18597,wood:18597,stone:11158,cap:185970,castleCost:223164,castleStone:133898,upCost:74388,castleMin:1080,buildMin:540},
+  26:{food:23618,wood:23618,stone:14171,cap:236180,castleCost:283416,castleStone:170050,upCost:94472,castleMin:1200,buildMin:600},
+  27:{food:29995,wood:29995,stone:17997,cap:299950,castleCost:359940,castleStone:215964,upCost:119980,castleMin:1320,buildMin:660},
+  28:{food:38094,wood:38094,stone:22856,cap:380940,castleCost:457128,castleStone:274277,upCost:152376,castleMin:1440,buildMin:720},
+  29:{food:48379,wood:48379,stone:29027,cap:483790,castleCost:580548,castleStone:348329,upCost:193516,castleMin:2160,buildMin:900},
+  30:{food:61441,wood:61441,stone:36865,cap:614410,castleCost:null,castleStone:null,upCost:null,castleMin:2880,buildMin:1080}
 };
 
 const armyCapAt=lv=>20+10*(Math.max(1,lv)-1);          /* المستند §٤د: ٢٠ ثم +١٠ كل مستوى قلعة ← ٣١٠ عند ٣٠ */
