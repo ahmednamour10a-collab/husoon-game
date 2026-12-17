@@ -31,6 +31,8 @@ button:active{transform:scale(.94)}
 [hidden]{display:none!important}
 #profile{position:absolute;top:44px;right:6px;display:flex;gap:7px;align-items:center;padding:4px 10px 4px 4px;font:700 12px system-ui}
 #profile small{display:block;font-size:10px;color:#d9bd80}
+#nextstep{position:absolute;left:50%;transform:translateX(-50%);bottom:152px;z-index:7;display:none;align-items:center;gap:6px;padding:10px 18px;border-radius:24px;border:2px solid #f0cf72;background:linear-gradient(#8a5414,#3a1f08);color:#ffeab4;font:700 16px system-ui;box-shadow:0 4px 14px #000b;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#nextstep.on{display:flex}
 #side{position:absolute;top:104px;left:6px;display:flex;flex-direction:column;gap:7px}
 .round{min-width:0;width:52px;height:52px;border-radius:50%;padding:0;border:2px solid #d9a441;background:radial-gradient(#6b3d1f,#24120a);font-size:9.5px;position:relative;box-shadow:0 3px 8px #0009}
 .round svg{display:block;margin:2px auto -1px}
@@ -134,7 +136,7 @@ input[type=range]{direction:ltr}.slot{flex-direction:column;align-items:stretch!
 <div class="panel" id="info"></div>
 <div id="msg"></div><div id="ticker" hidden></div>
 <div class="panel" id="bar"><div id="extra"></div><div class="row" id="tabs"></div><div class="row" id="items"></div></div>
-<div class="panel" id="profile" hidden></div><div id="glory" hidden></div><div id="side2" hidden></div><div id="radial" hidden></div><div class="panel" id="quest" hidden></div><div id="side" hidden></div>
+<div class="panel" id="profile" hidden></div><div id="glory" hidden></div><div id="side2" hidden></div><div id="radial" hidden></div><div class="panel" id="quest" hidden></div><div id="side" hidden></div><button id="nextstep" hidden></button>
 <div class="screen" id="menu" hidden style="justify-content:flex-start;padding:10px;gap:8px"><h1>خريطة العالم</h1><svg id="map" viewBox="0 0 400 480"></svg><div id="card"></div><button id="mycity">ارجع لمدينتك</button></div>
 <div class="screen" id="panel" hidden><h1></h1><div id="list" style="display:contents"></div><button id="close">إغلاق</button></div>
 <div class="screen" id="story" hidden><h1></h1><p id="storyText"></p><p id="goals"></p><button id="go" class="red">ابدأ المعركة</button><button id="back">رجوع</button></div>
@@ -898,7 +900,7 @@ function cityWalls(){const L=lvl();
   const b=add(gate?'gate':(corner&&L>=3)||(mid&&L>=4)?'tower':'wall',x,y,0);b.born=0}}
 function clearCity(){for(let x=18;x<=31;x++){for(let y=31;y<34;y++)terr[y][x]=1}for(let y=16;y<=30;y++)for(let x=16;x<=31;x++)terr[y][x]=(x>=19&&x<=30&&y>=19&&y<=30)?0:(terr[y][x]>1?1:terr[y][x])}
 const scaled=b=>1+.25*((b.lv||1)-1);
-function openPlot(i){const p=PLOTS[i],b=plotB(p),d=B[p.t];$('#panel').hidden=false;$('#panel h1').textContent=d.n+(b&&UPGRADABLE.includes(p.t)?' · مستوى '+b.lv:'');
+function openPlot(i){const p=PLOTS[i],b=plotB(p),d=B[p.t];$('#panel').hidden=false;syncNext();$('#panel h1').textContent=d.n+(b&&UPGRADABLE.includes(p.t)?' · مستوى '+b.lv:'');
  const capLine=()=>{const pr=B[p.t].p;if(!pr)return '';const lv0=b?(b.lv||1):1,rate=Math.round(B[p.t].amt*(1+.25*(lv0-1))*360),cap0=Math.round(rate*PQ('storeHours')),now=Math.floor((b&&b.stored)||0),hrs=Math.round(cap0/rate);
   return `<br>⏳ ينتج ${AR(rate)} في الساعة · يخزّن ${AR(cap0)}، أي يكفي ${AR(hrs)} ساعات · فيه الآن ${AR(now)}`};
  const row=(text,label,off)=>`<div class="item">${ico('build',34)}<div>${text}${capLine()}${p.t=='store'?'<br>🛡️ بيحمي '+guard()+' من كل مورد من الغارات':''}</div>${label?`<button data-i="0" class="${off?'off':'red'}">${label}</button>`:''}</div>`;
@@ -1191,7 +1193,7 @@ function progress(k){const d=daily();d.p[k]=(d.p[k]||0)+1;persist()}
 const claimable=()=>{const d=daily(),P=dayPts(d);return TASKS.some(t=>(d.p[t.k]||0)>=t.need&&!d.got[t.k])||CHESTS.some((c,i)=>P>=c.p&&!(d.chest||{})[i])||!!(QUESTS[save.quest||0]&&QUESTS[save.quest||0].ok())};
 function give(rw){const into=mode=='home'&&playing?res:save.home.res;for(const k in rw)into[k]=Math.min(cap(),into[k]+rw[k]);save.home.res={...into};persist()}
 let taskTab=1,heroSel=-1;
-function openPanel(kind){if(kind=='heroesB'){hTab=1;kind='heroes'}closeRadial();saveHome();const d=daily();$('#panel').hidden=false;const L=$('#list');
+function openPanel(kind){if(kind=='heroesB'){hTab=1;kind='heroes'}closeRadial();saveHome();const d=daily();$('#panel').hidden=false;syncNext();const L=$('#list');
  const item=(icon,title,text,btnText,id,off)=>`<div class="item">${ico(icon,34)}<div><b>${title}</b><br>${text}</div>${btnText?`<button data-i="${id}" class="${off?'off':'red'}">${btnText}</button>`:''}</div>`;
  if(kind=='castle'){$('#panel h1').textContent='القلعة · مستوى '+lvl();const N_=LEVELS[lvl()+1];L.innerHTML=N_?item('city','المستوى '+(lvl()+1),'يفتح: '+N_.open+'<br>الشرط: '+N_.req+(N_.ok()?' ✅':'')+'<br>التكلفة: '+resTxt(N_.c),'رقّي',0,!(N_.ok()&&can(N_.c))):'<p>وصلت قلعتك أعلى مستوى.</p>';L.innerHTML+='<p>الترقية تفتح خيارات جديدة، لا جنوداً أقوى.</p>'}
  if(kind=='heroes'&&hTab>0){$('#panel h1').textContent='دار الأبطال';heroTab(L)}
@@ -1237,7 +1239,7 @@ function openPanel(kind){if(kind=='heroesB'){hTab=1;kind='heroes'}closeRadial();
  if(kind=='alliance'){$('#panel h1').textContent='دار الحلف';L.innerHTML=`<div class="big">${IC(4,110)}</div><p>الأحلاف واللعب مع أشخاص حقيقيين لم يجهزا بعد. يحتاجان إلى خادم، وسيصلان مع مرحلة اللعب الجماعي.</p>`}
  if(kind=='jail'){$('#panel h1').textContent='السجن';const pr=save.prisoners||[];L.innerHTML=pr.length?pr.map((c,i)=>item('jail','قائد '+CITIES[c].n,'فدية: '+resTxt({g:100+c*80}),'اقبل الفدية',i)).join(''):'<p>السجن فارغ. اكسب غزوة وأسر قائد العدو.</p>'}
  L.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(kind=='castle'){const N_=LEVELS[lvl()+1];if(!N_||!N_.ok())return;if(!can(N_.c))return say(cantAfford(N_.c),6);pay(N_.c);save.castle=lvl()+1;saveHome();loadHome();persist();sfx('horn');shake=.3;const k=blds.find(b=>b.type=='keep');for(let n=0;n<8;n++)puff(k.x+rnd(0,2),k.y+rnd(0,2),'#ffd34d',8,60,1.2);$('#panel').hidden=true;say('🏰 صارت قلعتك مستوى '+lvl()+'!',5);return ui()}if(kind=='tasks'&&i==99){const q=QUESTS[save.quest||0];if(q&&q.ok()){give(q.rw);save.quest=(save.quest||0)+1;persist();sfx('horn')}}else if(kind=='tasks'){const t=TASKS[i];if(d.got[t.k]||(d.p[t.k]||0)<t.need)return;d.got[t.k]=1;give(t.rw);evPts(PQ('eventTaskPts'));if(TASKS.every(x=>d.got[x.k])&&!d.allCard){d.allCard=1;grant('card',PQ('allTasksCard'),'daily-all');say('🎴 بطاقة سحب: أكملت كل مهام اليوم',4)}}if(kind=='jail'){const c=save.prisoners.splice(i,1)[0];give({g:100+c*80})}openPanel(kind);ui()})}
-$('#close').onclick=()=>{$('#panel').hidden=true};
+$('#close').onclick=()=>{$('#panel').hidden=true;syncNext()};
 // world map
 const NODES=[{x:265,y:300},{x:105,y:215},{x:270,y:95}],HOME={x:95,y:410};
 function castleSvg(x,y,c,sc=1){return`<g transform="translate(${x} ${y}) scale(${sc})"><ellipse cy="14" rx="34" ry="9" fill="#0005"/><path d="M-24 12V-10h6v-6h6v6h5v-16h14v16h5v-6h6v6h6v22z" fill="#e3c489" stroke="#4a2f17" stroke-width="2"/><path d="M-6 12V2a6 6 0 0 1 12 0v10z" fill="#3a1f10"/><path d="M0-26v-14" stroke="#4a2f17" stroke-width="2"/><path d="M0-40l18 4-18 7z" fill="${c}"/></g>`}
@@ -1278,6 +1280,29 @@ function runMarch(){const M=save.march;if(!M)return;marching=true;const n=tgt(M.
   requestAnimationFrame(move)})()}
 $('#mycity').onclick=()=>{marching=false;goHome()};
 const NEWS=['📢 الجواسيس: أبراج واحة النخيل قليلة، وأي جهة تصلح','📢 وصلت القافلة إلى الخان','💡 اضغط على ديوان الحرب قبل أن تغزو','💡 دار الضيافة تمنحك هدية كل يوم','💡 الفرسان تصيد الرماة، والمشاة توقف الفرسان'];
+function nextStep(){
+  if(tut>=0)return{t:'كمّل الخطوات اللي على الشاشة',go:null};
+  const jobs=busy(),idle=jobs.length<BN();
+  const nf=jobs.find(j=>nearFree(j.until));
+  if(nf)return{t:'أنهِ '+B[nf.type].n+' الآن',go:()=>{nf.until=Date.now();works(nf);ui();saveHome()}};
+  const H=(save.hosp||[]).filter(b=>!b.end);
+  if(H.length&&can({f:healFood(H[0].n)}))return{t:'عالج الجرحى',go:()=>openPanel('hosp')};
+  const nx=LEVELS[lvl()+1];
+  if(idle&&nx&&nx.ok()&&can(nx.c))return{t:'رقّي القلعة',go:()=>openPanel('castle')};
+  if(idle){
+    const i=PLOTS.findIndex(p=>{const b=plotB(p);return b&&!b.until&&UPGRADABLE.includes(p.t)&&b.lv<lvl()&&can(upPrice(b))});
+    if(i>=0)return{t:'طوّر '+B[PLOTS[i].t].n,go:()=>openPlot(i)};
+    const j=PLOTS.findIndex(p=>lvl()>=p.L&&!plotB(p)&&can(B[p.t].c));
+    if(j>=0)return{t:'ابنِ '+B[PLOTS[j].t].n,go:()=>openPlot(j)};
+  }
+  if(!save.train&&hasH('barracks'))return{t:'درّب جيشك',go:()=>openPanel('army')};
+  if(claimable())return{t:'خُد مكافآتك',go:()=>openPanel('tasks')};
+  if(!idle)return{t:'البنّاء شغّال',go:null};
+  return{t:'طوّر القلعة',go:()=>openPanel('castle')};
+}
+function syncNext(){const ns=$('#nextstep');if(!ns)return;const show=mode=='home'&&playing&&$('#panel').hidden&&$('#menu').hidden&&$('#story').hidden;
+ if(!show){ns.hidden=true;ns.classList.remove('on');return}
+ const st=nextStep(),lab='👉 '+st.t;if(ns.dataset.h!=lab){ns.textContent=lab;ns.dataset.h=lab}ns.hidden=false;ns.classList.add('on')}
 function chrome_(){const home=mode=='home'&&playing;{const tk=$('#ticker'),n=NEWS[(Date.now()/7000|0)%NEWS.length];tk.hidden=!home;if(tk.dataset.h!=n){tk.textContent=n;tk.dataset.h=n}}for(const id of['#profile','#side','#side2','#glory'])$(id).hidden=!home;document.body.classList.toggle('home',home);$('#mini').style.display=home?'none':'';$('#info').style.display=home?'none':'';
  if(!home){$('#quest').hidden=true;closeRadial();return}const h=HEROES[hero()],c=['#0f5c48','#1d4a7a','#6a5a1c','#4a2a6a','#6a1f2b','#7a3a12'][hero()%6]||'#0f5c48',g_=save.glory||0;
  const p=`<svg width="52" height="52" viewBox="0 0 48 48"><rect width="48" height="48" rx="8" fill="${c}"/><path d="M10 48q2-13 14-13t14 13z" fill="#7a1f2b"/><ellipse cx="24" cy="25" rx="10" ry="12" fill="#d9a372"/><path d="M14 27q2 14 10 14t10-14q-4 6-10 6t-10-6z" fill="#3b2314"/><path d="M12 19q0-13 12-13t12 13q-12-6-24 0z" fill="#f4ead2"/><path d="M13 16q11-6 22 0" stroke="#b9842c" stroke-width="2" fill="none"/><circle cx="24" cy="11" r="3" fill="#2f86c9"/><circle cx="20" cy="24" r="1.4" fill="#24120a"/><circle cx="28" cy="24" r="1.4" fill="#24120a"/></svg><b>${h.n}</b>`;
@@ -1286,7 +1311,9 @@ function chrome_(){const home=mode=='home'&&playing;{const tk=$('#ticker'),n=NEW
  const ev=(k,ic,n,dot)=>`<button class="round" data-s="${k}">${IC(ic,34)}${n}${dot?'<i class="dot"></i>':''}</button>`;
  const q2=ev('tasks',1,'مهام',claimable())+ev('wish',10,'هدية',!daily().wished)+ev('trade',2,'التاجر')+(lvl()>=2?ev('paths',13,'المسار',!save.path):'')+ev('jail',11,'الأسرى',(save.prisoners||[]).length)+`<button class="round small" data-s="mute">${save.mute?'🔇':'🔊'}</button>`;
  const gl=`⚔️ المجد ${g_} · ${g_<50?'أمير':g_<150?'ملك':'سلطان'}`;
- for(const[id,html]of[['#profile',p],['#side',q],['#side2',q2],['#glory',gl]]){const el=$(id);if(el.dataset.h!=html){el.innerHTML=html;el.dataset.h=html}}}
+ for(const[id,html]of[['#profile',p],['#side',q],['#side2',q2],['#glory',gl]]){const el=$(id);if(el.dataset.h!=html){el.innerHTML=html;el.dataset.h=html}}
+ syncNext()}
+$('#nextstep').onclick=()=>{if(mode!='home')return;const st=nextStep();say(st.t,4);if(st.go)st.go();else sfx('tap')};
 $('#side2').onclick=$('#profile').onclick=e=>{const b=e.target.closest('button');if(!b)return openPanel('heroes');if(b.dataset.s=='mute'){save.mute=!save.mute;persist();ui()}else openPanel(b.dataset.s)};
 $('#side').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.s;if(k=='b3')return buyBuilder();if(k.startsWith('builder')){const j=busy()[+k.slice(7)];if(j){if(nearFree(j.until)){j.until=Date.now();works(j);ui();saveHome();return}const c=centre(j);look(c.x+.5,c.y+.5,cam.z);openRadial(j)}else say('البنّاء فارغ. اضغط على مبنى وطوّره',3)}else openPanel(k)};
 function showStory(i){const c=CITIES[i];$('#menu').hidden=true;$('#story').hidden=false;$('#story h1').textContent=c.n;$('#storyText').textContent=c.story;
