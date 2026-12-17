@@ -394,11 +394,11 @@ function unitStep(u,dt){const s=U[u.type];u.cool-=dt;u.hit-=dt;u.swing-=dt;if(u.
  if(walk(u,last?goal.x:nx,last?goal.y:ny,s.spd*(u.v||1)*(u.boost>0?1.6:1)*(buff>1?1.2:1)*(terr[Math.round(u.y)][Math.round(u.x)]==3?.7:1),dt))u.path.shift()}
 function separate(){for(let i=0;i<units.length;i++){const a=units[i];for(let j=i+1;j<units.length;j++){const b=units[j];if(a.on||b.on)continue;const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;if(d<.16&&d>1e-6){const l=Math.sqrt(d),p=(.4-l)*.06/l;
  for(const[u,s]of[[a,-1],[b,1]]){const X=u.x+dx*p*s,Y=u.y+dy*p*s,cx=Math.round(X),cy=Math.round(Y);if(inMap(cx,cy)&&!occ[cy][cx]&&walk_(cx,cy)){u.x=X;u.y=Y}}}}}}
-function economy(dt){if(mode=='home'){for(const b of blds){if(b.team||!works(b)||!B[b.type].p)continue;b.stored=Math.min(full(b),(b.stored||0)+B[b.type].amt*scaled(b)*prodMul()*dt/10)}return}const keep=blds.find(b=>b.type=='keep'&&!b.team);if(!keep)return;const k=centre(keep);
+function economy(dt){if(mode=='home'){castleTick();for(const b of blds){if(b.team||!works(b)||!B[b.type].p)continue;b.stored=Math.min(full(b),(b.stored||0)+prodAmt(b)*prodMul()*dt/10)}return}const keep=blds.find(b=>b.type=='keep'&&!b.team);if(!keep)return;const k=centre(keep);
  res.g+=dt*.9;res.w+=dt*.25;res.s+=dt*.15;res.f+=dt*.3;
  for(const b of blds){if(b.team||!B[b.type].p)continue;const c=centre(b),w=b.worker||(b.worker={x:c.x,y:c.y,st:'work',t:rnd(2,4),anim:0,face:1});
   w.moving=false;if(w.st=='work'){w.t-=dt;if(w.t<=0)w.st='go'}
-  else{const d=w.st=='go'?k:c,dx=d.x-w.x,dy=d.y-w.y,l=hyp(dx,dy),m=1.7*dt;if(l<=(w.st=='go'?1.8:m)){if(w.st=='go'){const got=Math.round(B[b.type].amt*scaled(b));res[B[b.type].p]=Math.min(cap(),res[B[b.type].p]+got);fx.push({x:w.x,y:w.y,z:30,vx:0,vy:0,vz:28,l:1.2,m:1.2,text:'+'+got+RES[B[b.type].p]});w.st='back'}else{w.st='work';w.t=rnd(3,4.5)}}
+  else{const d=w.st=='go'?k:c,dx=d.x-w.x,dy=d.y-w.y,l=hyp(dx,dy),m=1.7*dt;if(l<=(w.st=='go'?1.8:m)){if(w.st=='go'){const got=Math.round(prodAmt(b));res[B[b.type].p]=Math.min(cap(),res[B[b.type].p]+got);fx.push({x:w.x,y:w.y,z:30,vx:0,vy:0,vz:28,l:1.2,m:1.2,text:'+'+got+RES[B[b.type].p]});w.st='back'}else{w.st='work';w.t=rnd(3,4.5)}}
     else{w.x+=dx/l*m;w.y+=dy/l*m;w.moving=true;w.anim+=dt*10;w.face=dx-dy>0?1:-1}}}
  for(const k in res)res[k]=Math.min(res[k],cap())}
 function wave(){const c=CITIES[city];sfx('horn');waveN++;waveT=c.every;const n=Math.min(c.size+waveN*2,16),gx=waveN%2?[24.5,8.5]:[8.5,24.5];
@@ -698,7 +698,7 @@ const points=()=>Object.entries(army).reduce((a,[k,v])=>a+v*COSTP[k],0);
 /* سعة الجيش: ٢٠ في المستوى الأول، +١٠ لكل مستوى ثكنة (مستند التصميم §٤د) */
 const LOSS_HURT=.7;
 const barracksLv=()=>{const b=(blds||[]).find(x=>!x.team&&x.type=='barracks');return b?(b.lv||1):1};
-const armyCap=()=>20+10*Math.max(0,barracksLv()-1);
+const armyCap=()=>armyCapAt(lvl());   /* المستند §٤د: السعة تتبع مستوى القلعة، ٢٠ ثم +١٠ */
 /* ===== جدول الاقتصاد — ٣٠ مستوى =====
    المصدر: مستند التصميم النسخة السادسة §٤أ (الإنتاج والتخزين) و§٤ب (الكلف والمدد) — منقول حرفياً.
    food/wood/stone = الإنتاج في الساعة، cap = سقف المخزن (طعام) = ١٠ × إنتاج الساعة (طابق كل الصفوف الثلاثين).
@@ -866,8 +866,8 @@ function saveHome(){if(mode!='home')return;save.home={b:blds.filter(b=>!b.team&&
 function goHome(){endTut();reset(0);mode='home';
  let fresh=!save.home;if(fresh)save.home={b:[],t:[],res:{g:400,w:420,s:300,f:220},ts:Date.now()};loadHome();
  // the city keeps working while the game is closed
- {const secs=Math.min(8*3600,(Date.now()-save.home.ts)/1000);for(const b of blds)if(B[b.type].p&&works(b))b.stored=Math.min(full(b),(b.stored||0)+B[b.type].amt*scaled(b)*prodMul()*secs/10)}
- over=false;paintGround();cityLook();{const away=fresh?0:(Date.now()-save.home.ts)/60000;raidCheck(away)}saveHome();
+ {const secs=Math.min(8*3600,(Date.now()-save.home.ts)/1000);for(const b of blds)if(B[b.type].p&&works(b))b.stored=Math.min(full(b),(b.stored||0)+prodAmt(b)*prodMul()*secs/10)}
+ over=false;paintGround();cityLook();{const away=fresh?0:(Date.now()-save.home.ts)/60000;raidCheck(away)}castleTick();saveHome();
  
  if(fresh||!save.tut)startTut();ui();if(save.raidRep&&!save.raidSeen){setTimeout(()=>openPanel('raid'),700)}}
 function placeArmy(){units=[];const s=SIDES[side],d=DOCS[doc];sel=new Set();let i=0;
@@ -915,7 +915,7 @@ const canR=c=>Object.entries(c).every(([k,v])=>resH()[k]>=v),payR=c=>{Object.ent
 const RS=()=>save.rsv||(save.rsv={sword:15,archer:10,knight:4,cat:0});
 const hl=()=>save.hl||1,HL_MAX=5;
 /* مؤقت: السعة وسرعة العلاج بتتغير لما نجيب أرقام من ألعاب مرجعية */
-const hospCap=()=>Math.max(1,Math.round(armyCap()*hospPct())),hospSpeed=()=>1+PQ('hospSpeedPerLevel')*(hl()-1),hospUpCost=()=>{const u=PQ('hospUpCost');return{w:u.w*hl(),s:u.s*hl(),g:u.g*hl()}},healSec=n=>Math.ceil(n/10)*300/hospSpeed(),healFood=n=>Math.ceil(n/10)*120;
+const hospCap=()=>Math.max(1,Math.round(armyCap()*hospPctAt(lvl()))),hospSpeed=()=>1+PQ('hospSpeedPerLevel')*(hl()-1),hospUpCost=()=>{const u=PQ('hospUpCost');return{w:u.w*hl(),s:u.s*hl(),g:u.g*hl()}},healSec=n=>Math.ceil(n/10)*300/hospSpeed(),healFood=n=>Math.ceil(n/10)*120;
 const hurtN=()=>(save.hosp||[]).reduce((a,b)=>a+b.n,0);
 function hospTick(){const now=Date.now();let ch=false;save.hosp=(save.hosp||[]).filter(b=>{if(!b.end)return true;if(now>=b.end){RS()[b.k]=(RS()[b.k]||0)+b.n;ch=true;return false}return true});if(ch)persist();return ch}
 function trainTick(){let ch=hospTick();const T=save.train;if(T&&Date.now()>=T.end){RS()[T.k]=(RS()[T.k]||0)+T.n;delete save.train;persist();ch=true}return ch}
@@ -1003,14 +1003,17 @@ function finish(win){if(over)return;over=true;autoFight=false;const prizes={g:0,
 $('#again').textContent='ارجع لمدينتك';$('#again').onclick=goHome;
 $('#info').onclick=()=>{if(alert_){look(alert_.x+.5,alert_.y+.5,cam.z);alert_=null}};
 /* ----- castle levels: they open new choices, never stronger troops ----- */
-const lvl=()=>save.castle||1;
-const cap=()=>Math.round((1500+1000*blds.reduce((a,b)=>a+(!b.team&&b.type=='store'?b.lv||1:0),0))*capMul());
+const lvl=()=>Math.min(30,Math.max(1,save.castle||1));
+const cap=()=>Math.round(ECON[clamp(blds.reduce((a,b)=>a+(!b.team&&b.type=='store'?b.lv||1:0),0)||1,1,30)].cap*capMul());  /* المستند §٤أ: السقف = إنتاج عشر ساعات */
 const NEED={market:2,store:2,gate:2,oil:2,tower:3,science:3};
-const LEVELS=[null,null,
- {c:{w:200,s:150},req:'ابنِ المزرعة والحطاب والمحجر والثكنة',ok:()=>['farm','camp','quarry','barracks'].every(has),open:'السوق، المخزن، خنادق النار، المناجم، وتطوير المباني'},
- {c:{w:350,s:300,g:200},req:'افتح أول قلعة في الخريطة',ok:()=>save.won>=1,open:'أبراج الزوايا ودار الحكمة'},
- {c:{w:500,s:450,g:400},req:'افتح قلعتين',ok:()=>save.won>=2,open:'أبراج زيادة على السور'},
- {c:{w:900,s:800,g:700},req:'افتح القلاع الثلاث',ok:()=>save.won>=3,open:'لقب صاحب الفتوحات'}];
+/* ===== سلم القلعة: ٣٠ مستوى =====
+   الكلفة والمدة ونص «ما يُفتح» كلها من الجدولين: ECON (مستند النسخة السادسة §٤ب) وLADDER (§٨.١).
+   الشرط: لا شرط إضافي غير الكلفة — الافتتاح نفسه هو ما يمنح اللاعب الخيارات. */
+const LEVELS=[null,null].concat(Array.from({length:29},(_,i)=>{
+  const L=i+2,e=ECON[Math.min(L-1,30)];   /* صف المستوى الحالي يحمل كلفة ومدة الترقية للمستوى التالي */
+  return {c:{f:e.castleCost,w:e.castleCost,s:e.castleStone},req:'',ok:()=>true,
+          open:(LADDER[L]?LADDER[L].opens:''),mins:e.castleMin,from:e.food};
+}));
 const MINES=[{n:'منجم الحجر',x:335,y:420,rw:{s:120},min:3},{n:'غابة الأرز',x:40,y:340,rw:{w:140},min:3},{n:'منجم الذهب',x:345,y:190,rw:{g:200},min:8}];
 /* ----- the walled city: fixed plots, opened by the castle level ----- */
 const PLOTS=[{t:'house',x:25,y:21,L:1},{t:'barracks',x:28,y:25,L:1},{t:'market',x:21,y:25,L:2},{t:'store',x:28,y:21,L:2},{t:'science',x:25,y:25,L:3},
@@ -1026,9 +1029,16 @@ function cityWalls(){const L=lvl();
   const corner=(x==19||x==30)&&(y==19||y==30),gate=(y==19&&x==24)||(x==19&&y==24),mid=(y==19&&(x==21||x==27))||(x==19&&(y==21||y==27));
   const b=add(gate?'gate':(corner&&L>=3)||(mid&&L>=4)?'tower':'wall',x,y,0);b.born=0}}
 function clearCity(){for(let x=18;x<=31;x++){for(let y=31;y<34;y++)terr[y][x]=1}for(let y=16;y<=30;y++)for(let x=16;x<=31;x++)terr[y][x]=(x>=19&&x<=30&&y>=19&&y<=30)?0:(terr[y][x]>1?1:terr[y][x])}
-const scaled=b=>1+.25*((b.lv||1)-1);
+const RES_OF={farm:'food',camp:'wood',quarry:'stone'};
+/* إنتاج المنتجين من جدول الاقتصاد §٤أ حرفياً: كل ١٠ ثوان = إنتاج الساعة ÷ ٣٦٠ */
+const prodAmt=b=>{const k=RES_OF[b.type];
+  if(k)return ECON[clamp(b.lv||1,1,30)][k]/360;
+  return B[b.type].amt*scaled(b)};
+const scaled=b=>{const k=RES_OF[b.type];
+  if(k)return ECON[clamp(b.lv||1,1,30)][k]/(360*B[b.type].amt);
+  return 1+.25*((b.lv||1)-1)};
 function openPlot(i){const p=PLOTS[i],b=plotB(p),d=B[p.t];$('#panel').hidden=false;syncNext();$('#panel h1').textContent=d.n+(b&&UPGRADABLE.includes(p.t)?' · مستوى '+b.lv:'');
- const capLine=()=>{const pr=B[p.t].p;if(!pr)return '';const lv0=b?(b.lv||1):1,rate=Math.round(B[p.t].amt*(1+.25*(lv0-1))*360),cap0=Math.round(rate*PQ('storeHours')),now=Math.floor((b&&b.stored)||0),hrs=Math.round(cap0/rate);
+ const capLine=()=>{const pr=B[p.t].p;if(!pr)return '';const lv0=b?(b.lv||1):1,rate=Math.round(prodAmt({type:p.t,lv:lv0})*360),cap0=Math.round(rate*PQ('storeHours')),now=Math.floor((b&&b.stored)||0),hrs=Math.round(cap0/rate);
   return `<br>⏳ ينتج ${AR(rate)} في الساعة · يخزّن ${AR(cap0)}، أي يكفي ${AR(hrs)} ساعات · فيه الآن ${AR(now)}`};
  const row=(text,label,off)=>`<div class="item">${ico('build',34)}<div>${text}${capLine()}${p.t=='store'?'<br>🛡️ بيحمي '+guard()+' من كل مورد من الغارات':''}</div>${label?`<button data-i="0" class="${off?'off':'red'}">${label}</button>`:''}</div>`;
  let h;if(lvl()<p.L)h=row('<b>'+ABOUT[p.t]+'</b><br>🔒 يُفتح مع القلعة مستوى '+p.L);
@@ -1131,7 +1141,11 @@ function raidCheck(away){if(lvl()<2||!save.tut)return null;const now=Date.now();
 const NEARFREE=300;
 const nearFree=end=>{const left=(end-Date.now())/1000;return left>0&&left<NEARFREE};
 const clock=ms=>{const v=Math.max(0,Math.ceil(ms/1000));return(v/60|0)+':'+String(v%60).padStart(2,'0')};
-const full=b=>Math.round(B[b.type].amt*scaled(b)*PQ('storeHours')*360); /* 360 خطوة/ساعة: الإنتاج amt كل 10 ثوان */
+const full=b=>Math.round(prodAmt(b)*360*PQ('storeHours')); /* 360 خطوة/ساعة: الإنتاج amt كل 10 ثوان */
+function castleTick(){if(!save.castleUp)return;if(Date.now()<save.castleUp.end)return;
+ const to=save.castleUp.to;save.castle=Math.min(30,to);save.castleUp=null;saveHome();persist();
+ const k=blds.find(b=>b.type=='keep');if(k){for(let n=0;n<10;n++)puff(k.x+rnd(0,2),k.y+rnd(0,2),'#ffd34d',8,60,1.2)}
+ say('قلعتك صارت مستوى '+AR(save.castle)+'!',5);sfx('horn');shake=.3;ui()}
 function works(b){if(b.until){if(Date.now()>=b.until){b.until=0;if(b.isUp){b.lv++;b.isUp=0}say(B[b.type].n+' انتهى!',3);cityFx(b.type,'جاهز!');sfx('build');puff(b.x+.5,b.y+.5,'#ffd34d',18,30,1.2);saveHome()}return false}return true}
 function collect(b){const k=B[b.type].p,v=Math.floor(b.stored||0);if(v<1)return false;if(cap()-res[k]>=1)progress('collect');const got=Math.min(v,cap()-res[k]|0);if(got<1){say('المخزن ممتلئ. ابنِ أو طوّر المخزن');return true}res[k]+=got;b.stored-=got;const c=centre(b);cityFx(b.type,'+'+got+RES[k],'#ffe27a');fx.push({x:c.x,y:c.y,z:60,vx:0,vy:0,vz:34,l:1.4,m:1.4,text:'+'+got+RES[k]});puff(c.x,c.y,'#ffe27a',10,30,.8);sfx('build');ui();saveHome();return true}
 function cityOverlay(){if(mode!='home')return;const t=performance.now()/1000;g.textAlign='center';
@@ -1322,7 +1336,11 @@ function give(rw){const into=mode=='home'&&playing?res:save.home.res;for(const k
 let taskTab=1,heroSel=-1;
 function openPanel(kind){if(kind=='heroesB'){hTab=1;kind='heroes'}closeRadial();saveHome();const d=daily();$('#panel').hidden=false;syncNext();const L=$('#list');
  const item=(icon,title,text,btnText,id,off)=>`<div class="item">${ico(icon,34)}<div><b>${title}</b><br>${text}</div>${btnText?`<button data-i="${id}" class="${off?'off':'red'}">${btnText}</button>`:''}</div>`;
- if(kind=='castle'){$('#panel h1').textContent='القلعة · مستوى '+lvl();const N_=LEVELS[lvl()+1];L.innerHTML=N_?item('city','المستوى '+(lvl()+1),'يفتح: '+N_.open+'<br>الشرط: '+N_.req+(N_.ok()?' ✅':'')+'<br>التكلفة: '+resTxt(N_.c),'رقّي',0,!(N_.ok()&&can(N_.c))):'<p>وصلت قلعتك أعلى مستوى.</p>';L.innerHTML+='<p>الترقية تفتح خيارات جديدة، لا جنوداً أقوى.</p>'}
+ if(kind=='castle'){$('#panel h1').textContent='القلعة · مستوى '+lvl();const N_=LEVELS[lvl()+1];
+  if(save.castleUp){const left=save.castleUp.end-Date.now();
+    L.innerHTML=item('city','الترقية للمستوى '+save.castleUp.to,'باقي '+clock(left)+(nearFree(save.castleUp.end)?'':'<br><small>الترقية تشتغل حتى لو سكّرت اللعبة</small>'),nearFree(save.castleUp.end)?'أنهِ الآن':'شغّالة',0,nearFree(save.castleUp.end)?false:true);
+    const fb=L.querySelector('[data-i]');if(fb)fb.onclick=e=>{e.stopPropagation();if(!nearFree(save.castleUp.end))return;save.castleUp.end=Date.now();castleTick();openPanel('castle')};
+  } else L.innerHTML=N_?item('city','المستوى '+(lvl()+1),'يفتح: '+N_.open+'<br>المدة: '+Math.round(N_.mins/60*10)/10+' ساعة<br>التكلفة: '+resTxt(N_.c),'رقّي',0,!(N_.ok()&&can(N_.c))):'<p>وصلت قلعتك أعلى مستوى.</p>';L.innerHTML+='<p>الترقية تفتح خيارات جديدة، لا جنوداً أقوى.</p>'}
  if(kind=='heroes'&&hTab>0){$('#panel h1').textContent='دار الأبطال';heroTab(L)}
  if(kind=='heroes'&&hTab==0){$('#panel h1').textContent='القادة';const sel=heroSel>=0?heroSel:hero();heroSel=sel;
   const medal=(j,sz)=>`<span class="medal" style="display:inline-block;width:${sz}px;height:${sz}px;border-radius:50%;overflow:hidden;border:2px solid #e0b030;vertical-align:middle;background:#222">${HERO_AV(j)}</span>`;
@@ -1383,7 +1401,7 @@ function openPanel(kind){if(kind=='heroesB'){hTab=1;kind='heroes'}closeRadial();
  if(kind=='forge'){$('#panel h1').textContent='الحدادة';L.innerHTML=[['المشاة','يغلبون الفرسان',11],['الرماة','يغلبون المشاة من الخلف',3],['الفرسان','يصيدون الرماة والعجلات',0],['العجلات','يهدم الأسوار والأبراج، وضعيف من قريب',9]].map(([a,b,ic])=>`<div class="item">${IC(ic,42)}<div><b>${a}</b><br>${b}</div></div>`).join('')}
  if(kind=='alliance'){$('#panel h1').textContent='دار الحلف';L.innerHTML=`<div class="big">${IC(4,110)}</div><p>الأحلاف واللعب مع أشخاص حقيقيين لم يجهزا بعد. يحتاجان إلى خادم، وسيصلان مع مرحلة اللعب الجماعي.</p>`}
  if(kind=='jail'){$('#panel h1').textContent='السجن';const pr=save.prisoners||[];L.innerHTML=pr.length?pr.map((c,i)=>item('jail','قائد '+CITIES[c].n,'فدية: '+resTxt({g:100+c*80}),'اقبل الفدية',i)).join(''):'<p>السجن فارغ. اكسب غزوة وأسر قائد العدو.</p>'}
- L.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(kind=='castle'){const N_=LEVELS[lvl()+1];if(!N_||!N_.ok())return;if(!can(N_.c))return say(cantAfford(N_.c),6);pay(N_.c);save.castle=lvl()+1;saveHome();loadHome();persist();sfx('horn');shake=.3;const k=blds.find(b=>b.type=='keep');for(let n=0;n<8;n++)puff(k.x+rnd(0,2),k.y+rnd(0,2),'#ffd34d',8,60,1.2);$('#panel').hidden=true;say('🏰 صارت قلعتك مستوى '+lvl()+'!',5);return ui()}if(kind=='tasks'&&i==99){const q=QUESTS[save.quest||0];if(q&&q.ok()){give(q.rw);save.quest=(save.quest||0)+1;persist();sfx('horn')}}else if(kind=='tasks'){const t=TASKS[i];if(d.got[t.k]||(d.p[t.k]||0)<t.need)return;d.got[t.k]=1;give(t.rw);evPts(PQ('eventTaskPts'));if(TASKS.every(x=>d.got[x.k])&&!d.allCard){d.allCard=1;grant('card',PQ('allTasksCard'),'daily-all');say('🎴 بطاقة سحب: أكملت كل مهام اليوم',4)}}if(kind=='jail'){const c=save.prisoners.splice(i,1)[0];give({g:100+c*80})}openPanel(kind);ui()})}
+ L.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(kind=='castle'){const N_=LEVELS[lvl()+1];if(!N_||!N_.ok())return;if(save.castleUp)return say('في ترقية شغّالة');if(!can(N_.c))return say(cantAfford(N_.c),6);pay(N_.c);save.castleUp={to:lvl()+1,end:Date.now()+N_.mins*60000};saveHome();persist();sfx('build');say('البنّاء بدأ ترقية القلعة',3);$('#panel').hidden=true;syncNext();return;const k=blds.find(b=>b.type=='keep');for(let n=0;n<8;n++)puff(k.x+rnd(0,2),k.y+rnd(0,2),'#ffd34d',8,60,1.2);$('#panel').hidden=true;say('🏰 صارت قلعتك مستوى '+lvl()+'!',5);return ui()}if(kind=='tasks'&&i==99){const q=QUESTS[save.quest||0];if(q&&q.ok()){give(q.rw);save.quest=(save.quest||0)+1;persist();sfx('horn')}}else if(kind=='tasks'){const t=TASKS[i];if(d.got[t.k]||(d.p[t.k]||0)<t.need)return;d.got[t.k]=1;give(t.rw);evPts(PQ('eventTaskPts'));if(TASKS.every(x=>d.got[x.k])&&!d.allCard){d.allCard=1;grant('card',PQ('allTasksCard'),'daily-all');say('🎴 بطاقة سحب: أكملت كل مهام اليوم',4)}}if(kind=='jail'){const c=save.prisoners.splice(i,1)[0];give({g:100+c*80})}openPanel(kind);ui()})}
 $('#close').onclick=()=>{$('#panel').hidden=true;syncNext()};
 // world map
 const NODES=[{x:265,y:300},{x:105,y:215},{x:270,y:95}],HOME={x:95,y:410};
