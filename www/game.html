@@ -46,6 +46,12 @@ button,.round,#bar button,.item,.item b,.item div,.item p,.item small,.sm,.panel
 .round{min-width:0;width:52px;height:52px;border-radius:50%;padding:0;border:2px solid #d9a441;background:radial-gradient(#6b3d1f,#24120a);font-size:9.5px;position:relative;box-shadow:0 3px 8px #0009}
 .round svg{display:block;margin:2px auto -1px}
 .dot{position:absolute;top:-2px;right:-2px;width:13px;height:13px;border-radius:50%;background:#e33;border:2px solid #fff}
+#tabs.nav{gap:0!important;justify-content:space-between!important;overflow:visible!important}
+#tabs.nav{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important}
+#tabs.nav button{width:100%!important;min-width:0!important;max-width:none!important;padding:2px 0!important;font-size:16px!important;font-weight:700!important;line-height:1.15!important;white-space:nowrap!important;overflow:visible!important;text-align:center!important;letter-spacing:-0.2px}
+#tabs.nav button:first-child{flex:1 1 0!important}
+#tabs.nav button svg{width:22px!important;height:22px!important;margin:0 auto 1px!important}
+#bar{padding:4px 2px 6px!important}
 #tabs.nav{justify-content:space-between}
 #tabs.nav button{flex:1;min-width:0;padding:4px 2px;font-size:11px}
 #tabs.nav svg{display:block;margin:0 auto 1px}
