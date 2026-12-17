@@ -817,7 +817,8 @@ function ui(){if(!playing)return;
  $('#info').textContent=alert_?'⚠️ قلعتك تُهاجَم! اضغط هنا':mode=='home'?'مدينتك · مجد '+(save.glory||0):mode=='plan'?'خطط للمعركة':mode=='raid'?'الوقت '+mm(360-T):'الموجة '+waveN+'/4'+(waveN<4?' · '+mm(waveT):'');
  let tabs,items='';
  if(mode=='home'){const nav=(a,k,n,on)=>btn(a,IC(k,38)+n,'',on?'on':'');
-  tabs=nav('raid',4,'العالم')+nav('open:heroes',0,'القادة')+nav('open:tasks',1,'المهام')+nav('open:army',11,'الجيش')+nav('defend',3,'دفاع');
+  /* تعليق الافتتاح: ما يظهر زر قبل مبناه — المستند §٨.١ */
+  tabs=nav('raid',4,'العالم')+nav('open:heroes',0,'القادة')+nav('open:tasks',1,'المهام')+(hasH('barracks')?nav('open:army',11,'الجيش'):'')+nav('defend',3,'دفاع');
   items=buildOpen?Object.keys(B).filter(k=>k!='keep'&&k!='tent').map(k=>btn('b:'+k,B[k].n,lvl()<(NEED[k]||1)?'🔒 قلعة '+NEED[k]:cost(B[k].c)+(B[k].d?' · '+B[k].d:''),(tool==k?'on ':'')+(can(B[k].c)&&lvl()>=(NEED[k]||1)?'':'off'))).join('')+btn('b:demolish','🔨 هدم','',tool=='demolish'?'on':''):''}
  else if(mode=='plan'){const p=points(),march=!!save.march;tabs=btn('home','رجوع')+btn('fight','⚔️ اهجم','تكلفة '+resTxt(ENTRY_COST),'red')+(march?`<button class="on">جيشك: ${carried()}</button>`:`<button class="on">الجيش ${armyN()}/${armyCap()}</button>`);
   items=march?'':['sword','archer','knight','cat'].map(k=>btn('plus:'+k,'+ '+U[k].n+' '+army[k],'قوة '+PW[k],armyN()>=armyCap()?'off':'')+btn('minus:'+k,'− '+U[k].n,'',army[k]?'':'off')).join('')}
@@ -1379,7 +1380,7 @@ function openPanel(kind){if(kind=='heroesB'){hTab=1;kind='heroes'}closeRadial();
   const row=(ic,t,sub,k)=>`<div class="item"><div><b>${ic} ${t}</b><br>${sub}</div><button data-go="${k}" class="red">افتح</button></div>`;
   L.innerHTML=row(IC(1,26),'المهام',claimable()?'في مكافآت جاهزة تنتظرك':'مهام يومية ومكافآت','tasks')
    +row(IC(10,26),'هدية','دار الضيافة تمنحك هدية كل يوم','wish')
-   +row(IC(2,26),'التاجر','بيع وشراء الموارد','trade')
+   +(hasH('market')?row(IC(2,26),'التاجر','بيع وشراء الموارد','trade'):'')
    +(lvl()>=2?row(IC(13,26),'المسار',save.path?'مسارك الحالي محدد':'اختر مساراً لمدينتك','paths'):'')
    +row(IC(11,26),'الأسرى',(save.prisoners||[]).length?'عندك '+AR((save.prisoners||[]).length)+' أسير':'ما عندك أسرى','jail')
    +`<div class="item"><div><b>${IC(9,26)} الصوت</b><br>${save.mute?'مكتوم':'شغّال'}</div><button data-mute="1">${save.mute?'شغّله':'اكتمه'}</button></div>`;
