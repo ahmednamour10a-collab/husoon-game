@@ -709,7 +709,7 @@ $('#bar').onclick=e=>{const bt=e.target.closest('button');if(!bt||!bt.dataset.a)
  else if(a=='doc'){if(k!='none'&&!(save.home.b.some(b=>b[0]=='science')))say('خطط المعارك تحتاج دار الحكمة (قلعة ٣)');else{doc=k;placeArmy()}}
  else if(a=='plus'){if(save.march)say('جيش الغزوة هو ما شكّلته في المدينة');else if(points()+COSTP[k]<=ARMY_POINTS){army[k]++;placeArmy()}}
  else if(a=='minus'){if(save.march)say('جيش الغزوة هو ما شكّلته في المدينة');else if(army[k]){army[k]--;placeArmy()}}
- else if(a=='fight'){if(!points())say('اختر جيشك أولاً');else if(!can(ENTRY_COST))say(cantAfford(ENTRY_COST),6);else{pay(ENTRY_COST);save.home.res={...res};save.army={...army};persist();if(save.march)startRaid();else autoBattle()}}
+ else if(a=='fight'){if(!points())say('اختر جيشك أولاً');else if(!can(ENTRY_COST))say(cantAfford(ENTRY_COST),6);else{pay(ENTRY_COST);save.home.res={...res};save.army={...army};persist();if(save.march)startRaid();}}
  else if(a=='b'){if(lvl()<(NEED[k]||1)){say('تحتاج القلعة مستوى '+NEED[k]);return}tool=tool==k?null:k;if(tool)say(k=='wall'?'اسحب بإصبعك لترسم السور (وبإصبعين تتحرك)':k=='demolish'?'اضغط على مبنى لتهدمه':'اضغط على المكان الذي تريد البناء فيه',4)}
  else if(a=='box'){boxMode=!boxMode;tool=null;if(boxMode)say('اسحب مربعاًاً حول الجنود')}
  else if(a=='s'){sel=new Set(units.filter(u=>!u.team&&(k=='all'||u.type==k)));const f=[...sel][0];if(k=='hero'&&f)[cam.x,cam.y]=iso(f.x,f.y);say(sel.size?'اخترت '+sel.size+'. اضغط على هدف أو مكان':'لا أحد')}
@@ -830,29 +830,6 @@ function formPanel(L){const c=CITIES[fmCity];save.team=teamOf();const T=save.tea
   if(e.target.id=='atk'){const A2=allot(teamOf()),sl=A2.filter(a=>a.n>0);if(!sl.length){const z=A2[0];say(z?'لا يوجد احتياط '+U[z.k].n+' لـ'+HEROES[z.j].n+'. درّب من الثكنة.':'اختر القائد أولاً',4);return}const R_=RS();sl.forEach(s=>R_[s.k]-=s.n);const sec=etaOf(fmCity,sl),t=Date.now();save.march={i:fmCity,slots:sl,t0:t,end:t+sec*1000};persist();$('#panel').hidden=true;showMenu()}}}
 function devBase(){let b=1+.04*lvl();if(hasH('science'))b+=.06;if(hasH('barracks'))b+=.05;if(hasH('store'))b+=.03;return b}
 function alloc(total,w){const S=w.reduce((a,b)=>a+b,0)||1,r=w.map(x=>total*x/S),f=r.map(Math.floor);let left=total-f.reduce((a,b)=>a+b,0);r.map((x,i)=>[x-f[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){f[i]++;left--}});return f}
-function autoBattle(M){const i=M.i,c=CITIES[i],S=M.slots;let cnt=0,raw=0;const by={};
- S.forEach(s=>{cnt+=s.n;raw+=s.n*PWK(s.k)*(1+hb(s.j,s.k,i));by[s.k]=(by[s.k]||0)+s.n});const SB=skBattle(S,i);
- const main=EN_MAIN[i],ctr=Object.keys(CTR).find(k=>CTR[k]==main),share=cnt?(by[ctr]||0)/cnt:0,dev=devBase(),siege=1+FORT[i]*(2+SB.wall)*(cnt?(by.cat||0)/cnt:0),mult=dev*(1+.35*share)*siege;
- const mine=Math.round(raw*mult),foe=Math.round(EN_POW[i]*SB.foe*(.9+Math.random()*.25)),win=mine>foe;
- const r=foe/Math.max(1,mine),lossT=Math.round(cnt*(win?Math.min(.6,.08+r*.4):.7)),lossFoe=win?100:Math.round(Math.min(90,mine/foe*80));
- const lw=alloc(lossT,S.map(s=>s.n*(s.k==CTR[main]?1.6:1)*(s.k=='cat'?.6:1))),now=Date.now();
- const LS=S.map((s,q)=>{const l=Math.min(s.n,Math.round(lw[q]*(1-skLoss(s.j)))),d=Math.round(l*(.5-skDead(s.j)));return{...s,loss:l,dead:d,hurt:l-d,ok:s.n-l}});
- /* الجرحى للمستشفى حسب سعته، والزيادة بتموت */
- let room=Math.max(0,hospCap()-hurtN()),lostFull=0;
- LS.forEach(s=>{const keep=Math.min(s.hurt,room);room-=keep;lostFull+=s.hurt-keep;s.hurtIn=keep;s.dead+=s.hurt-keep;s.hurt=keep;if(keep>0)(save.hosp=save.hosp||[]).push({k:s.k,n:keep,end:now+healSec(keep)*1000});RS()[s.k]=(RS()[s.k]||0)+s.ok});
- const deadAll=LS.reduce((a,s)=>a+s.dead,0),hurtAll=LS.reduce((a,s)=>a+s.hurt,0),okAll=cnt-deadAll-hurtAll;
- const mix=EN_MIX[i],EL=Object.keys(mix).map(k=>{const n=Math.max(1,Math.round(mix[k]*foe/PW[k])),kd=Math.round(n*lossFoe/100);return{k,n,kd,ok:n-kd}});
- let stars=0,prizes={g:0,w:0,s:0,f:0};evPts(PQ('eventRaidPts'));const mj=S[Math.random()*S.length|0].j;giveMedal(mj,PQ('raidMedal'));
- if(win){stars=1+(r<.7)+(r<.45);const first=!save.stars[i];save.stars[i]=Math.max(save.stars[i]||0,stars);if(i<3)save.won=Math.max(save.won,i+1);
-  const amt=i==3?120+stars*20:Math.round((140+i*140)*(first?1:.6)*(1+stars*.15));for(const k in prizes)prizes[k]=Math.round(amt*SB.loot);save.glory=(save.glory||0)+stars*(10+i*5);progress('raid');save.wins=(save.wins||0)+1;if(first){grant('card',PQ('firstWinCard'),'first-win');save.fwNote=1}if(i<3)(save.prisoners=save.prisoners||[]).push(i)}
- else progress('raid');
- for(const k in prizes)save.home.res[k]=Math.min(cap(),save.home.res[k]+prizes[k]);save.home.ts=now;delete save.march;delete save.fwNote;persist();
- const row=(a,b,n)=>`<tr><td>${a}</td><td>${n}</td><td>${b}</td></tr>`,heroes=S.map(s=>HEROES[s.j].n).join('، ');
- const t1=`<table class="bt"><tr><th>قائد</th><th>أرسلت</th><th>ماتوا</th><th>جرحى</th><th>سالمين</th></tr>${LS.map(s=>`<tr><td>${HEROES[s.j].n}<br><small>${U[s.k].n}</small></td><td>${s.n}</td><td class="d">${s.dead}</td><td class="h">${s.hurt}</td><td class="o">${s.ok}</td></tr>`).join('')}<tr class="tot"><td>المجموع</td><td>${cnt}</td><td class="d">${deadAll}</td><td class="h">${hurtAll}</td><td class="o">${okAll}</td></tr></table>`;
- const t2=`<table class="bt"><tr><th>العدو</th><th>عددهم</th><th>قُتلوا</th><th>نجوا</th></tr>${EL.map(e=>`<tr><td>${U[e.k].n}</td><td>${e.n}</td><td class="d">${e.kd}</td><td class="o">${e.ok}</td></tr>`).join('')}</table>`;
- const html=`<div class="rep ${win?'w':'l'}"><div class="vs"><span>قوتك<br><b>${mine}</b></span><i>⚔</i><span>${c.n}<br><b>${foe}</b></span></div><p class="sm">القادة: ${heroes}</p>${t1}${t2}<table>${row(Math.round(raw),Math.round(EN_POW[i]),'القوة الخام (مع ميزة القادة)')}${row('×'+dev.toFixed(2),'—','تطوير مدينتك')}${row('×'+(1+.35*share).toFixed(2),'—','التكتيك ضد '+U[main].n)}${siege>1?row('×'+siege.toFixed(2),'—','تكتيك الحصار (أسوار العدو)'):''}</table>${(()=>{const ac=S.filter(s=>s.n>0&&(skPow(s.j,i)||skLoss(s.j)||skDead(s.j)||[0,5,6,10,11].includes(s.j)));return ac.length?'<p class="sm">✨ مهارات اشتغلت: '+ac.map(s=>HEROES[s.j].n+' «'+SK[s.j].n+'» م'+skL(s.j)).join('، ')+'</p>':''})()}<p class="sm">🏅 ميدالية ${HEROES[mj].n} (من أحد القادة الذين قاتلوا).${save.fwNote?'<br>🎴 بطاقة سحب: أول فوز بهالقلعة':''}</p><p class="sm">نزلت الخسائر من احتياط القلعة. والجرحى (${hurtAll}) دخلوا المستشفى ويعودون إلى احتياط نوعهم بعد العلاج. ومات ${deadAll}${lostFull?` (منهم ${lostFull} ماتوا لأن المستشفى كان ممتلئ)`:''}.</p>${win?`<p>${'★'.repeat(stars)+'☆'.repeat(3-stars)}<br>${c.win}<br>الغنيمة: ${resTxt(prizes)}</p>`:'<p>الغزوة فشلت. قوّي مدينتك ودرّب احتياط أكثر، أو غيّر قادتك ضد نوع العدو، وجرب تاني.</p>'}</div>`;
- mode='home';playing=false;over=true;msgT=0;$('#msg').textContent='';$('#end h1').textContent=win?'🏆 فوز: '+c.n:'هزيمة';$('#end p').innerHTML=html;$('#end').hidden=false;$('#menu').hidden=true;
- if(AC&&!save.mute)(win?[294,370,440,587]:[294,247,196,147]).forEach((f,j)=>tone(f,.5,.18,'triangle',j*.22))}
 function finish(win){if(over)return;over=true;const prizes={g:0,w:0,s:0,f:0};let stars=0,title,text,html='';
  if(mode=='raid'){
   /* الخسائر من الميدان نفسه: من بقي واقفاً هو الناجي، والباقي جرحى بالمستشفى أو موتى */
