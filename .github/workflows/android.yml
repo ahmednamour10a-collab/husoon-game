@@ -19,6 +19,8 @@ jobs:
           java-version: 17
       - run: npm install
       - run: npx cap add android
+      - name: App icon and splash
+        run: npx @capacitor/assets generate --android
       - name: Portrait and fullscreen
         run: |
           M=android/app/src/main/AndroidManifest.xml
