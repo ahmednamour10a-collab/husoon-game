@@ -1,12 +1,119 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>الحصون</title>
-<style>html,body{margin:0;height:100%;background:#0d0907;color:#d9b36a;font-family:sans-serif;display:flex;align-items:center;justify-content:center}</style></head>
-<body><div id="m">...</div>
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0806">
+<title>الحصون</title>
+<style>
+  html,body{margin:0;height:100%;background:#0e0806;color:#d9b36a;
+    font-family:sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+  #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:18px;background:#0e0806;transition:opacity .25s}
+  #boot.gone{opacity:0;pointer-events:none}
+  #boot img{width:132px;height:132px;border-radius:26px;display:block}
+  #boot .nm{font-size:26px;letter-spacing:.5px;color:#efe4cd}
+  #boot .er{font-size:15px;color:#e0a08a;text-align:center;line-height:1.7;max-width:80%}
+  #boot button{margin-top:6px;background:linear-gradient(#4b3318,#22140a);color:#ffd34d;
+    border:2px solid #d9b257;border-radius:10px;padding:11px 26px;font-size:16px;font-family:inherit}
+  .hide{display:none!important}
+</style></head>
+<body>
+<div id="boot">
+  <img src="icon.png" alt="">
+  <div class="nm">الحصون</div>
+  <div class="er hide" id="err">تعذّر تحميل اللعبة</div>
+  <button class="hide" id="retry">إعادة المحاولة</button>
+</div>
 <script>
-const REMOTE='https://raw.githubusercontent.com/ahmednamour10a-collab/husoon-game/main/www/game.html';
-async function get(u,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal,cache:'no-store'});if(!r.ok)throw 0;const x=await r.text();if(x.length<100000)throw 0;return x}finally{clearTimeout(t)}}
-(async()=>{let h=null;
- try{h=await get(REMOTE+'?t='+Date.now(),6000)}catch(e){}
- if(!h){try{h=await get('game.html',8000)}catch(e){document.getElementById('m').textContent='تعذر تحميل اللعبة';return}}
- document.open();document.write(h);document.close();
+/* ---- opening the game -------------------------------------------------
+   The packaged copy of game.html opens first, with no network at all.
+   The update check runs after the first frame, never blocks play, and the
+   newer copy is kept for the next launch.  (Study: "how the game opens".) */
+const REMOTE = 'https://raw.githubusercontent.com/ahmednamour10a-collab/husoon-game/main/www/game.html';
+const KEY = 'husoon-game-html';
+const MIN_SHOW = 700, MAX_SHOW = 1200;
+const boot = document.getElementById('boot');
+const errEl = document.getElementById('err');
+const retry = document.getElementById('retry');
+const t0 = Date.now();
+
+const looksValid = h => typeof h === 'string' && h.length > 100000 && h.indexOf('window.CITY=') > 0;
+
+function withTimeout(p, ms) {
+  return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+}
+
+async function fromCache() {
+  if (!('caches' in window)) return null;
+  try {
+    const c = await caches.open(KEY);
+    const r = await c.match('game.html');
+    if (!r) return null;
+    const h = await r.text();
+    return looksValid(h) ? h : null;
+  } catch (e) { return null; }
+}
+
+async function fromPackage() {
+  const r = await withTimeout(fetch('game.html', { cache: 'force-cache' }), 2500);
+  if (!r.ok) throw new Error('local');
+  const h = await r.text();
+  if (!looksValid(h)) throw new Error('local-bad');
+  return h;
+}
+
+async function fromNetwork() {
+  const r = await withTimeout(fetch(REMOTE + '?t=' + Date.now(), { cache: 'no-store' }), 8000);
+  if (!r.ok) throw new Error('net');
+  const h = await r.text();
+  if (!looksValid(h)) throw new Error('net-bad');
+  return h;
+}
+
+async function store(h) {
+  if (!('caches' in window)) return;
+  try {
+    const c = await caches.open(KEY);
+    await c.put('game.html', new Response(h, {
+      headers: { 'Content-Type': 'text/html; charset=utf-8' }
+    }));
+  } catch (e) { /* quota or private mode: the packaged copy still opens */ }
+}
+
+function start(html) {
+  const wait = Math.max(0, Math.min(MIN_SHOW, MAX_SHOW) - (Date.now() - t0));
+  setTimeout(() => {
+    boot.classList.add('gone');
+    document.open();
+    document.write(html);
+    document.close();
+  }, wait);
+}
+
+/* update check: after the first frame, silent, never blocking */
+async function checkUpdate(current) {
+  try {
+    const fresh = await fromNetwork();
+    if (fresh !== current) await store(fresh);
+  } catch (e) { /* offline is normal */ }
+}
+
+(async () => {
+  let html = null;
+  try { html = await fromCache(); } catch (e) {}
+  if (!html) { try { html = await fromPackage(); } catch (e) {} }
+  if (!html) { try { html = await fromNetwork(); } catch (e) {} }
+
+  if (!html) {
+    errEl.classList.remove('hide');
+    retry.classList.remove('hide');
+    retry.onclick = () => location.reload();
+    return;
+  }
+
+  start(html);
+  setTimeout(() => checkUpdate(html), MAX_SHOW + 400);
 })();
-</script></body></html>
+
+boot.addEventListener('click', () => boot.classList.add('gone'));
+</script>
+</body></html>
