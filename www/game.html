@@ -709,7 +709,7 @@ $('#bar').onclick=e=>{const bt=e.target.closest('button');if(!bt||!bt.dataset.a)
  else if(a=='doc'){if(k!='none'&&!(save.home.b.some(b=>b[0]=='science')))say('خطط المعارك تحتاج دار الحكمة (قلعة ٣)');else{doc=k;placeArmy()}}
  else if(a=='plus'){if(save.march)say('جيش الغزوة هو ما شكّلته في المدينة');else if(points()+COSTP[k]<=ARMY_POINTS){army[k]++;placeArmy()}}
  else if(a=='minus'){if(save.march)say('جيش الغزوة هو ما شكّلته في المدينة');else if(army[k]){army[k]--;placeArmy()}}
- else if(a=='fight'){if(!points())say('اختر جيشك أولاً');else if(!can(ENTRY_COST))say(cantAfford(ENTRY_COST),6);else{pay(ENTRY_COST);save.home.res={...res};save.army={...army};persist();if(save.march)startRaid();}}
+ else if(a=='fight'){if(!points())say('اختر جيشك أولاً');else if(!can(ENTRY_COST))say(cantAfford(ENTRY_COST),6);else{pay(ENTRY_COST);save.home.res={...res};save.army={...army};if(!save.march){const R_=RS(),sl=[];for(const k of['sword','archer','knight','cat'])if(army[k]>0){sl.push({j:hero(),k,n:army[k]});R_[k]=Math.max(0,(R_[k]||0)-army[k])}save.march={i:city,slots:sl,t0:Date.now(),end:Date.now()}}persist();startRaid()}}
  else if(a=='b'){if(lvl()<(NEED[k]||1)){say('تحتاج القلعة مستوى '+NEED[k]);return}tool=tool==k?null:k;if(tool)say(k=='wall'?'اسحب بإصبعك لترسم السور (وبإصبعين تتحرك)':k=='demolish'?'اضغط على مبنى لتهدمه':'اضغط على المكان الذي تريد البناء فيه',4)}
  else if(a=='box'){boxMode=!boxMode;tool=null;if(boxMode)say('اسحب مربعاًاً حول الجنود')}
  else if(a=='s'){sel=new Set(units.filter(u=>!u.team&&(k=='all'||u.type==k)));const f=[...sel][0];if(k=='hero'&&f)[cam.x,cam.y]=iso(f.x,f.y);say(sel.size?'اخترت '+sel.size+'. اضغط على هدف أو مكان':'لا أحد')}
@@ -809,7 +809,7 @@ function hospPanel(L){trainTick();const H=save.hosp||[],mxl=hl()>=HL_MAX,nxt=hos
  L.querySelectorAll('[data-heal]').forEach(x=>x.onclick=e=>{e.stopPropagation();const b=(save.hosp||[])[+x.dataset.heal];if(!b)return;const g=Math.ceil(b.n/4);if(resH().g<g)return say(cantAfford({g:g}),6);payR({g});b.end=0;trainTick();hospPanel(L)});
  const u=L.querySelector('[data-hup]');if(u)u.onclick=e=>{e.stopPropagation();if(lvl()<hl()+1)return say('رقّي القلعة أولاً');if(!can(nxt))return say(cantAfford(nxt),6);pay(nxt);save.hl=hl()+1;saveHome();persist();sfx('horn');hospPanel(L);ui()}}
 /* ---- فريق القادة: كل قائد بيتملى جيشه من احتياط نوعه ---- */
-const EN_POW=[340,1150,3200,650],FORT=[0,.25,.45,0],EN_MAIN=['sword','archer','knight','sword'],PW={sword:10,archer:11,knight:16,cat:15},CTR={sword:'knight',knight:'archer',archer:'sword'};
+const EN_MAIN=['sword','archer','knight','sword'],PW={sword:10,archer:11,knight:16,cat:15},CTR={sword:'knight',knight:'archer',archer:'sword'};
 const EN_MIX=[{sword:.6,archer:.4},{archer:.5,sword:.3,knight:.2},{knight:.45,sword:.35,archer:.2},{sword:.5,archer:.3,knight:.2}];
 const SPD={sword:1,archer:1,knight:.75,cat:1.5};
 const PWK=k=>PW[k]*pathPow(k);
@@ -1099,7 +1099,6 @@ const coast=i=>false;
 const skPow=(j,i)=>{const v=x=>skV(j,x);switch(j){case 0:return v('b');case 1:case 3:case 8:return v('a');case 2:case 9:return v('b');case 12:return i<3?v('a'):0;case 13:return coast(i)?v('a'):0}return 0};
 const skLoss=j=>j==2||j==9?skV(j,'a'):0,skDead=j=>j==7?skV(j,'a'):0;
 const inB=(S,j)=>S.some(s=>s.n>0&&s.j==j);
-function skBattle(S,i){return{foe:(inB(S,6)?1-skV(6,'a'):1)*(inB(S,11)?1-skV(11,'a')*FORT[i]:1),wall:inB(S,5)?skV(5,'a'):0,loot:inB(S,10)?1+skV(10,'a'):1}}
 const skMarch=S=>inB(S,0)?1-skV(0,'a'):1;
 const hb=(j,k,i)=>skPow(j,i==null?fmCity:i);
 const hrCost=j=>PQ('crescent')[HRK(j)];
@@ -1238,16 +1237,16 @@ function showMenu(){over=true;playing=false;marching=false;$('#end').hidden=true
  document.querySelector('#map [data-camp]').onclick=()=>{if(marching)return;$('#card').innerHTML='<p><b>معسكر قطاع الطرق</b> · غنيمة متكررة</p><button class="red" id="send">جهّز الجيش</button>';$('#send').onclick=()=>showStory(3)};
  document.querySelectorAll('#map [data-m]').forEach(el=>el.onclick=()=>{if(!marching)mine(+el.dataset.m)});
  document.querySelectorAll('#map [data-c]').forEach(g2=>g2.onclick=()=>{const i=+g2.dataset.c;if(marching)return;if(i>save.won){$('#card').innerHTML='<p>يجب فتح القلعة السابقة أولاً.</p>';return}
-  wmRadial(i)})}
-function wmRadial(i){const n=NODES[i],c=CITIES[i];document.querySelectorAll('#map .rad').forEach(e=>e.remove());
- const acts=[['📜','تفاصيل',-155,()=>{$('#card').innerHTML=`<p><b>${c.n}</b> · الصعوبة: ${c.d}<br>${c.story}</p>`}],
-  ['👁','استطلاع',-90,()=>{$('#card').innerHTML=`<p><b>${c.n}</b><br>أبراج: ${c.towers} · حجم الحامية: ${c.size} · هجوم كل ${c.every} ثانية تقريباً<br>الجوائز: ${'★'.repeat(save.stars[i]||0)||'ما تفتحت بعد'}</p>`}],
-  ['⚔️','هجوم',-25,()=>{document.querySelectorAll('#map .rad').forEach(e=>e.remove());showStory(i)}]];
- let h='<g class="rad">';acts.forEach((a,k)=>{const an=a[2]*Math.PI/180,x=n.x+Math.cos(an)*58,y=n.y-6+Math.sin(an)*58;
-  h+=`<g data-r="${k}" style="cursor:pointer"><line x1="${n.x}" y1="${n.y-6}" x2="${x}" y2="${y}" stroke="#ffd24a" stroke-width="2" opacity=".6"/><circle cx="${x}" cy="${y}" r="22" fill="#2a160a" stroke="#ffd24a" stroke-width="2.5"/><text x="${x}" y="${y+6}" text-anchor="middle" font-size="19">${a[0]}</text><text x="${x}" y="${y+37}" text-anchor="middle" font-size="12" font-weight="700" ${'paint-order="stroke" stroke="#2a160a" stroke-width="3.5" fill="#fff6dc"'}>${a[1]}</text></g>`});
- h+='</g>';$('#map').insertAdjacentHTML('beforeend',h);
- document.querySelectorAll('#map .rad [data-r]').forEach(g=>g.onclick=e=>{e.stopPropagation();acts[+g.dataset.r][3]()});
- $('#card').innerHTML=`<p><b>${c.n}</b> · ${c.d} · اختر من القائمة حول القلعة</p>`}
+  wmCard(i)})}
+function wmCard(i){const c=CITIES[i];document.querySelectorAll('#map .rad').forEach(e=>e.remove());
+ const sz=c.size,gar=(sz+1)+sz+(sz*2+3)+1,tw=RAID_TOWERS[i].length,first=!save.stars[i];
+ const maxLoot=Math.round((120+i*90)*(first?1:.6)*1.45);
+ $('#card').innerHTML=`<p><b>${c.n}</b> · ${c.d}</p>`
+  +`<p class="sm">الحامية: <b>${gar}</b> مقاتلاً · الأبراج: <b>${tw}</b><br>الغنيمة: حتى <b>${maxLoot}</b> من كل مورد</p>`
+  +`<p class="sm">النجوم: النصر · أقل من ${AR(Math.round(c.fast/120))} دقائق · رجوع ٤٠٪ من جيشك</p>`
+  +`<button class="red" id="go2">اغز</button>`;
+ const g2=$('#go2');g2.onclick=()=>{if(lvl()<2)return say('الغزوات تُفتح مع القلعة مستوى ٢',5);army={sword:0,archer:0,knight:0,cat:0};planRaid(i)};
+ document.querySelectorAll('#map [data-c]').forEach(g=>{g.style.filter=(+g.dataset.c===i)?'drop-shadow(0 0 7px #ffd24a)':''})}
 function mine(i){const m=MINES[i],c=$('#card'),G=save.gather;if(lvl()<2){c.innerHTML='<p>المناجم تُفتح مع القلعة مستوى ٢.</p>';return}
  if(G&&G.i==i){const left=Math.ceil((G.end-Date.now())/1000);if(left>0){c.innerHTML=`<p><b>${m.n}</b> · القافلة تعود بعد ${left/60|0}:${String(left%60).padStart(2,'0')}</p>`;setTimeout(()=>{if(!$('#menu').hidden&&save.gather&&c.textContent.includes(m.n))mine(i)},1000)}
    else{c.innerHTML=`<p>القافلة وصلت: ${resTxt(m.rw)}</p><button class="red" id="send">استلم</button>`;$('#send').onclick=()=>{give(m.rw);delete save.gather;persist();showMenu()}}return}
