@@ -936,6 +936,7 @@ function drawCity(dt){const t=performance.now()/1000;g.setTransform(1,0,0,1,0,0)
   const im=PIC[id];if(s&&im&&im.complete){if(pr<1)g.drawImage(im,0,im.height*(1-pr),im.width,im.height*pr,s[0],s[1]+s[3]*(1-pr),s[2],s[3]*pr);else g.drawImage(im,s[0],s[1],s[2],s[3])}
   if(b&&b.until){const W=q[2]*.55,H=Math.min((q[1]-q[3])*.6,150);for(const[dx,dy]of[[-1,0],[0,-.2955],[1,0],[0,.2955]])line('#8a5a2c',6,q[0]+dx*W,q[1]+dy*W,q[0]+dx*W,q[1]+dy*W-H);for(const h of[.5,1])line('#b98247',5,q[0]-W,q[1]-H*h,q[0],q[1]+.2955*W-H*h,q[0]+W,q[1]-H*h);
    const ham=Math.sin(t*9)*.5;g.save();g.translate(q[0],q[1]+.2955*W-H-14);g.rotate(ham);line('#7a4a22',7,0,0,0,-34);g.fillStyle='#c9ced6';g.fillRect(-16,-46,32,15);g.restore()}}
+ for(const k in CITY.spots){if(CITY.spr[k]||k=='keep'||k=='fountain')continue;const d=DECOR[k];if(!d||!d.go)continue;const q=CITY.spots[k];if(!q)continue;const W=q[2]*.30;ell(q[0],q[1]+W*.22,W*.62,W*.26,'rgba(0,0,0,.30)');ell(q[0],q[1]-W*.05,W*.52,W*.52,'#2a1a0e');ell(q[0],q[1]-W*.05,W*.44,W*.44,'#8a5a2c');g.beginPath();g.arc(q[0],q[1]-W*.05,W*.16,0,7);g.fillStyle='#ffd34d';g.fill();tag(q[0],q[1]+W*.55,d.n,.8,'#ffd34d')}
  // traps beside the gate
  CTRAPS.forEach(([x,y],i)=>{const tr=TRAPS[i],have=traps.some(f=>f.x==tr.x&&f.y==tr.y);if(have){dia(x,y,46);g.fillStyle='#2a1b10dd';g.fill();ell(x,y,24,9,'#0d0806');ell(x,y-4,8,11+Math.sin(t*9+i)*3,'#ff8a1c');ell(x,y-1,4,6,'#ffd84a')}else{g.setLineDash([9,8]);dia(x,y,42);g.strokeStyle=lvl()>=2?'#7a4a10':'#7a624088';g.lineWidth=3;g.stroke();g.setLineDash([])}});
  // names, levels, countdowns and harvest bubbles
@@ -957,7 +958,7 @@ let tapAt=-1e9;
 $('#panel').addEventListener('click',e=>{if(performance.now()-tapAt<350){e.stopPropagation();e.preventDefault()}},true);
 function pictureTap(sx,sy){tapAt=performance.now();const x=(sx-VW/2)/cam.z+cam.x,y=(sy-VH/2)/cam.z+cam.y;closeRadial();
  for(const a of blds)if(!a.team&&!a.until&&spot(a.type)&&B[a.type].p&&a.stored>=B[a.type].amt){const[bx,by]=bubbleAt(a);if(hyp(bx-x,by-y)<Math.max(48,30/cam.z))return collect(a)}
- let id=null,best=1;for(const k in CITY.spots){if(k=='fountain')continue;const r=CITY.spr[k],q=r?[r[0]+r[2]/2,r[1]+r[3]/2,r[2],r[3],0]:spot(k),dx=Math.abs(x-q[0])/(q[2]*.85),dy=y<q[1]?(q[1]-y)/Math.max(q[2]*.6,q[1]-q[3]-30):(y-q[1])/(q[2]*.62),d=Math.max(dx,dy,(dx+Math.max(0,dy))*.62);if(d<best){best=d;id=k}}
+ let id=null,best=1;for(const k in CITY.spots){if(k=='fountain')continue;if(DECOR[k]&&!DECOR[k].go)continue;const r=CITY.spr[k],q=r?[r[0]+r[2]/2,r[1]+r[3]/2,r[2],r[3],0]:spot(k),dx=Math.abs(x-q[0])/(q[2]*.85),dy=y<q[1]?(q[1]-y)/Math.max(q[2]*.6,q[1]-q[3]-30):(y-q[1])/(q[2]*.62),d=Math.max(dx,dy,(dx+Math.max(0,dy))*.62);if(d<best){best=d;id=k}}
  if(!id){const j=CTRAPS.findIndex(([a,b])=>hyp(a-x,b-y)<60);if(j>=0)return openTrap(j);return}
  sfx('build');if(id=='keep')return openPanel('castle');if(DECOR[id])return openPanel(DECOR[id].go);
  const i=PLOTS.findIndex(p=>p.t==id),b=plotB(PLOTS[i]);if(!b)return openPlot(i);if(B[id].p&&!b.until&&b.stored>=B[id].amt)collect(b);citySel=id;return openRadial(b)}
