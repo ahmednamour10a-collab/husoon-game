@@ -394,7 +394,7 @@ function unitStep(u,dt){const s=U[u.type];u.cool-=dt;u.hit-=dt;u.swing-=dt;if(u.
  if(walk(u,last?goal.x:nx,last?goal.y:ny,s.spd*(u.v||1)*(u.boost>0?1.6:1)*(buff>1?1.2:1)*(terr[Math.round(u.y)][Math.round(u.x)]==3?.7:1),dt))u.path.shift()}
 function separate(){for(let i=0;i<units.length;i++){const a=units[i];for(let j=i+1;j<units.length;j++){const b=units[j];if(a.on||b.on)continue;const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;if(d<.16&&d>1e-6){const l=Math.sqrt(d),p=(.4-l)*.06/l;
  for(const[u,s]of[[a,-1],[b,1]]){const X=u.x+dx*p*s,Y=u.y+dy*p*s,cx=Math.round(X),cy=Math.round(Y);if(inMap(cx,cy)&&!occ[cy][cx]&&walk_(cx,cy)){u.x=X;u.y=Y}}}}}}
-function economy(dt){if(mode=='home'){castleTick();for(const b of blds){if(b.team||!works(b)||!B[b.type].p)continue;b.stored=Math.min(full(b),(b.stored||0)+prodAmt(b)*prodMul()*dt/10)}return}const keep=blds.find(b=>b.type=='keep'&&!b.team);if(!keep)return;const k=centre(keep);
+function economy(dt){if(mode=='home'){castleTick();for(const b of blds){if(b.team||!works(b)||!B[b.type].p)continue;if((b.stored||0)<full(b))b.stored=Math.min(full(b),(b.stored||0)+prodAmt(b)*prodMul()*dt/10)}return}const keep=blds.find(b=>b.type=='keep'&&!b.team);if(!keep)return;const k=centre(keep);
  res.g+=dt*.9;res.w+=dt*.25;res.s+=dt*.15;res.f+=dt*.3;
  for(const b of blds){if(b.team||!B[b.type].p)continue;const c=centre(b),w=b.worker||(b.worker={x:c.x,y:c.y,st:'work',t:rnd(2,4),anim:0,face:1});
   w.moving=false;if(w.st=='work'){w.t-=dt;if(w.t<=0)w.st='go'}
@@ -866,7 +866,7 @@ function saveHome(){if(mode!='home')return;save.home={b:blds.filter(b=>!b.team&&
 function goHome(){endTut();reset(0);mode='home';
  let fresh=!save.home;if(fresh)save.home={b:[],t:[],res:{g:400,w:420,s:300,f:220},ts:Date.now()};loadHome();
  // the city keeps working while the game is closed
- {const secs=Math.min(8*3600,(Date.now()-save.home.ts)/1000);for(const b of blds)if(B[b.type].p&&works(b))b.stored=Math.min(full(b),(b.stored||0)+prodAmt(b)*prodMul()*secs/10)}
+ {const secs=Math.min(8*3600,(Date.now()-save.home.ts)/1000);for(const b of blds)if(B[b.type].p&&works(b))if((b.stored||0)<full(b))b.stored=Math.min(full(b),(b.stored||0)+prodAmt(b)*prodMul()*secs/10)}
  over=false;paintGround();cityLook();{const away=fresh?0:(Date.now()-save.home.ts)/60000;raidCheck(away)}castleTick();saveHome();
  
  if(fresh||!save.tut)startTut();ui();if(save.raidRep&&!save.raidSeen){setTimeout(()=>openPanel('raid'),700)}}
