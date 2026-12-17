@@ -786,9 +786,9 @@ const canR=c=>Object.entries(c).every(([k,v])=>resH()[k]>=v),payR=c=>{Object.ent
 const RS=()=>save.rsv||(save.rsv={sword:15,archer:10,knight:4,cat:0});
 const hl=()=>save.hl||1,HL_MAX=5;
 /* مؤقت: السعة وسرعة العلاج بتتغير لما نجيب أرقام من ألعاب مرجعية */
-const hospCap=()=>Math.max(1,Math.round(armyCap()*hospPct())),hospSpeed=()=>1+PQ('hospSpeedPerLevel')*(hl()-1),hospUpCost=()=>{const u=PQ('hospUpCost');return{w:u.w*hl(),s:u.s*hl(),g:u.g*hl()}},healSec=n=>Math.max(60,n*8)/hospSpeed();
+const hospCap=()=>Math.max(1,Math.round(armyCap()*hospPct())),hospSpeed=()=>1+PQ('hospSpeedPerLevel')*(hl()-1),hospUpCost=()=>{const u=PQ('hospUpCost');return{w:u.w*hl(),s:u.s*hl(),g:u.g*hl()}},healSec=n=>Math.ceil(n/10)*300/hospSpeed(),healFood=n=>Math.ceil(n/10)*120;
 const hurtN=()=>(save.hosp||[]).reduce((a,b)=>a+b.n,0);
-function hospTick(){const now=Date.now();let ch=false;save.hosp=(save.hosp||[]).filter(b=>{if(now>=b.end){RS()[b.k]=(RS()[b.k]||0)+b.n;ch=true;return false}return true});if(ch)persist();return ch}
+function hospTick(){const now=Date.now();let ch=false;save.hosp=(save.hosp||[]).filter(b=>{if(!b.end)return true;if(now>=b.end){RS()[b.k]=(RS()[b.k]||0)+b.n;ch=true;return false}return true});if(ch)persist();return ch}
 function trainTick(){let ch=hospTick();const T=save.train;if(T&&Date.now()>=T.end){RS()[T.k]=(RS()[T.k]||0)+T.n;delete save.train;persist();ch=true}return ch}
 setInterval(trainTick,2000);let arrNote=0;setInterval(()=>{const M=save.march;if(M&&Date.now()>=M.end&&mode=='home'&&playing&&!arrNote){arrNote=1;say('🚩 وصل جيشك! افتح الخريطة لترى المعركة',6)}if(!M)arrNote=0;if(save.migNote&&mode=='home'&&playing){say(save.migNote,8);delete save.migNote;persist()}},3000);
 let armyTab=0,trN=10,fmCity=0,startCnt=0;
@@ -812,8 +812,9 @@ function armyPanel(L){trainTick();const k=TRK[armyTab],T=save.train,lock=k=='cat
   L.querySelector('#tr').onclick=()=>{const n=trN;if(!n)return;payR(costN(k,n));save.train={k,n,end:Date.now()+n*timeK(k)*1000};persist();progress('train');armyPanel(L)};
   L.querySelector('#trf').onclick=()=>{const n=trN;if(!n)return;const g=Math.ceil(n*timeK(k)/10);if(resH().g<g+(costN(k,n).g||0)){say('الذهب غير كافٍ للتسريع');return}payR({...costN(k,n),g:g+(costN(k,n).g||0)});RS()[k]=(RS()[k]||0)+n;persist();armyPanel(L)}}}
 function hospPanel(L){trainTick();const H=save.hosp||[],mxl=hl()>=HL_MAX,nxt=hospUpCost();
- L.innerHTML=`<div class="item" style="flex-direction:column;align-items:stretch"><b>🩹 المستشفى · مستوى ${hl()}</b><p>سعة الجرحى ${hurtN()}/${hospCap()} · سرعة العلاج ×${hospSpeed().toFixed(2)}<br><small>الجرحى الذين يزيدون عن السعة بعد المعركة يموتون. والأرقام مؤقتة حتى نوثّقها.</small></p>${H.length?H.map((b,i)=>`<div class="item"><div><b>${b.n} ${U[b.k].n}</b><br>باقي ${fmtT((b.end-Date.now())/1000)}</div><button data-heal="${i}" class="red">شفا فوري · ${Math.ceil(b.n/4)}🪙</button></div>`).join(''):'<p>المستشفى فارغ.</p>'}${mxl?'<p>وصل أعلى مستوى.</p>':`<div class="item"><div><b>ترقية للمستوى ${hl()+1}</b><br>${resTxt(nxt)}<br>${lvl()<hl()+1?'بتحتاج قلعة مستوى '+(hl()+1):''}</div><button data-hup="1" class="${lvl()>=hl()+1&&can(nxt)?'red':'off'}">رقّي</button></div>`}</div><p>احتياط القلعة: ${rsvLine()}</p>`;
- L.querySelectorAll('[data-heal]').forEach(x=>x.onclick=e=>{e.stopPropagation();const b=(save.hosp||[])[+x.dataset.heal];if(!b)return;const g=Math.ceil(b.n/4);if(resH().g<g)return say(cantAfford({g:g}),6);payR({g});b.end=0;trainTick();hospPanel(L)});
+ L.innerHTML=`<div class="item" style="flex-direction:column;align-items:stretch"><b>🩹 المستشفى · مستوى ${hl()}</b><p>سعة الجرحى ${hurtN()}/${hospCap()} · سرعة العلاج ×${hospSpeed().toFixed(2)}<br><small>الجرحى الذين يزيدون عن السعة يموتون. السعة ${AR(hospPct()*100)}٪ من سعة الجيش، والعلاج ${AR(120)} طعاماً و${AR(5)} دقائق لكل عشرة جرحى.</small></p>${H.length?H.map((b,i)=>b.end>0?`<div class="item"><div><b>${b.n} ${U[b.k].n}</b><br>باقي ${fmtT((b.end-Date.now())/1000)}</div><button data-fast2="${i}" class="red">سرّع · ${AR(Math.max(1,Math.ceil((b.end-Date.now())/300000)))}🪙</button></div>`:`<div class="item"><div><b>${b.n} ${U[b.k].n}</b><br>${AR(healFood(b.n))} طعاماً · ${AR(Math.ceil(healSec(b.n)/60))} دقائق</div><button data-cure="${i}" class="${resH().f>=healFood(b.n)?'red':'off'}">عالج</button></div>`).join(''):'<p>المستشفى فارغ.</p>'}${mxl?'<p>وصل أعلى مستوى.</p>':`<div class="item"><div><b>ترقية للمستوى ${hl()+1}</b><br>${resTxt(nxt)}<br>${lvl()<hl()+1?'بتحتاج قلعة مستوى '+(hl()+1):''}</div><button data-hup="1" class="${lvl()>=hl()+1&&can(nxt)?'red':'off'}">رقّي</button></div>`}</div><p>احتياط القلعة: ${rsvLine()}</p>`;
+ L.querySelectorAll('[data-cure]').forEach(x=>x.onclick=e=>{e.stopPropagation();const b=(save.hosp||[])[+x.dataset.cure];if(!b)return;const f=healFood(b.n);if(resH().f<f)return say(cantAfford({f:f}),6);payR({f:f});b.end=Date.now()+healSec(b.n)*1000;saveHome();persist();sfx('build');hospPanel(L);ui()});
+ L.querySelectorAll('[data-fast2]').forEach(x=>x.onclick=e=>{e.stopPropagation();const b=(save.hosp||[])[+x.dataset.fast2];if(!b)return;const g=Math.max(1,Math.ceil((b.end-Date.now())/300000));if(resH().g<g)return say(cantAfford({g:g}),6);payR({g:g});b.end=Date.now();trainTick();hospPanel(L);ui()});
  const u=L.querySelector('[data-hup]');if(u)u.onclick=e=>{e.stopPropagation();if(lvl()<hl()+1)return say('رقّي القلعة أولاً');if(!can(nxt))return say(cantAfford(nxt),6);pay(nxt);save.hl=hl()+1;saveHome();persist();sfx('horn');hospPanel(L);ui()}}
 /* ---- فريق القادة: كل قائد بيتملى جيشه من احتياط نوعه ---- */
 const EN_MAIN=['sword','archer','knight','sword'],PW={sword:10,archer:11,knight:16,cat:15},CTR={sword:'knight',knight:'archer',archer:'sword'};
@@ -851,7 +852,7 @@ function finish(win){if(over)return;over=true;const prizes={g:0,w:0,s:0,f:0};let
     const loss=s.n-take,want=Math.round(loss*LOSS_HURT);let keep=Math.max(0,Math.min(want,Math.max(0,room)));
     if(s.n>=1&&take+keep<1)keep=1; /* وحدة على الأقل من كل نوع تبقى، ولو فوق السعة */
     room-=keep;lostFull+=loss-keep;
-    if(keep>0)(save.hosp=save.hosp||[]).push({k:s.k,n:keep,end:now2+healSec(keep)*1000});
+    if(keep>0)(save.hosp=save.hosp||[]).push({k:s.k,n:keep,end:0}); /* ينتظر العلاج: طعام ووقت */
     RS()[s.k]=(RS()[s.k]||0)+take;
     return{j:s.j,k:s.k,n:s.n,ok:take,hurt:keep,dead:loss-keep}});
   const cnt=LS.reduce((a,s)=>a+s.n,0),deadAll=LS.reduce((a,s)=>a+s.dead,0),hurtAll=LS.reduce((a,s)=>a+s.hurt,0),okAll=LS.reduce((a,s)=>a+s.ok,0);
@@ -898,7 +899,9 @@ function cityWalls(){const L=lvl();
 function clearCity(){for(let x=18;x<=31;x++){for(let y=31;y<34;y++)terr[y][x]=1}for(let y=16;y<=30;y++)for(let x=16;x<=31;x++)terr[y][x]=(x>=19&&x<=30&&y>=19&&y<=30)?0:(terr[y][x]>1?1:terr[y][x])}
 const scaled=b=>1+.25*((b.lv||1)-1);
 function openPlot(i){const p=PLOTS[i],b=plotB(p),d=B[p.t];$('#panel').hidden=false;$('#panel h1').textContent=d.n+(b&&UPGRADABLE.includes(p.t)?' · مستوى '+b.lv:'');
- const row=(text,label,off)=>`<div class="item">${ico('build',34)}<div>${text}${p.t=='store'?'<br>🛡️ بيحمي '+guard()+' من كل مورد من الغارات':''}</div>${label?`<button data-i="0" class="${off?'off':'red'}">${label}</button>`:''}</div>`;
+ const capLine=()=>{const pr=B[p.t].p;if(!pr)return '';const lv0=b?(b.lv||1):1,rate=Math.round(B[p.t].amt*(1+.25*(lv0-1))*360),cap0=Math.round(rate*PQ('storeHours')),now=Math.floor((b&&b.stored)||0),hrs=Math.round(cap0/rate);
+  return `<br>⏳ ينتج ${AR(rate)} في الساعة · يخزّن ${AR(cap0)}، أي يكفي ${AR(hrs)} ساعات · فيه الآن ${AR(now)}`};
+ const row=(text,label,off)=>`<div class="item">${ico('build',34)}<div>${text}${capLine()}${p.t=='store'?'<br>🛡️ بيحمي '+guard()+' من كل مورد من الغارات':''}</div>${label?`<button data-i="0" class="${off?'off':'red'}">${label}</button>`:''}</div>`;
  let h;if(lvl()<p.L)h=row('<b>'+ABOUT[p.t]+'</b><br>🔒 يُفتح مع القلعة مستوى '+p.L);
  else if(!b)h=row('<b>'+ABOUT[p.t]+'</b><br>التكلفة: '+resTxt(d.c),'ابني',!can(d.c));
  else if(b.until)h=row('<b>'+ABOUT[p.t]+'</b><br>🔨 متبقٍ '+clock(b.until-Date.now()));
@@ -1053,7 +1056,7 @@ const PRICES={
  hospCapPerLevel:{v:40,src:'مؤقت'},
  hospSpeedPerLevel:{v:.25,src:'مؤقت'},
  hospUpCost:{v:{w:150,s:120,g:80},src:'مؤقت'},
- storeHours:{v:10,src:'Rise of Kingdoms Farm: السعة = 10× الإنتاج/ساعة في كل مستوى (400→4,000 · 950→9,500) · Clash of Clans Gold Mine L5: 10,000 ÷ 1,000/ساعة = 10 ساعات'}, /* بناء يخزّن 10 ساعات إنتاج. وسقف الغياب عندنا 8 ساعات، فليلة كاملة تُدَّخر */
+ storeHours:{v:8,src:'مستند التصميم §٤أ: سعة المبنى = إنتاج ثماني ساعات (ليلة كاملة) · الإنتاج بالساعة من جدول §٤أ'}, /* ٨ ساعات */ /* بناء يخزّن 10 ساعات إنتاج. وسقف الغياب عندنا 8 ساعات، فليلة كاملة تُدَّخر */
  barter:{v:{give:200,take:140},src:'مؤقت'}, /* نفس أرقام لوحة الخان: ٢٠٠ مقابل ١٤٠ */
  healFastDiv:{v:4,src:'مؤقت'},
  training:{v:TRC,src:'مؤقت'},
