@@ -1,0 +1,374 @@
+'use strict';
+/* =====================================================================
+   حصون المجد v2 — الواجهة والرسم
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const q = new URLSearchParams(location.search);
+const SPEED = +q.get('speed') || 1, DEBUG = q.has('debug');
+
+/* ---------- تنسيقات ---------- */
+const fmtN = n => { n = Math.floor(n); if (n < 1000) return '' + n; if (n < 1e6) return (n / 1000).toFixed(n < 10000 ? 1 : 0).replace('.0', '') + 'K'; return (n / 1e6).toFixed(n < 1e7 ? 2 : 1).replace(/\.?0+$/, '') + 'M'; };
+function fmtT(s) { s = Math.max(0, Math.ceil(s)); if (s < 60) return s + 'ث'; if (s < 3600) return Math.floor(s / 60) + 'د' + (s % 60 ? ' ' + (s % 60) + 'ث' : '');
+  if (s < 86400) return Math.floor(s / 3600) + 'س' + (Math.floor(s % 3600 / 60) ? ' ' + Math.floor(s % 3600 / 60) + 'د' : ''); return Math.floor(s / 86400) + 'ي' + (Math.floor(s % 86400 / 3600) ? ' ' + Math.floor(s % 86400 / 3600) + 'س' : ''); }
+const ltr = t => `<bdi dir="ltr">${t}</bdi>`;
+const ico = r => `<svg><use href="#i-${r}"/></svg>`;
+const costHtml = (c, have) => `<div class="costs">${Object.entries(c).map(([r, v]) => `<span class="cost ${have && E.S.res[r] < v ? 'no' : ''}">${ico(r)}${fmtN(v)}</span>`).join('')}</div>`;
+const uName = k => { const { u, t } = D.parse(k); return D.U[u].n + ' م' + t; };
+const bName = id => D.B[D.PLOT[id].type].n;
+
+/* ---------- حالة الواجهة ---------- */
+const ui = { sheet: null, st: { qty: {}, tier: {}, conv: { from: 'food', to: 'wood', amt: 100 }, prep: null, scouted: {} }, sel: null, lastHtml: '' };
+
+/* =====================================================================
+   رسم المدينة
+   ===================================================================== */
+const cv = $('#city'), g = cv.getContext('2d');
+const WW = 1000, WH = 1300;
+let VW = 0, VH = 0, scale = 1, camY = 0, dpr = 1;
+const pos = p => p.id === 'castle' ? [500, 262] : p.id === 'wall' ? [500, 1200] : [100 + p.c * 200, 250 + p.r * 215];
+const SZ = p => p.id === 'castle' ? [210, 105] : [150, 75];
+function resize() { const r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); VW = r.width; VH = r.height;
+  cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr); scale = VW / WW; clampCam(); }
+const clampCam = () => { camY = Math.max(0, Math.min(camY, Math.max(0, WH - VH / scale))); };
+
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const shade = (h, f) => { const c = hex(h).map(v => Math.max(0, Math.min(255, Math.round(v * f)))); return `rgb(${c[0]},${c[1]},${c[2]})`; };
+const poly = (pts, fill, stroke) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
+  if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1.2; g.stroke(); } };
+const ell = (x, y, rx, ry, c) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fillStyle = c; g.fill(); };
+function box(x, y, w, d, h, c) {
+  const L = [x - w / 2, y], B = [x, y + d / 2], R = [x + w / 2, y], T = [x, y - d / 2];
+  poly([L, B, [B[0], B[1] - h], [L[0], L[1] - h]], shade(c, .8)); poly([B, R, [R[0], R[1] - h], [B[0], B[1] - h]], shade(c, .6));
+  poly([[L[0], L[1] - h], [B[0], B[1] - h], [R[0], R[1] - h], [T[0], T[1] - h]], shade(c, 1.1)); }
+function hip(x, y, w, d, h, rh, c) { const Lh = [x - w / 2 - 5, y - h], Bh = [x, y + d / 2 + 3 - h], Rh = [x + w / 2 + 5, y - h], ap = [x, y - h - rh];
+  poly([Lh, Bh, ap], shade(c, .95)); poly([Bh, Rh, ap], shade(c, .66)); }
+function flag(x, y, h, c, t) { g.strokeStyle = '#3b2a1a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - h); g.stroke();
+  const w = Math.sin(t * 3) * 3; poly([[x, y - h], [x + 22, y - h + 6 + w], [x, y - h + 14]], c); }
+function shadowAt(x, y, w) { ell(x, y + 6, w * .62, w * .2, 'rgba(0,0,0,.26)'); }
+
+const LOOK = lv => lv >= 20 ? 2 : lv >= 10 ? 1 : 0;
+/* كل دالة ترسم مبنى وتُرجع ارتفاعه التقريبي */
+const DRAW = {
+  castle(x, y, lv, t) { shadowAt(x, y + 18, 230); const k = LOOK(lv), wc = ['#b8b0a0', '#c7c0b0', '#ddd6c6'][k], rc = ['#9c3a2e', '#7f2f6b', '#2f6aa0'][k];
+    for (const dx of [-86, 86]) { box(x + dx, y + 8, 46, 23, 112, wc); hip(x + dx, y + 8, 46, 23, 112, 40, rc); }
+    box(x, y + 4, 190, 95, 70, wc); box(x, y - 8, 84, 42, 128, shade(wc, 1.04)); hip(x, y - 8, 84, 42, 128, 52, rc);
+    box(x, y + 62, 44, 22, 100, wc); hip(x, y + 62, 44, 22, 100, 36, rc);
+    poly([[x - 12, y + 58], [x + 12, y + 58], [x + 12, y + 44], [x, y + 36], [x - 12, y + 44]], '#2a1c12');
+    flag(x, y - 8 - 128 - 52, 34, '#d9a24a', t); return 215; },
+  wall(x, y, lv, t) { shadowAt(x, y + 8, 120); const k = LOOK(lv), c = ['#aaa497', '#b9b3a4', '#d4cebf'][k];
+    box(x - 62, y, 50, 25, 70, c); box(x + 62, y, 50, 25, 70, c); box(x, y - 12, 90, 30, 40, shade(c, .95));
+    poly([[x - 20, y + 8], [x + 20, y + 8], [x + 20, y - 18], [x, y - 28], [x - 20, y - 18]], '#241812');
+    for (const dx of [-62, 62]) hip(x + dx, y, 50, 25, 70, 26, '#8a3a2c'); return 110; },
+  farm(x, y, lv, t) { shadowAt(x, y, 150); const k = LOOK(lv);
+    for (let i = 0; i < 6; i++) { const f = i / 6, f2 = (i + .8) / 6, X = a => x - 75 + 150 * a, Y = a => y; const c = i % 2 ? '#c9b24a' : '#b39a36';
+      poly([[x - 75 + 25 * f, y - 37 + 18 * f], [x - 75 + 25 * f2, y - 37 + 18 * f2], [x + 12 + 25 * f2 - 25 * 0, y + 20 * f2 * 0 + 0 + 38], [x + 12 + 25 * f, y + 38]].map((p, j) => p), c); }
+    const sy = y + 2; poly([[x - 75, y], [x, y + 37], [x + 75, y], [x, y - 37]], null);
+    box(x + 38, y - 6, 54, 27, 34, '#a8452f'); hip(x + 38, y - 6, 54, 27, 34, 26, '#7a3a28'); return 70 + k * 4; },
+  lumber(x, y, lv, t) { shadowAt(x, y, 130); box(x - 22, y - 4, 70, 35, 38, '#8a5f36'); hip(x - 22, y - 4, 70, 35, 38, 28, '#5f4126');
+    for (let i = 0; i < 3; i++) for (let j = 0; j <= i; j++) { g.fillStyle = (i + j) % 2 ? '#a8743f' : '#8d5e30'; g.beginPath(); g.ellipse(x + 40 + j * 15 - i * 7.5, y + 22 - i * 11, 7, 6, 0, 0, 7); g.fill(); }
+    return 68; },
+  quarry(x, y, lv, t) { shadowAt(x, y, 140); const c = ['#8e979f', '#9aa3ab', '#c0c6cb'];
+    poly([[x - 60, y + 14], [x - 40, y - 24], [x - 8, y - 38], [x + 22, y - 22], [x + 40, y + 12], [x, y + 28]], '#8e979f', '#6b747c');
+    poly([[x - 40, y - 24], [x - 8, y - 38], [x + 22, y - 22], [x - 8, y - 10]], '#b9c1c8'); poly([[x + 6, y - 6], [x + 38, y - 14], [x + 58, y + 10], [x + 30, y + 24]], '#7c868e', '#5d666d');
+    box(x - 52, y + 22, 30, 15, 12, '#a8743f'); return 56; },
+  mint(x, y, lv, t) { shadowAt(x, y, 140); box(x, y, 100, 50, 54, '#d6c27a'); hip(x, y, 100, 50, 54, 30, '#b9852a'); ell(x, y - 54 - 40, 12, 12, '#f0c24a'); g.strokeStyle = '#8a5f10'; g.lineWidth = 2; g.stroke(); return 108; },
+  houses(x, y, lv, t) { shadowAt(x, y, 150); const k = LOOK(lv);
+    for (const [dx, dy, s] of [[-34, -8, 1], [38, -4, .92], [-2, 20, 1.05]]) { box(x + dx, y + dy, 52 * s, 26 * s, 28 * s, ['#d2b98a', '#d6c4a0', '#e2d6bc'][k]); hip(x + dx, y + dy, 52 * s, 26 * s, 28 * s, 22 * s, ['#a8452f', '#8a3a5a', '#3c6c96'][k]); }
+    return 56; },
+  barracks(x, y, lv, t) { shadowAt(x, y, 150); box(x, y, 118, 59, 52, '#a86a4a'); hip(x, y, 118, 59, 52, 26, '#6b2f22'); flag(x + 36, y - 52 - 10, 40, '#b3342c', t);
+    poly([[x - 14, y + 28], [x + 14, y + 28], [x + 14, y + 10], [x, y + 3], [x - 14, y + 10]], '#2a1c12'); return 96; },
+  range(x, y, lv, t) { shadowAt(x, y, 150); poly([[x - 70, y + 6], [x, y + 40], [x + 70, y + 6], [x, y - 28]], '#9aa86a');
+    for (const [dx, r] of [[-26, 20], [26, 16]]) { const cx = x + dx, cy = y - 26; g.strokeStyle = '#6b4a2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx - 12, cy + 30); g.lineTo(cx, cy + 6); g.lineTo(cx + 12, cy + 30); g.stroke();
+      for (const [rr, c] of [[r, '#f3ead7'], [r * .7, '#b3342c'], [r * .4, '#f3ead7'], [r * .18, '#b3342c']]) ell(cx, cy, rr, rr, c); }
+    box(x + 52, y + 12, 34, 17, 24, '#8a5f36'); hip(x + 52, y + 12, 34, 17, 24, 14, '#5f4126'); return 70; },
+  stable(x, y, lv, t) { shadowAt(x, y, 150); box(x - 8, y - 6, 110, 40, 42, '#a37a4e'); hip(x - 8, y - 6, 110, 40, 42, 26, '#5f4126');
+    g.strokeStyle = '#6b4a2a'; g.lineWidth = 3; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(x + 14 + i * 12, y + 26 - i * 4); g.lineTo(x + 14 + i * 12, y + 8 - i * 4); g.stroke(); }
+    ell(x + 52, y + 8, 12, 7, '#7a4a2a'); ell(x + 60, y - 2, 6, 6, '#7a4a2a'); return 78; },
+  workshop(x, y, lv, t) { shadowAt(x, y, 150); box(x - 10, y - 4, 100, 50, 46, '#8a7a5e'); hip(x - 10, y - 4, 100, 50, 46, 24, '#4e3a24');
+    const cx = x + 48, cy = y + 6; g.strokeStyle = '#5a3d1e'; g.lineWidth = 3.5; g.beginPath(); g.arc(cx, cy, 20, 0, 7); g.stroke();
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + t * .5; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * 20, cy + Math.sin(a) * 20); g.stroke(); } return 70; },
+  hospital(x, y, lv, t) { shadowAt(x, y, 150); box(x, y, 112, 56, 50, '#ece6d8'); hip(x, y, 112, 56, 50, 22, '#5aa86a');
+    const cx = x, cy = y - 22; g.fillStyle = '#4f9d55'; g.fillRect(cx - 5, cy - 14, 10, 28); g.fillRect(cx - 14, cy - 5, 28, 10); return 90; },
+  storehouse(x, y, lv, t) { shadowAt(x, y, 150); box(x - 6, y - 6, 100, 50, 44, '#9a7a52'); hip(x - 6, y - 6, 100, 50, 44, 24, '#5a4128');
+    for (const [dx, dy] of [[46, 16], [58, 6], [52, -4]]) box(x + dx, y + dy, 20, 10, 14, '#c0975a'); ell(x - 56, y + 18, 9, 7, '#6b4a2a'); return 72; },
+  market(x, y, lv, t) { shadowAt(x, y, 150); box(x, y + 4, 112, 56, 34, '#d8c9a0');
+    for (let i = 0; i < 6; i++) { const a = x - 56 + i * 18.7, b = a + 18.7; poly([[a, y - 28 + (i < 3 ? 0 : 0)], [b, y - 28], [b + 3, y - 4], [a + 3, y - 4]], i % 2 ? '#f3ead7' : '#b3342c'); }
+    poly([[x - 60, y - 28], [x, y - 52], [x + 60, y - 28], [x, y - 8]], '#b3342c'); return 70; },
+  academy(x, y, lv, t) { shadowAt(x, y, 150); box(x, y, 104, 52, 44, '#a9c1cc'); g.beginPath(); g.ellipse(x, y - 44, 38, 30, 0, Math.PI, 0); g.fillStyle = '#3b7fa8'; g.fill();
+    g.strokeStyle = '#d9a24a'; g.lineWidth = 3; g.stroke(); box(x, y + 20, 38, 18, 10, '#d8d2c4'); return 90; },
+  heroes(x, y, lv, t) { shadowAt(x, y, 150); box(x, y, 112, 56, 56, '#8a6a9c'); hip(x, y, 112, 56, 56, 26, '#4e2f66'); flag(x - 38, y - 56 - 8, 46, '#d9a24a', t); flag(x + 38, y - 56 - 8, 46, '#d9a24a', t + 1);
+    box(x, y + 26, 26, 13, 20, '#d8d2c4'); return 100; },
+};
+function drawSite(x, y, t, pr) { shadowAt(x, y, 130); poly([[x - 66, y], [x, y + 33], [x + 66, y], [x, y - 33]], '#7a5a38', '#4a3320');
+  g.strokeStyle = '#a87a45'; g.lineWidth = 4; for (const [dx, dy] of [[-48, 2], [0, 28], [48, 2], [0, -26]]) { g.beginPath(); g.moveTo(x + dx, y + dy); g.lineTo(x + dx, y + dy - 52); g.stroke(); }
+  g.beginPath(); g.moveTo(x - 48, y - 50); g.lineTo(x, y - 24); g.lineTo(x + 48, y - 50); g.stroke();
+  const a = Math.sin(t * 8) * .5; g.save(); g.translate(x, y - 58); g.rotate(a); g.fillStyle = '#c9ced6'; g.fillRect(-12, -6, 24, 10); g.fillStyle = '#7a4a22'; g.fillRect(-2, 4, 4, 22); g.restore(); }
+
+/* أرضية ثابتة تُرسم مرة واحدة */
+let groundCv = null;
+function buildGround() { const GH = 1900, c = document.createElement('canvas'); c.width = WW; c.height = GH; const k = c.getContext('2d');
+  const gr = k.createLinearGradient(0, 0, 0, GH); gr.addColorStop(0, '#7d9150'); gr.addColorStop(.5, '#73874a'); gr.addColorStop(1, '#6a7d43'); k.fillStyle = gr; k.fillRect(0, 0, WW, GH);
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 1300; i++) { const x = rnd() * WW, y = rnd() * GH; k.strokeStyle = rnd() < .5 ? 'rgba(52,76,32,.35)' : 'rgba(150,176,96,.32)'; k.lineWidth = 1.4; k.beginPath(); k.moveTo(x, y); k.lineTo(x + (rnd() - .5) * 5, y - 4 - rnd() * 5); k.stroke(); }
+  k.strokeStyle = 'rgba(190,164,112,.9)'; k.lineCap = 'round'; k.lineWidth = 46; k.beginPath(); k.moveTo(500, 1170); k.lineTo(500, 375); k.stroke();
+  k.lineWidth = 30; for (const yy of [355, 570, 785, 1000]) { k.beginPath(); k.moveTo(70, yy); k.lineTo(930, yy); k.stroke(); }
+  k.strokeStyle = 'rgba(214,190,140,.55)'; k.lineWidth = 24; k.beginPath(); k.moveTo(500, 1170); k.lineTo(500, 375); k.stroke();
+  groundCv = c; }
+function drawPerimeter(lv, t) { const k = LOOK(lv), c = ['#a39c8e', '#b3ad9e', '#d0cabb'][k], th = 22 + Math.min(14, lv * .4);
+  g.lineJoin = 'round'; g.strokeStyle = shade(c, .62); g.lineWidth = th + 8; g.beginPath(); g.moveTo(450, 1215); g.lineTo(34, 1215); g.lineTo(34, 40); g.lineTo(966, 40); g.lineTo(966, 1215); g.lineTo(550, 1215); g.stroke();
+  g.strokeStyle = c; g.lineWidth = th; g.stroke(); g.strokeStyle = shade(c, 1.15); g.lineWidth = 5; g.setLineDash([14, 12]); g.stroke(); g.setLineDash([]);
+  for (const [x, y] of [[34, 40], [966, 40], [34, 1215], [966, 1215]]) { ell(x, y + 6, 34, 14, 'rgba(0,0,0,.22)'); g.fillStyle = shade(c, .85); g.beginPath(); g.arc(x, y, 30, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, 24, 0, 7); g.fill(); } }
+
+function lock(x, y, c) { g.fillStyle = c; g.fillRect(x - 9, y - 4, 18, 14); g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 4, 6, Math.PI, 0); g.stroke(); }
+function pill(x, y, text, bg, fg, w) { g.font = 'bold 14px Cairo,"DejaVu Sans",sans-serif'; g.textAlign = 'center'; const ww = w || Math.max(30, g.measureText(text).width + 14);
+  g.fillStyle = bg; g.beginPath(); g.roundRect(x - ww / 2, y - 11, ww, 22, 8); g.fill(); g.fillStyle = fg; g.fillText(text, x, y + 5); }
+
+let anim = 0;
+function drawCity(now) {
+  const t = now / 1000; g.setTransform(dpr * scale, 0, 0, dpr * scale, 0, -camY * dpr * scale); g.clearRect(0, camY, WW, VH / scale + 2);
+  if (!groundCv) buildGround(); g.drawImage(groundCv, 0, 0);
+  const S = E.S, cl = E.castleLv(); drawPerimeter(E.plotLv('wall'), t);
+  const order = [...D.PLOTS].sort((a, b) => pos(a)[1] - pos(b)[1]);
+  for (const p of order) {
+    const [x, y] = pos(p), [w, d] = SZ(p), b = S.b[p.id], lv = b ? b.lv : 0, open = cl >= p.unlock;
+    if (p.id === 'wall') { if (lv) DRAW.wall(x, y, lv, t); if (b && b.up) drawSite(x, y - 6, t); }
+    else if (!open) { poly([[x - w / 2, y], [x, y + d / 2], [x + w / 2, y], [x, y - d / 2]], 'rgba(20,24,18,.38)'); lock(x, y - 6, 'rgba(240,234,215,.8)'); pill(x, y + 24, 'قلعة ' + p.unlock, 'rgba(20,24,18,.7)', '#f3ead7'); }
+    else if (lv === 0 && !(b && b.up)) { g.setLineDash([12, 9]); g.lineDashOffset = -t * 16; poly([[x - w / 2, y], [x, y + d / 2], [x + w / 2, y], [x, y - d / 2]], 'rgba(255,230,140,.16)');
+      g.strokeStyle = '#ffe28a'; g.lineWidth = 3; g.stroke(); g.setLineDash([]); g.fillStyle = '#fff2c0'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.fillText('+', x, y + 13 + Math.sin(t * 3 + p.c) * 3); }
+    else {
+      if (lv > 0 && DRAW[p.type]) DRAW[p.type](x, y, lv, t);
+      if (b && b.up) { if (lv === 0) drawSite(x, y, t); else { drawSite(x, y - 4, t); } }
+    }
+    if (ui.sel === p.id) { poly([[x - w / 2 - 8, y], [x, y + d / 2 + 4], [x + w / 2 + 8, y], [x, y - d / 2 - 4]], null, '#ffd34d'); g.strokeStyle = '#ffd34d'; g.lineWidth = 4; g.stroke(); }
+    if (open && (lv > 0 || (b && b.up)) && p.id !== 'castle' || (p.id === 'castle')) {
+      const bx = x + w / 2 - 8, by = y + d / 2 + 2; if (lv > 0) pill(bx, by, '' + lv, '#17202a', '#f0c878', 30);
+      if (b && b.up) { const f = Math.min(1, (S.clock - b.up.start) / (b.up.end - b.up.start)); const ty = y - (p.id === 'castle' ? 240 : 100);
+        g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.roundRect(x - 46, ty - 10, 92, 20, 8); g.fill(); g.fillStyle = '#d9a24a'; g.beginPath(); g.roundRect(x - 44, ty - 8, 88 * f, 16, 6); g.fill();
+        g.fillStyle = '#fff'; g.font = 'bold 12px Cairo,"DejaVu Sans",sans-serif'; g.textAlign = 'center'; g.fillText(fmtT((b.up.end - S.clock) / 1000), x, ty + 4); }
+      else if (lv > 0) { const bi = E.buildInfo(p.id), ty = y - (p.id === 'castle' ? 236 : 96);
+        if (D.B[p.type].res && b.store >= Math.max(1, E.capOf(p.id) * .1)) { g.fillStyle = '#17202a'; g.beginPath(); g.arc(x + 44, ty + 4 + Math.sin(t * 4 + p.c) * 3, 13, 0, 7); g.fill(); g.strokeStyle = '#6fbf73'; g.lineWidth = 3; g.stroke();
+          g.fillStyle = '#6fbf73'; g.beginPath(); g.arc(x + 44, ty + 4 + Math.sin(t * 4 + p.c) * 3, 5, 0, 7); g.fill(); }
+        if (bi.ok) { const ay = ty + 4 + Math.sin(t * 5 + p.r) * 3; g.fillStyle = '#17202a'; g.beginPath(); g.arc(x - 44, ay, 14, 0, 7); g.fill(); g.strokeStyle = '#ffd34d'; g.lineWidth = 3; g.stroke();
+          poly([[x - 44, ay - 8], [x - 36, ay + 3], [x - 40, ay + 3], [x - 40, ay + 8], [x - 48, ay + 8], [x - 48, ay + 3], [x - 52, ay + 3]], '#ffd34d'); } }
+    }
+    if (ui.sel === p.id) { const nm = bName(p.id) + (lv ? ' · ' + lv : ''); g.font = 'bold 15px Cairo,"DejaVu Sans",sans-serif'; const ww = Math.max(100, g.measureText(nm).width + 22);
+      g.fillStyle = 'rgba(23,18,14,.95)'; g.beginPath(); g.roundRect(x - ww / 2, y + d / 2 + 14, ww, 26, 7); g.fill(); g.strokeStyle = '#e8c27a'; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = '#fbf3e2'; g.textAlign = 'center'; g.fillText(nm, x, y + d / 2 + 32); }
+  }
+  /* الجنود في الغزو: نقطة تتحرك على الطريق */
+  for (const m of S.marches) { const f = m.state === 'out' ? (S.clock - m.start) / (m.arrive - m.start) : 1 - (S.clock - m.arrive) / Math.max(1, m.back - m.arrive); const px = 500 + (m.id % 2 ? 40 : -40), py = 1215 - (1215 - 300) * Math.max(0, Math.min(1, f));
+    g.fillStyle = '#17202a'; g.beginPath(); g.arc(px, py, 14, 0, 7); g.fill(); g.strokeStyle = '#d9a24a'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#d9a24a'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.fillText('' + Object.values(m.army).reduce((a, b) => a + b, 0), px, py + 5); }
+}
+
+/* لمس المدينة: سحب عمودي ونقر */
+let down = null;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); down = { x: e.clientX, y: e.clientY, cam: camY, moved: false }; });
+cv.addEventListener('pointermove', e => { if (!down) return; const dy = e.clientY - down.y; if (Math.abs(dy) > 6 || Math.abs(e.clientX - down.x) > 6) down.moved = true; if (down.moved) { camY = down.cam - dy / scale; clampCam(); } });
+cv.addEventListener('pointerup', e => { if (down && !down.moved) tapCity(e.clientX, e.clientY); down = null; });
+cv.addEventListener('pointercancel', () => { down = null; });
+function tapCity(cx, cy) { const r = cv.getBoundingClientRect(), wx = (cx - r.left) / scale, wy = camY + (cy - r.top) / scale; let best = null, bd = 1e9;
+  for (const p of D.PLOTS) { const [x, y] = pos(p), [w, d] = SZ(p), top = p.id === 'castle' ? 230 : 100; if (Math.abs(wx - x) < w / 2 + 6 && wy > y - top && wy < y + d / 2 + 8) { const dd = Math.abs(wx - x) + Math.abs(wy - y); if (dd < bd) { bd = dd; best = p; } } }
+  if (best) openSheet({ kind: 'plot', id: best.id }); else closeSheet(); }
+
+/* =====================================================================
+   الشريط العلوي والمهمة والعمّال
+   ===================================================================== */
+function renderTop() { const S = E.S, cl = E.castleLv(), rt = E.rates(); const up = E.upkeepPerHour();
+  const chips = D.RES.map(r => { const on = cl >= D.RES_UNLOCK[r], net = rt[r] - (r === 'food' ? up : 0), prot = Math.floor(S.res[r] * E.protectShare());
+    return `<div class="chip ${on ? '' : 'off'} ${r === 'food' && S.starving ? 'warn' : ''}"><div class="r1">${ico(r)}<span>${fmtN(S.res[r])}</span></div><small>${on ? (net >= 0 ? '+' : '') + fmtN(net) + '/س' : 'قلعة ' + D.RES_UNLOCK[r]}</small></div>`; }).join('');
+  const html = chips + `<div class="cbadge"><small>القلعة</small><b>${cl}</b></div>`; if ($('#top').dataset.h !== html) { $('#top').innerHTML = html; $('#top').dataset.h = html; } }
+function renderObj() { const S = E.S, el = $('#obj'); if (S.obj >= D.OBJ.length) { el.hidden = true; return; } const o = D.OBJ[S.obj]; el.hidden = false;
+  const html = `<span>المهمة ${S.obj + 1}/${D.OBJ.length}:</span> <b>${o.t}</b><span class="rw">${Object.entries(o.rw).map(([r, v]) => fmtN(v) + ' ' + D.RN[r]).join(' + ')}</span>`; if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; } }
+function renderBuilders() { const S = E.S, n = E.builders(), busy = E.busyBuilds(); let h = '';
+  for (let i = 0; i < n; i++) { const p = busy[i]; if (p) { const b = S.b[p.id], f = (S.clock - b.up.start) / (b.up.end - b.up.start), left = (b.up.end - S.clock) / 1000;
+      h += `<button class="bslot busy" data-open="${p.id}"><svg><use href="#i-hammer"/></svg><span class="t">${D.B[p.type].n} ← ${b.up.to}<small>${fmtT(left)}</small></span><span class="bar"><i style="width:${Math.min(100, f * 100).toFixed(1)}%"></i></span></button>`; }
+    else h += `<div class="bslot"><svg><use href="#i-hammer"/></svg><span class="t">عامل فارغ<small>اضغط مبنى لتبدأ</small></span></div>`; }
+  if ($('#builders').dataset.h !== h) { $('#builders').innerHTML = h; $('#builders').dataset.h = h; } }
+$('#builders').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openSheet({ kind: 'plot', id: b.dataset.open }); });
+
+/* =====================================================================
+   اللوح السفلي
+   ===================================================================== */
+function openSheet(s) { ui.sheet = s; ui.sel = s.kind === 'plot' ? s.id : null; $('#sheet').hidden = false; ui.lastHtml = ''; if (s.kind !== 'camp') ui.st.prep = null; renderSheet(true);
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.nav === (s.kind === 'plot' ? 'city' : s.kind))); }
+function closeSheet() { ui.sheet = null; ui.sel = null; $('#sheet').hidden = true; document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.nav === 'city')); }
+$('#sheetClose').onclick = closeSheet;
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { const k = b.dataset.nav; if (k === 'city') closeSheet(); else openSheet({ kind: k }); });
+
+const reqHtml = rs => rs.map(r => `<div class="req ${r.ok ? 'ok' : 'no'}">${r.ok ? '✓' : '✗'} ${r.txt}</div>`).join('');
+
+function plotSheet(id) {
+  const S = E.S, p = D.PLOT[id], T = D.B[p.type], b = S.b[id], lv = b ? b.lv : 0, bi = E.buildInfo(id), cl = E.castleLv(); let h = '';
+  const title = T.n + (lv ? ' · مستوى ' + lv : ''); $('#sheetTitle').textContent = title;
+  if (cl < p.unlock) return h + `<div class="card"><h3>مقفل</h3><p>${T.d}</p><p>يُفتح عند القلعة مستوى <b>${p.unlock}</b>.</p></div>`;
+  h += `<div class="card"><p>${T.d}</p></div>`;
+  if (lv > 0) h += detailCards(id, p, T, lv);
+  /* الترقية */
+  if (b && b.up) { const f = E.freeFinishInfo(id); h += `<div class="card"><h3>قيد البناء ← مستوى ${b.up.to}</h3><div class="bar2"><i style="width:${Math.min(100, (S.clock - b.up.start) / (b.up.end - b.up.start) * 100)}%"></i></div><div class="row"><span class="k">المتبقي</span><b>${fmtT(f.left)}</b></div>`;
+    if (f.free) h += `<button class="btn green" data-a="free" data-id="${id}">أنهِ الآن مجاناً</button>`;
+    else if (f.token) h += `<button class="btn alt" data-a="free" data-id="${id}">أنهِ الآن (رمز اليوم المجاني)</button>`;
+    else h += `<p>تنتهي الأعمال الأقل من ٥ دقائق مجاناً. ورمز مجاني واحد كل يوم للأقل من ساعة.</p>`; h += `</div>`; }
+  else if (bi.maxed) h += `<div class="card"><h3>بلغ الحدّ الأقصى</h3><p>المستوى ${D.MAXL}.</p></div>`;
+  else if (bi.err === 'cap') h += `<div class="card"><h3>سقف المستوى</h3><p>مستوى المبنى لا يتجاوز مستوى القلعة (${bi.capAt}). ارفع القلعة أولاً.</p></div>`;
+  else if (bi.cost) { h += `<div class="card"><h3>${lv ? 'ترقية إلى مستوى ' + bi.to : 'ابنِ ' + T.n}</h3>${costHtml(bi.cost, true)}<div class="row"><span class="k">الزمن</span><b>${fmtT(bi.secs)}${bi.secs <= D.FREE_SECS ? ' · مجاني الإنهاء' : ''}</b></div>${reqHtml(bi.req)}<button class="btn" data-a="build" data-id="${id}" ${bi.ok ? '' : 'disabled'}>${lv ? 'ارفع المستوى' : 'ابنِ'}</button></div>`; }
+  return h;
+}
+function detailCards(id, p, T, lv) {
+  const S = E.S, b = S.b[id]; let h = '';
+  if (T.res) { const out = E.outOf(id), cap = E.capOf(id), nxt = lv < D.MAXL ? D.outPerHour(T.mult, lv + 1) : out;
+    h += `<div class="card"><h3>الإنتاج</h3><div class="row"><span class="k">${ico(T.res)} ${D.RN[T.res]} في الساعة</span><b>${ltr(fmtN(out) + (nxt > out ? ' → ' + fmtN(nxt) : ''))}</b></div>
+      <div class="row"><span class="k">المخزون (حتى ${D.STORE_HOURS} ساعات)</span><b>${ltr(fmtN(b.store) + ' / ' + fmtN(cap))}</b></div><div class="bar2"><i style="width:${Math.min(100, b.store / cap * 100)}%"></i></div>
+      <button class="btn green" data-a="collect" data-id="${id}" ${b.store >= 1 ? '' : 'disabled'}>اجمع ${fmtN(b.store)}</button></div>`; }
+  if (p.type === 'houses') h += `<div class="card"><h3>السكن</h3><div class="row"><span class="k">سعة الجنود الكلية</span><b>${ltr(E.popNow() + ' / ' + E.popCap())}</b></div></div>`;
+  if (p.type === 'storehouse') { const sh = E.protectShare(); h += `<div class="card"><h3>الحماية من الغارات</h3><div class="row"><span class="k">نسبة المحمي من كل مورد</span><b>${ltr(Math.round(sh * 100) + '%' + (lv < D.MAXL ? ' → ' + Math.round(D.protect(lv + 1) * 100) + '%' : ''))}</b></div>
+    ${D.RES.filter(r => E.castleLv() >= D.RES_UNLOCK[r]).map(r => `<div class="row"><span class="k">${ico(r)} ${D.RN[r]}</span><b>${fmtN(S.res[r] * sh)} محمي من ${fmtN(S.res[r])}</b></div>`).join('')}
+    <p>المحمي لا يُنهَب ولا يظهر في تقارير الكشف ولا يأكله الجنود.</p></div>`; }
+  if (D.B[p.type].unit) h += trainCard(p.type, lv);
+  if (p.type === 'hospital') h += hospCard(lv);
+  if (p.type === 'market') h += marketCard(lv);
+  if (p.type === 'wall') h += `<div class="card"><h3>الدفاع</h3><div class="row"><span class="k">قوة السور في الغارات</span><b>${lv * 30}</b></div><p>كل ترقية قلعة تحتاج السور بمستوى أقل بواحد.</p></div>`;
+  if (p.type === 'academy' || p.type === 'heroes') h += `<div class="card"><h3>قريباً</h3><p>${p.type === 'academy' ? 'البحوث' : 'القادة التاريخيون'} تأتي في دفعة لاحقة. المبنى موجود الآن لأنه شرط في سلّم القلعة.</p></div>`;
+  if (p.type === 'castle') { const nxt = D.B; const unl = D.PLOTS.filter(x => x.unlock === lv + 1).map(x => D.B[x.type].n); h += `<div class="card"><h3>القلعة</h3><div class="row"><span class="k">سعة الجيش في الغزو</span><b>${D.marchCap(lv)}</b></div><div class="row"><span class="k">عدد عمّال البناء</span><b>${D.builders(lv)}</b></div><div class="row"><span class="k">غزوات متزامنة</span><b>${D.marchSlots(lv)}</b></div>${unl.length ? `<p>المستوى القادم يفتح: ${unl.join('، ')}</p>` : ''}</div>`; }
+  return h;
+}
+function trainCard(bt, bl) {
+  const S = E.S, u = D.B[bt].unit, U = D.U[u], cur = S.train[bt]; let tier = ui.st.tier[bt] || 1; if (bl < D.TIER_NEED[tier]) tier = 1;
+  let h = `<div class="card"><h3>تدريب ${U.n}</h3>`;
+  h += `<div class="tabs">${[1, 2, 3, 4, 5].map(t => `<button class="${t === tier ? 'on' : ''}" ${bl < D.TIER_NEED[t] ? 'style="opacity:.35"' : ''} data-a="tier" data-bt="${bt}" data-t="${t}">م${t}</button>`).join('')}</div>`;
+  const st = D.stat(u, tier), inf = E.trainInfo(u, tier);
+  h += `<div class="row"><span class="k">هجوم / دفاع / صحة</span><b>${ltr(Math.round(st.atk) + ' / ' + Math.round(st.def) + ' / ' + Math.round(st.hp))}</b></div><div class="row"><span class="k">المدى · السرعة · القوة</span><b>${ltr(st.rng + ' · ' + st.spd + ' · ' + st.pow.toFixed(1))}</b></div>`;
+  if (cur) { const f = (S.clock - cur.start) / (cur.end - cur.start); h += `<hr><h3>قيد التدريب: ${cur.n} ${uName(cur.key)}</h3><div class="bar2"><i style="width:${Math.min(100, f * 100)}%"></i></div><div class="row"><span class="k">المتبقي</span><b>${fmtT((cur.end - S.clock) / 1000)}</b></div></div>`; return h; }
+  if (inf.err === 'tier') return h + `<p>تحتاج ${D.B[bt].n} مستوى ${inf.need} لهذه المرتبة.</p></div>`;
+  let n = Math.min(ui.st.qty[bt] || 6, Math.max(1, inf.max)); ui.st.qty[bt] = n; const pc = D.unitCost(u, tier), tot = {}; for (const r in pc) tot[r] = pc[r] * n;
+  h += `<hr><div class="row"><span class="k">العدد</span><div class="stepper"><button data-a="qty" data-bt="${bt}" data-d="-5">−</button><b>${n}</b><button data-a="qty" data-bt="${bt}" data-d="5">+</button><button data-a="qmax" data-bt="${bt}" style="width:auto;padding:0 10px;font-size:13px">الأقصى ${inf.max}</button></div></div>`;
+  h += costHtml(tot, true) + `<div class="row"><span class="k">الزمن</span><b>${fmtT(n * D.unitSecs(u, tier, bl))}</b></div><div class="row"><span class="k">إطعام</span><b>${(n * D.upkeep(tier)).toFixed(1)} طعام/س</b></div>`;
+  if (inf.err === 'pop') h += `<div class="req no">✗ السكن ممتلئ (${E.popNow()}/${E.popCap()})</div>`; else if (inf.err === 'res') h += `<div class="req no">✗ الموارد لا تكفي حتى لجندي واحد</div>`;
+  h += `<button class="btn" data-a="train" data-bt="${bt}" data-t="${tier}" ${inf.ok && n <= inf.max ? '' : 'disabled'}>درّب</button></div>`; return h;
+}
+function hospCard(lv) { const S = E.S, w = S.wounded, hi = E.healInfo(); let h = `<div class="card"><h3>الجرحى</h3><div class="row"><span class="k">السعة</span><b>${ltr((hi.n + (S.heal ? Object.values(S.heal.items).reduce((a, b) => a + b, 0) : 0)) + ' / ' + E.hospCap())}</b></div>`;
+  if (!hi.n && !S.heal) h += `<p>لا جرحى الآن. بعد المعارك، جزء من الخسائر يصير جرحى بحدود سعة المستشفى، والزائد يموت.</p>`;
+  for (const [k, n] of Object.entries(w)) h += `<div class="row"><span>${uName(k)}</span><b>${n}</b></div>`;
+  if (S.heal) h += `<hr><div class="row"><span class="k">قيد العلاج</span><b>${fmtT((S.heal.end - S.clock) / 1000)}</b></div><div class="bar2"><i style="width:${Math.min(100, (S.clock - S.heal.start) / (S.heal.end - S.heal.start) * 100)}%"></i></div>`;
+  else if (hi.n) h += costHtml(hi.cost, true) + `<div class="row"><span class="k">زمن العلاج</span><b>${fmtT(hi.secs)}</b></div><button class="btn green" data-a="heal" ${hi.ok ? '' : 'disabled'}>عالج الكل (${Math.round(D.healShare * 100)}% من كلفة التدريب)</button>`;
+  return h + '</div>'; }
+function marketCard(lv) { const c = ui.st.conv, fee = D.marketFee(lv), open = D.RES.filter(r => E.castleLv() >= D.RES_UNLOCK[r]);
+  if (!open.includes(c.from)) c.from = open[0]; if (!open.includes(c.to) || c.to === c.from) c.to = open.find(r => r !== c.from);
+  const got = Math.floor(c.amt * (1 - fee)); const opts = sel => open.map(r => `<option value="${r}" ${r === sel ? 'selected' : ''}>${D.RN[r]}</option>`).join('');
+  return `<div class="card"><h3>تحويل الموارد</h3><div class="row"><span class="k">الرسم</span><b>${ltr(Math.round(fee * 100) + '%' + (lv < D.MAXL ? ' → ' + Math.round(D.marketFee(lv + 1) * 100) + '%' : ''))}</b></div>
+    <div class="row"><span class="k">من</span><select class="sel" data-sel="from">${opts(c.from)}</select></div><div class="row"><span class="k">إلى</span><select class="sel" data-sel="to">${opts(c.to)}</select></div>
+    <div class="row"><span class="k">الكمية</span><div class="stepper"><button data-a="camt" data-d="-100">−</button><b>${c.amt}</b><button data-a="camt" data-d="100">+</button></div></div>
+    <div class="row"><span class="k">تحصل على</span><b>${got}</b></div><button class="btn" data-a="convert" ${E.S.res[c.from] >= c.amt ? '' : 'disabled'}>حوّل</button></div>`; }
+
+function armySheet() { const S = E.S; $('#sheetTitle').textContent = 'الجيش'; let h = '';
+  const pw = Math.round(E.armyPower(S.army)), up = E.upkeepPerHour();
+  h += `<div class="card"><div class="row"><span class="k">قوة الجيش في المدينة</span><span class="bigNum">${fmtN(pw)}</span></div><div class="row"><span class="k">السكن</span><b>${ltr(E.popNow() + ' / ' + E.popCap())}</b></div><div class="bar2"><i style="width:${Math.min(100, E.popNow() / E.popCap() * 100)}%"></i></div>
+    <div class="row"><span class="k">${ico('food')} إطعام الجيش</span><b style="color:${S.starving ? 'var(--red)' : 'inherit'}">${up.toFixed(1)}/س</b></div>${S.starving ? `<div class="req no">✗ الطعام نفد: القوة ×${D.STARVE}. الجنود لا يموتون.</div>` : ''}
+    <div class="row"><span class="k">سعة الجيش في الغزو</span><b>${D.marchCap(E.castleLv())}</b></div></div>`;
+  h += `<div class="card"><h3>الجنود الجاهزون</h3>`; const ks = Object.keys(S.army).sort();
+  h += ks.length ? ks.map(k => { const { u, t } = D.parse(k); return `<div class="row"><span>${D.U[u].n} م${t}</span><b>${S.army[k]} <span class="mut">· قوة ${Math.round(S.army[k] * D.stat(u, t).pow)}</span></b></div>`; }).join('') : `<p>لا جنود. ابنِ ثكنة وادرّب مشاة من لوحها.</p>`; h += `</div>`;
+  const tr = Object.entries(S.train); if (tr.length) h += `<div class="card"><h3>قيد التدريب</h3>${tr.map(([bt, t]) => `<div class="row"><span>${t.n} ${uName(t.key)}</span><b>${fmtT((t.end - S.clock) / 1000)}</b></div>`).join('')}</div>`;
+  if (Object.keys(S.wounded).length || S.heal) h += `<div class="card"><h3>الجرحى</h3>${Object.entries(S.wounded).map(([k, n]) => `<div class="row"><span>${uName(k)}</span><b>${n}</b></div>`).join('')}${S.heal ? `<div class="row"><span class="k">قيد العلاج</span><b>${fmtT((S.heal.end - S.clock) / 1000)}</b></div>` : ''}<button class="btn alt" data-open="hospital">افتح المستشفى</button></div>`;
+  return h; }
+
+const unitRelation = (my, foe) => D.COUNTER[my + '>' + foe] ? `${D.U[my].n} تتفوّق على ${D.U[foe].n}` : null;
+function campSheet() { const S = E.S; $('#sheetTitle').textContent = ui.st.prep ? 'تجهيز الغزو' : 'الغزو'; if (ui.st.prep) return prepView(ui.st.prep);
+  let h = `<div class="card"><div class="row"><span class="k">محاولات اليوم</span><b>${ltr(S.camp.left + ' / ' + D.CAMP_ATTEMPTS)}</b></div><div class="row"><span class="k">غزوات متزامنة</span><b>${ltr(S.marches.length + ' / ' + D.marchSlots(E.castleLv()))}</b></div></div>`;
+  for (const m of S.marches) { const out = m.state === 'out', tot = out ? m.arrive - m.start : m.back - m.arrive, left = (out ? m.arrive : m.back) - S.clock;
+    h += `<div class="card"><h3>${out ? 'في الطريق إلى المعسكر ' + m.lv : 'عائد من المعسكر ' + m.lv}</h3><div class="bar2"><i style="width:${Math.min(100, (1 - left / tot) * 100)}%"></i></div><div class="row"><span class="k">${Object.values(m.army).reduce((a, b) => a + b, 0)} جندي</span><b>${fmtT(left / 1000)}</b></div></div>`; }
+  h += `<h3 style="margin:14px 0 8px;color:var(--gold2);font-size:14px">معسكرات قطاع الطرق</h3>`;
+  for (let lv = 1; lv <= D.CAMP_MAX; lv++) { const c = E.campInfo(lv), ratio = E.armyPower(S.army) / c.rec, bd = D.band(ratio);
+    h += `<div class="card" style="${c.open ? '' : 'opacity:.55'}"><h3>معسكر المستوى ${lv} ${c.cleared ? '<span class="pill good">تمّ</span>' : ''}</h3><div class="row"><span class="k">القوة الموصى بها</span><b>${c.rec}</b></div>${costHtml(c.loot)}`;
+    if (c.open) h += `<div class="row"><span class="k">جيشك الجاهز</span><span class="pill ${bd[2]}">${bd[1]}</span></div><button class="btn" data-a="prep" data-lv="${lv}">جهّز الجيش</button>`; else h += `<p>اهزم المستوى ${lv - 1} أولاً.</p>`; h += `</div>`; }
+  return h; }
+function prepView(P) { const S = E.S, c = E.campInfo(P.lv), keys = Object.keys(S.army).sort(), arm = P.army, tot = Object.values(arm).reduce((a, b) => a + b, 0), cap = D.marchCap(E.castleLv());
+  const pw = E.armyPower(Object.fromEntries(Object.entries(arm).filter(([, n]) => n > 0))), ratio = pw / c.rec, bd = D.band(ratio), mc = E.marchCheck(arm, P.lv), sc = ui.st.scouted[P.lv];
+  let h = `<button class="btn alt sm" data-a="back">← رجوع</button><div class="card" style="margin-top:10px"><h3>معسكر المستوى ${P.lv}</h3><div class="row"><span class="k">القوة الموصى بها</span><b>${c.rec}</b></div>${costHtml(c.loot)}`;
+  if (sc) { h += `<hr><h3>الكشف</h3>${Object.entries(c.comp).map(([k, n]) => `<div class="row"><span>${uName(k)}</span><b>${n}</b></div>`).join('')}`;
+    const foes = new Set(Object.keys(c.comp).map(k => D.parse(k).u)), tips = []; for (const my of D.UTYPES) for (const f of foes) { const r = unitRelation(my, f); if (r) tips.push(r); }
+    if (tips.length) h += `<p>تلميحات: ${[...new Set(tips)].join('، ')}.</p>`; }
+  else h += `<button class="btn alt" data-a="scout" data-lv="${P.lv}">اكشف المعسكر (مجاني)</button>`; h += `</div>`;
+  h += `<div class="card"><h3>اختر الجنود</h3>`;
+  if (!keys.length) h += `<p>لا جنود جاهزين. درّب جنوداً أولاً.</p>`;
+  for (const k of keys) { const n = arm[k] || 0, have = S.army[k]; h += `<div class="row"><span>${uName(k)} <span class="mut">(${have})</span></span><div class="stepper"><button data-a="arm" data-k="${k}" data-d="-1">−</button><b>${n}</b><button data-a="arm" data-k="${k}" data-d="1">+</button><button data-a="armall" data-k="${k}" style="width:auto;padding:0 8px;font-size:12px">الكل</button></div></div>`; }
+  h += `<hr><div class="row"><span class="k">العدد / السعة</span><b style="color:${tot > cap ? 'var(--red)' : 'inherit'}">${ltr(tot + ' / ' + cap)}</b></div><div class="row"><span class="k">قوة المسيّرة</span><b>${Math.round(pw)}</b></div>
+    <div class="row"><span class="k">التقدير</span><span class="pill ${bd[2]}">${bd[1]}</span></div><div class="row"><span class="k">زمن الوصول</span><b>${mc.ok ? fmtT(mc.secs) : tot ? fmtT(E.marchSecs(Object.fromEntries(Object.entries(arm).filter(([, n]) => n > 0)))) : '—'}</b></div>`;
+  const errs = { empty: 'اختر جنوداً', lack: 'الجنود غير كافين', cap: 'تجاوزت سعة الجيش', slots: 'كل مسيّراتك مشغولة', attempts: 'انتهت محاولات اليوم', locked: 'مقفل' };
+  if (!mc.ok) h += `<div class="req no">✗ ${errs[mc.err]}</div>`;
+  h += `<button class="btn" data-a="send" ${mc.ok ? '' : 'disabled'}>أرسل</button></div>`; return h; }
+
+function logSheet() { const S = E.S; $('#sheetTitle').textContent = 'السجل'; const st = S.stats;
+  let h = `<div class="card"><div class="row"><span class="k">انتصارات</span><b>${st.wins}</b></div><div class="row"><span class="k">هزائم</span><b>${st.losses}</b></div><div class="row"><span class="k">غارات نجحت عليك</span><b>${st.raids}</b></div>
+   <div class="row"><span class="k">درع الغارات</span><b>${E.castleLv() < D.SHIELD_UNTIL_CASTLE ? 'مجاني حتى القلعة ' + D.SHIELD_UNTIL_CASTLE : S.clock < S.shieldUntil ? 'يتبقى ' + fmtT((S.shieldUntil - S.clock) / 1000) : 'لا درع'}</b></div></div>
+   <div class="card"><h3>آخر الأحداث</h3>`;
+  h += S.log.length ? S.log.map(l => `<div class="row"><span>${l.kind === 'camp' ? 'غزو معسكر ' + l.lv : l.held ? 'صددت غارة' : 'غارة نُهبت منها موارد'}</span><b style="color:${(l.kind === 'camp' ? l.win : l.held) ? 'var(--green)' : 'var(--red)'}">${(l.kind === 'camp' ? l.win : l.held) ? 'نجاح' : 'خسارة'}</b></div>`).join('') : '<p>لا أحداث بعد.</p>'; return h + '</div>'; }
+
+function renderSheet(force) { if (!ui.sheet) return; const s = ui.sheet; let h = '';
+  if (s.kind === 'plot') h = plotSheet(s.id); else if (s.kind === 'army') h = armySheet(); else if (s.kind === 'camp') h = campSheet(); else if (s.kind === 'log') h = logSheet();
+  if (document.activeElement && document.activeElement.tagName === 'SELECT' && !force) return;
+  if (h !== ui.lastHtml) { const body = $('#sheetBody'), sc = body.scrollTop; body.innerHTML = h; body.scrollTop = sc; ui.lastHtml = h; } }
+
+$('#sheetBody').addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'); if (o) { openSheet({ kind: 'plot', id: o.dataset.open }); return; }
+  const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const d = el.dataset, a = d.a, S = E.S;
+  if (a === 'build') { const r = E.startBuild(d.id); if (r.ok) { toast('بدأ البناء'); closeSheet(); } }
+  else if (a === 'collect') { const n = E.collect(d.id); if (n) toast('+' + fmtN(n)); }
+  else if (a === 'free') { E.finishFree(d.id); closeSheet(); }
+  else if (a === 'tier') ui.st.tier[d.bt] = +d.t;
+  else if (a === 'qty') ui.st.qty[d.bt] = Math.max(1, (ui.st.qty[d.bt] || 6) + (+d.d));
+  else if (a === 'qmax') ui.st.qty[d.bt] = Math.max(1, E.trainInfo(D.B[d.bt].unit, ui.st.tier[d.bt] || 1).max);
+  else if (a === 'train') { const r = E.train(D.B[d.bt].unit, +d.t, ui.st.qty[d.bt] || 1); if (r.ok) toast('بدأ التدريب'); }
+  else if (a === 'heal') E.heal();
+  else if (a === 'camt') ui.st.conv.amt = Math.max(100, ui.st.conv.amt + (+d.d));
+  else if (a === 'convert') { const c = ui.st.conv, got = E.convert(c.from, c.to, c.amt); if (got) toast('حصلت على ' + got + ' ' + D.RN[c.to]); }
+  else if (a === 'prep') { const army = {}; ui.st.prep = { lv: +d.lv, army }; }
+  else if (a === 'back') ui.st.prep = null;
+  else if (a === 'scout') ui.st.scouted[+d.lv] = true;
+  else if (a === 'arm') { const P = ui.st.prep; P.army[d.k] = Math.max(0, Math.min(S.army[d.k], (P.army[d.k] || 0) + (+d.d))); }
+  else if (a === 'armall') { const P = ui.st.prep; P.army[d.k] = S.army[d.k]; }
+  else if (a === 'send') { const P = ui.st.prep, r = E.march(P.army, P.lv); if (r.ok) { ui.st.prep = null; toast('انطلق الجيش'); } }
+  ui.lastHtml = ''; renderSheet(true); renderTop(); renderBuilders(); });
+$('#sheetBody').addEventListener('change', e => { const s = e.target.dataset.sel; if (s) { ui.st.conv[s] = e.target.value; ui.lastHtml = ''; renderSheet(true); } });
+
+/* =====================================================================
+   الإشعارات والتقارير
+   ===================================================================== */
+function toast(msg) { const box = $('#toasts'); while (box.children.length >= 2) box.firstChild.remove(); const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => t.remove(), 2400); }
+function modal(html) { $('#modalBox').innerHTML = html + `<button class="btn" id="mOk">حسناً</button>`; $('#modal').hidden = false; $('#mOk').onclick = () => { $('#modal').hidden = true; }; }
+function battleModal(m, rep) {
+  const dead = Object.entries(rep.attDead).map(([k, n]) => `${n} ${uName(k)}`).join('، ') || 'لا أحد', foe = Object.entries(rep.defDead).map(([k, n]) => `${n} ${uName(k)}`).join('، ') || 'لا أحد';
+  const ctr = Object.keys(rep.counters).map(k => { const [a, b] = k.split('>'); return D.U[a].n + ' ضد ' + (b === 'wall' ? 'الأسوار' : D.U[b].n); });
+  const phases = rep.phases.slice(1).map(p => `<div class="ph"><span>${p.n}</span><span>خسرنا ${Math.round(p.lostA)} · خسروا ${Math.round(p.lostD)}</span></div>`).join('');
+  modal(`<h2 class="${rep.win ? 'win' : 'lose'}">${rep.win ? 'انتصار' : 'هزيمة'} في معسكر المستوى ${m.lv}</h2>${phases}
+    <div class="row"><span class="k">خسائرنا</span><b>${dead}</b></div><div class="row"><span class="k">منها جرحى (في المستشفى)</span><b>${rep.hurt}</b></div><div class="row"><span class="k">ماتوا</span><b>${rep.died}</b></div>
+    <div class="row"><span class="k">خسائر العدو</span><b>${foe}</b></div>${ctr.length ? `<div class="row"><span class="k">أفضلية أثّرت</span><b>${[...new Set(ctr)].join('، ')}</b></div>` : ''}
+    ${rep.win ? '<h3>الغنيمة</h3>' + costHtml(rep.loot) : ''}<p class="mut">الجيش عائد إلى المدينة${rep.win ? ' بالغنيمة' : ''}.</p>`); }
+
+/* =====================================================================
+   التشغيل
+   ===================================================================== */
+function boot() {
+  const r = E.init({ speed: SPEED, fresh: q.has('fresh') });
+  E.on((t, d) => {
+    if (t === 'built') toast(bName(d.id) + ' اكتمل · مستوى ' + d.lv);
+    else if (t === 'trained') toast('جاهز: ' + d.n + ' ' + uName(d.key));
+    else if (t === 'healed') toast('شُفي الجرحى');
+    else if (t === 'battle') battleModal(d.m, d.rep);
+    else if (t === 'return') toast('عاد الجيش' + (Object.keys(d.loot).length ? ' بالغنيمة' : ''));
+    else if (t === 'obj') toast('أنجزت المهمة: ' + D.OBJ[d].t);
+    else if (t === 'raid') modal(d.held ? `<h2 class="win">صددت غارة</h2><p>جيشك وسورك أقوى من المغيرين.</p>` : `<h2 class="lose">غارة</h2><p>نُهب جزء من الموارد غير المحمية:</p>${costHtml(d.lost)}<p class="mut">المخزن حمى ${Math.round(d.prot * 100)}% من كل مورد. درع الغارات ٨ ساعات.</p>`);
+    ui.lastHtml = '';
+  });
+  if (r.loaded && r.away > 120e3) toast('غبت ' + fmtT(r.away / 1000 / E.speed) + '. المباني والإنتاج تقدّموا.');
+  if (DEBUG) { window.E = E; window.D = D; window.ui = ui; window.openSheet = openSheet; window.plotXY = id => { const [x, y] = pos(D.PLOT[id]), r = cv.getBoundingClientRect(); return [r.left + x * scale, r.top + (y - camY) * scale]; }; }
+  const ca = document.createElement('button'); ca.id = 'collectAll'; ca.textContent = 'اجمع الكل'; ca.hidden = true;
+  Object.assign(ca.style, { position: 'absolute', top: '10px', insetInlineStart: '10px', zIndex: 2, padding: '8px 14px', borderRadius: '10px', background: 'linear-gradient(#7fcf83,#4f9d55)', color: '#0b210d', fontWeight: 800, border: '1px solid #9bdca0' });
+  ca.onclick = () => { const n = E.collectAll(); if (n) toast('جمعت ' + fmtN(n)); }; $('#cityWrap').appendChild(ca);
+  resize(); addEventListener('resize', resize);
+  let last = performance.now(), acc = 0, saveT = 0;
+  function frame(now) { const dt = Math.min(250, now - last); last = now; E.tick(dt); drawCity(now); acc += dt; saveT += dt;
+    if (acc > 400) { acc = 0; renderTop(); renderObj(); renderBuilders(); renderSheet(); const ready = D.PLOTS.some(p => D.B[p.type].res && E.S.b[p.id] && E.S.b[p.id].store >= Math.max(1, E.capOf(p.id) * .1)); ca.hidden = !ready; }
+    if (saveT > 4000) { saveT = 0; E.save(); } requestAnimationFrame(frame); }
+  renderTop(); renderObj(); renderBuilders(); requestAnimationFrame(frame);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) E.save(); }); addEventListener('pagehide', () => E.save());
+}
+boot();

@@ -1,0 +1,261 @@
+'use strict';
+/* =====================================================================
+   حصون المجد v2 — المحرك (بلا أي لمس للصفحة)
+   الوقت كله بمللي ثانية «زمن اللعبة»: S.clock. السرعة تُضرب من الخارج (للاختبار فقط).
+   ===================================================================== */
+const E = (() => {
+  const KEY = 'husoon_v2_save';
+  let S = null, speed = 1, listeners = [];
+  const emit = (t, d) => listeners.forEach(f => { try { f(t, d); } catch (e) { console.error(e); } });
+  const on = f => listeners.push(f);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  /* ---------- الحالة ---------- */
+  function fresh() {
+    return {
+      v: 1, clock: 0, saved: Date.now(),
+      res: { ...D.START },
+      b: { castle: { lv: 1, store: 0, up: null }, wall: { lv: 1, store: 0, up: null }, houses1: { lv: 1, store: 0, up: null } },
+      army: {}, wounded: {}, train: {}, heal: null, marches: [], nextId: 1,
+      camp: { cleared: 0, left: D.CAMP_ATTEMPTS, day: 0 },
+      shieldUntil: 0, nextRaid: 6 * 3600e3, log: [], obj: 0, tokenDay: -1, starving: false,
+      stats: { trained: 0, wins: 0, losses: 0, raids: 0 },
+    };
+  }
+  /* لأن houses1 ببناء مسبق، لا يوجد مفتاح باسم 'wall' في D.PLOT مكرر: الأسوار والقلعة قطع حقيقية */
+  const plotType = id => D.PLOT[id].type;
+  const bOf = id => S.b[id];
+  const lvlOfPlot = id => (S.b[id] && S.b[id].lv) || 0;
+  const lvOf = type => { let m = 0; for (const p of D.PLOTS) if (p.type === type) m = Math.max(m, lvlOfPlot(p.id)); return m; };
+  const castleLv = () => S.b.castle.lv;
+  const dayIdx = () => Math.floor(S.clock / D.DAY_MS);
+  const sumVals = o => Object.values(o).reduce((a, b) => a + b, 0);
+
+  /* ---------- حسابات مشتقة ---------- */
+  const outOf = id => { const b = S.b[id]; if (!b || b.lv < 1) return 0; const t = D.B[plotType(id)]; return t.res ? D.outPerHour(t.mult, b.lv) : 0; };
+  const capOf = id => outOf(id) * D.STORE_HOURS;
+  function rates() { const r = { food: 0, wood: 0, stone: 0, gold: 0 };
+    for (const p of D.PLOTS) { const t = D.B[p.type]; if (t.res) r[t.res] += outOf(p.id); } return r; }
+  function troopsAll() { let n = sumVals(S.army); for (const m of S.marches) n += sumVals(m.army); for (const k in S.train) n += S.train[k].n; return n; }
+  function upkeepPerHour() { let u = 0; const add = m => { for (const [k, n] of Object.entries(m)) u += n * D.upkeep(D.parse(k).t); };
+    add(S.army); for (const m of S.marches) add(m.army); return u; }
+  const popCap = () => { let c = 100; for (const p of D.PLOTS) if (p.type === 'houses') c += 60 * lvlOfPlot(p.id); return c; };
+  const popNow = () => troopsAll() + sumVals(S.wounded);
+  const hospCap = () => D.hospitalCap(lvOf('hospital'));
+  const protectShare = () => D.protect(lvOf('storehouse'));
+  const armyPower = m => Object.entries(m).reduce((a, [k, n]) => { const { u, t } = D.parse(k); return a + n * D.stat(u, t).pow; }, 0);
+  const builders = () => D.builders(castleLv());
+  const busyBuilds = () => D.PLOTS.filter(p => S.b[p.id] && S.b[p.id].up);
+  const can = c => Object.entries(c).every(([r, v]) => S.res[r] >= v);
+  const pay = c => { for (const [r, v] of Object.entries(c)) S.res[r] -= v; };
+  const give = c => { for (const [r, v] of Object.entries(c)) S.res[r] += v; };
+
+  /* ---------- البناء (قرارات 22-27) ---------- */
+  function buildInfo(id) {
+    const p = D.PLOT[id], t = p.type, b = S.b[id], cur = b ? b.lv : 0, to = cur + 1, cl = castleLv();
+    const req = []; let ok = true; const add = (txt, v) => { req.push({ txt, ok: v }); if (!v) ok = false; };
+    const info = { id, type: t, cur, to, req, cost: null, secs: 0, ok: false, err: '', maxed: false };
+    if (cl < p.unlock) { info.err = 'locked'; info.unlockAt = p.unlock; return info; }
+    if (b && b.up) { info.err = 'busy'; return info; }
+    if (t === 'castle') {
+      if (cur >= D.MAXL) { info.maxed = true; return info; }
+      const need = D.NEED[to];
+      add('السور مستوى ' + (to - 1), lvOf('wall') >= to - 1);
+      add(D.B[need].n + ' مستوى ' + (to - 1), lvOf(need) >= to - 1);
+    } else {
+      if (cur >= cl) { info.err = 'cap'; info.capAt = cl; return info; }
+      if (cur >= D.MAXL) { info.maxed = true; return info; }
+      add('القلعة مستوى ' + to, cl >= to);
+    }
+    info.cost = D.cost(t, to); info.secs = D.buildSecs(t, to);
+    add('الموارد كافية', can(info.cost));
+    for (const [r, v] of Object.entries(info.cost)) if (S.res[r] < v && rates()[r] === 0) { const pr = Object.entries(D.B).find(([, x]) => x.res === r); if (pr) add('لا إنتاج من ' + D.RN[r] + ': ابنِ ' + pr[1].n, false); }
+    add('عامل بناء فارغ', busyBuilds().length < builders());
+    info.ok = ok; return info;
+  }
+  function startBuild(id) {
+    const i = buildInfo(id); if (!i.ok) return { ok: false, err: i.err || 'req' };
+    pay(i.cost);
+    const b = S.b[id] || (S.b[id] = { lv: 0, store: 0, up: null });
+    b.up = { to: i.to, start: S.clock, end: S.clock + i.secs * 1000 };
+    emit('build', { id, to: i.to }); return { ok: true };
+  }
+  function finishBuild(id) {
+    const b = S.b[id]; b.lv = b.up.to; b.up = null; emit('built', { id, lv: b.lv });
+    if (D.PLOT[id].type === 'castle') emit('castle', { lv: b.lv });
+  }
+  function freeFinishInfo(id) { const b = S.b[id]; if (!b || !b.up) return null;
+    const left = Math.max(0, (b.up.end - S.clock) / 1000), token = S.tokenDay !== dayIdx() && left <= D.TOKEN_SECS;
+    return { left, free: left <= D.FREE_SECS, token }; }
+  function finishFree(id) { const f = freeFinishInfo(id); if (!f) return false;
+    if (f.free) { finishBuild(id); return true; }
+    if (f.token) { S.tokenDay = dayIdx(); finishBuild(id); return true; } return false; }
+
+  /* ---------- الجمع ---------- */
+  function collect(id) { const b = S.b[id]; if (!b || !(b.store > 0)) return 0; const t = D.B[plotType(id)];
+    const n = Math.floor(b.store); S.res[t.res] += n; b.store -= n; return n; }
+  function collectAll() { let n = 0; for (const p of D.PLOTS) if (D.B[p.type].res) n += collect(p.id); return n; }
+
+  /* ---------- التدريب ---------- */
+  function trainInfo(u, t) {
+    const bt = D.U[u].bld, bl = lvOf(bt), inf = { u, t, bt, bl, ok: false, err: '', max: 0 };
+    if (bl < 1) { inf.err = 'nobuild'; return inf; }
+    if (bl < D.TIER_NEED[t]) { inf.err = 'tier'; inf.need = D.TIER_NEED[t]; return inf; }
+    if (S.train[bt]) { inf.err = 'busy'; return inf; }
+    const pc = D.unitCost(u, t); let m = 25 * bl;
+    for (const [r, v] of Object.entries(pc)) m = Math.min(m, Math.floor(S.res[r] / v));
+    m = Math.min(m, popCap() - popNow());
+    inf.max = Math.max(0, m); inf.ok = inf.max > 0; if (!inf.ok) inf.err = popCap() - popNow() <= 0 ? 'pop' : 'res';
+    return inf;
+  }
+  function train(u, t, n) {
+    const inf = trainInfo(u, t); n = Math.floor(n);
+    if (!inf.ok || n < 1 || n > inf.max) return { ok: false, err: inf.err || 'qty' };
+    const pc = D.unitCost(u, t), tot = {}; for (const r in pc) tot[r] = pc[r] * n; pay(tot);
+    S.train[inf.bt] = { key: D.key(u, t), n, start: S.clock, end: S.clock + n * D.unitSecs(u, t, inf.bl) * 1000 };
+    emit('train', { u, t, n }); return { ok: true };
+  }
+  function healInfo() { const w = S.wounded, cost = {}; let n = 0;
+    for (const [k, c] of Object.entries(w)) { const { u, t } = D.parse(k); n += c;
+      for (const [r, v] of Object.entries(D.unitCost(u, t))) cost[r] = (cost[r] || 0) + Math.ceil(v * D.healShare * c); }
+    return { n, cost, busy: !!S.heal, ok: n > 0 && !S.heal && can(cost), secs: n * D.healSecs / (1 + .04 * (lvOf('hospital') - 1)) }; }
+  function heal() { const i = healInfo(); if (!i.ok) return false; pay(i.cost);
+    S.heal = { items: { ...S.wounded }, start: S.clock, end: S.clock + i.secs * 1000 }; S.wounded = {}; emit('heal', i); return true; }
+
+  /* ---------- السوق ---------- */
+  function convert(from, to, amt) { const ml = lvOf('market');
+    if (ml < 1 || from === to || castleLv() < D.RES_UNLOCK[to] || amt < 1 || S.res[from] < amt) return 0;
+    const got = Math.floor(amt * (1 - D.marketFee(ml))); S.res[from] -= amt; S.res[to] += got; return got; }
+
+  /* ---------- المعركة: مراحل (قرارات 1-3) ---------- */
+  const K_LETHAL = 3.0;                                  // مؤقت: ضبط طول المعركة نحو ٨ جولات
+  const PRI_FRONT = ['inf', 'sie', 'cav', 'arc'], PRI_REAR = ['arc', 'sie', 'inf', 'cav'];
+  function simulate(attMap, defMap, opt = {}) {
+    const mk = (m, side) => Object.entries(m).filter(([, n]) => n > 0).map(([k, n]) => { const { u, t } = D.parse(k), s = D.stat(u, t);
+      return { k, u, t, side, n0: n, s, hp: n * s.hp, n }; });
+    const A = mk(attMap, 0), Dg = mk(defMap, 1), attMul = opt.attMul || 1, defMul = opt.defMul || 1;
+    const alive = g => g.hp > 0.0001, cnt = g => Math.ceil(g.hp / g.s.hp - 1e-9);
+    const phaseOf = r => r <= 1 ? 1 : r <= 6 ? 2 : 3;
+    const names = ['', 'الرمي', 'الاشتباك', 'الحسم'];
+    const rep = { rounds: 0, phases: [null, { n: names[1], lostA: 0, lostD: 0 }, { n: names[2], lostA: 0, lostD: 0 }, { n: names[3], lostA: 0, lostD: 0 }], counters: {} };
+    const power = gs => gs.filter(alive).reduce((a, g) => a + cnt(g) * g.s.pow, 0);
+    const mulCounter = (au, du, r) => { const key = au + '>' + du; const m = D.COUNTER[key]; if (m) rep.counters[key] = (rep.counters[key] || 0) + 1; return m || 1; };
+    for (let r = 1; r <= 10; r++) {
+      if (!A.some(alive) || !Dg.some(alive)) break;
+      rep.rounds = r; const ph = phaseOf(r), dmg = new Map();
+      const act = (side, mine, foes) => { const mul = side === 0 ? attMul : defMul;
+        for (const g of mine.filter(alive)) {
+          if (ph === 1 && g.s.rng < 3) continue;                         // الرمي: ذوو المدى فقط
+          const pri = (g.u === 'cav' && ph >= 2) ? PRI_REAR : PRI_FRONT; let tg = null;
+          for (const pu of pri) { tg = foes.find(f => alive(f) && f.u === pu); if (tg) break; }
+          if (!tg) continue;
+          const atk = g.s.atk * mul, raw = cnt(g) * atk * (atk / (atk + tg.s.def)) * mulCounter(g.u, tg.u) * K_LETHAL;
+          dmg.set(tg, (dmg.get(tg) || 0) + raw);
+        } };
+      act(0, A, Dg); act(1, Dg, A);
+      for (const [g, d] of dmg) { const before = g.hp; g.hp = Math.max(0, g.hp - d); rep.phases[ph][g.side === 0 ? 'lostA' : 'lostD'] += (before - g.hp) / g.s.hp; }
+    }
+    const dead = gs => Object.fromEntries(gs.map(g => [g.k, g.n0 - (alive(g) ? cnt(g) : 0)]).filter(([, v]) => v > 0));
+    const left = gs => Object.fromEntries(gs.filter(alive).map(g => [g.k, cnt(g)]));
+    const pA = power(A), pD = power(Dg);
+    rep.attDead = dead(A); rep.defDead = dead(Dg); rep.attLeft = left(A); rep.defLeft = left(Dg);
+    rep.win = pD <= 0 ? true : pA <= 0 ? false : pA > pD;
+    rep.attPower = armyPower(attMap); rep.defPower = armyPower(defMap);
+    return rep;
+  }
+
+  /* ---------- الغزو ---------- */
+  function campInfo(lv) { const comp = D.campComp(lv); return { lv, comp, power: armyPower(comp), rec: D.campPower(lv), loot: D.campLoot(lv),
+    open: lv <= clamp(S.camp.cleared + 1, 1, D.CAMP_MAX), cleared: S.camp.cleared >= lv }; }
+  const marchSecs = army => { let sp = 9; for (const k of Object.keys(army)) if (army[k] > 0) sp = Math.min(sp, D.stat(D.parse(k).u, 1).spd);
+    return sp > 8 ? 0 : D.CAMP_DIST / sp; };
+  function marchCheck(army, lv) {
+    const a = Object.fromEntries(Object.entries(army).filter(([, n]) => n > 0)), n = sumVals(a), cap = D.marchCap(castleLv());
+    if (n < 1) return { ok: false, err: 'empty' };
+    for (const [k, v] of Object.entries(a)) if ((S.army[k] || 0) < v) return { ok: false, err: 'lack' };
+    if (n > cap) return { ok: false, err: 'cap', cap };
+    if (S.marches.length >= D.marchSlots(castleLv())) return { ok: false, err: 'slots' };
+    if (S.camp.left < 1) return { ok: false, err: 'attempts' };
+    if (!campInfo(lv).open) return { ok: false, err: 'locked' };
+    return { ok: true, a, n, secs: marchSecs(a) };
+  }
+  function march(army, lv) {
+    const c = marchCheck(army, lv); if (!c.ok) return c;
+    for (const [k, v] of Object.entries(c.a)) { S.army[k] -= v; if (S.army[k] <= 0) delete S.army[k]; }
+    S.camp.left--; S.shieldUntil = 0;                                    // الإرسال يكسر درع ما بعد الغارة
+    const m = { id: S.nextId++, army: c.a, lv, state: 'out', start: S.clock, arrive: S.clock + c.secs * 1000, back: 0, rep: null, wounded: {}, loot: {} };
+    S.marches.push(m); emit('march', m); return { ok: true, m };
+  }
+  function resolveArrival(m) {
+    const rep = simulate(m.army, D.campComp(m.lv), { attMul: S.starving ? D.STARVE : 1 });
+    rep.lv = m.lv; m.rep = rep;
+    const surv = rep.attLeft; let room = hospCap() - sumVals(S.wounded);
+    if (S.heal) room -= sumVals(S.heal.items);
+    m.wounded = {}; m.died = 0; m.hurt = 0;
+    for (const [k, d] of Object.entries(rep.attDead)) { let w = Math.floor(d * .7); w = Math.max(0, Math.min(w, room)); room -= w; if (w) m.wounded[k] = w; m.hurt += w; m.died += d - w; }
+    m.army = surv; m.loot = rep.win ? D.campLoot(m.lv) : {};
+    rep.loot = m.loot; rep.hurt = m.hurt; rep.died = m.died;
+    S.stats[rep.win ? 'wins' : 'losses']++;
+    if (rep.win) S.camp.cleared = Math.max(S.camp.cleared, m.lv);
+    m.state = 'back'; m.back = S.clock + (m.arrive - m.start);
+    S.log.unshift({ t: S.clock, kind: 'camp', win: rep.win, lv: m.lv }); S.log.length = Math.min(S.log.length, 30);
+    emit('battle', { m, rep });
+  }
+  function resolveReturn(m) {
+    for (const [k, v] of Object.entries(m.army)) S.army[k] = (S.army[k] || 0) + v;
+    for (const [k, v] of Object.entries(m.wounded)) S.wounded[k] = (S.wounded[k] || 0) + v;
+    give(m.loot); S.marches = S.marches.filter(x => x !== m); emit('return', m);
+  }
+
+  /* ---------- الغارات (قرار 14) ---------- */
+  function raidCheck() {
+    if (castleLv() < D.SHIELD_UNTIL_CASTLE || S.clock < S.nextRaid || S.clock < S.shieldUntil) return;
+    const [a, b] = D.RAID_EVERY; S.nextRaid = S.clock + a + (b - a) * ((S.clock / 977) % 1);   // موعد التالية (حتمي)
+    const rp = D.raidPower(castleLv()), def = armyPower(S.army) + lvOf('wall') * 30;
+    const frac = clamp(1 - def / rp, .2, 1), prot = protectShare(), lost = {};
+    let rep;
+    if (def >= rp * 1.5) rep = { held: true, rp, def, lost };
+    else { for (const r of D.RES) { if (castleLv() < D.RES_UNLOCK[r]) continue; const un = S.res[r] * (1 - prot), l = Math.floor(un * D.RAID_FRAC * frac); if (l > 0) { S.res[r] -= l; lost[r] = l; } }
+      S.shieldUntil = S.clock + D.RAID_SHIELD; rep = { held: false, rp, def, lost, prot }; S.stats.raids++; }
+    S.log.unshift({ t: S.clock, kind: 'raid', held: rep.held }); S.log.length = Math.min(S.log.length, 30);
+    emit('raid', rep);
+  }
+
+  /* ---------- التقدّم في الزمن ---------- */
+  function step(dt) {
+    S.clock += dt; const h = dt / 3600e3;
+    for (const p of D.PLOTS) { const b = S.b[p.id]; if (!b) continue; const o = outOf(p.id); if (o > 0) b.store = Math.min(capOf(p.id), b.store + o * h); }
+    const up = upkeepPerHour() * h; S.res.food -= up; S.starving = false; if (S.res.food < 0) { S.res.food = 0; S.starving = up > 0; }
+    for (const p of D.PLOTS) { const b = S.b[p.id]; if (b && b.up && S.clock >= b.up.end) finishBuild(p.id); }
+    for (const bt of Object.keys(S.train)) { const t = S.train[bt]; if (S.clock >= t.end) { S.army[t.key] = (S.army[t.key] || 0) + t.n;
+      S.stats.trained += t.n; delete S.train[bt]; emit('trained', t); } }
+    if (S.heal && S.clock >= S.heal.end) { for (const [k, v] of Object.entries(S.heal.items)) S.army[k] = (S.army[k] || 0) + v; emit('healed', S.heal); S.heal = null; }
+    for (const m of [...S.marches]) { if (m.state === 'out' && S.clock >= m.arrive) resolveArrival(m); if (m.state === 'back' && S.clock >= m.back) resolveReturn(m); }
+    if (S.camp.day !== dayIdx()) { S.camp.day = dayIdx(); S.camp.left = D.CAMP_ATTEMPTS; }
+    raidCheck();
+    while (S.obj < D.OBJ.length && D.OBJ[S.obj].ok(api)) { give(D.OBJ[S.obj].rw); emit('obj', S.obj); S.obj++; }
+  }
+  function nextEventDelta() { let m = 1e12; const at = t => { if (t > S.clock) m = Math.min(m, t - S.clock); };
+    for (const p of D.PLOTS) { const b = S.b[p.id]; if (b && b.up) at(b.up.end); }
+    for (const t of Object.values(S.train)) at(t.end); if (S.heal) at(S.heal.end);
+    for (const x of S.marches) at(x.state === 'out' ? x.arrive : x.back); at(S.nextRaid); at((dayIdx() + 1) * D.DAY_MS); return m; }
+  function advance(ms) { while (ms > 0.5) { const cap = ms > 3600e3 ? 600e3 : 60e3, d = Math.min(ms, nextEventDelta() + 1, cap); step(d); ms -= d; } }
+
+  /* ---------- الحفظ ---------- */
+  function save() { try { S.saved = Date.now(); localStorage.setItem(KEY, JSON.stringify({ S, speed })); } catch (e) { } }
+  function init(opt = {}) {
+    speed = opt.speed || 1; let loaded = false;
+    try { if (!opt.fresh) { const raw = localStorage.getItem(KEY); if (raw) { S = JSON.parse(raw).S; loaded = true; } } } catch (e) { }
+    if (!S) S = fresh();
+    let away = 0;
+    if (loaded) { away = Math.min(14 * 86400e3, (Date.now() - S.saved) * speed); advance(away); }
+    return { loaded, away };
+  }
+  function reset() { S = fresh(); save(); }
+
+  const api = { init, on, save, reset, advance, tick: dt => advance(dt * speed), get S() { return S; },
+    lvOf, castleLv, plotLv: lvlOfPlot, outOf, capOf, rates, upkeepPerHour, popCap, popNow, hospCap, protectShare, armyPower, builders, busyBuilds,
+    can, buildInfo, startBuild, finishFree, freeFinishInfo, collect, collectAll, trainInfo, train, healInfo, heal, convert,
+    simulate, campInfo, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
+  return api;
+})();
