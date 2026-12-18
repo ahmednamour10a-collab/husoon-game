@@ -100,3 +100,5 @@ hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 
 .hero{display:flex;gap:10px;align-items:flex-start}.hero .hb{flex:1;min-width:0}.hero .av{width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:26px;background:radial-gradient(#5a4a2e,#2a2216);border:2px solid #b8923f}
 .hero.lock{opacity:.55}.hero.inSq{border-color:var(--gold2)}.hero .stars{color:var(--gold2);font-size:13px;letter-spacing:1px}.hero .btns{display:flex;gap:8px;margin-top:8px}.hero .btns .btn{flex:1}.hero h3{margin:0 0 2px}.hero p{margin:2px 0}
+
+.card.dim{opacity:.5}

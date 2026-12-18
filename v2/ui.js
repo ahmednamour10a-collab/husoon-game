@@ -227,7 +227,7 @@ function detailCards(id, p, T, lv) {
   if (p.type === 'hospital') h += hospCard(lv);
   if (p.type === 'market') h += marketCard(lv);
   if (p.type === 'wall') h += `<div class="card"><h3>الدفاع</h3><div class="row"><span class="k">قوة السور في الغارات</span><b>${lv * 30}</b></div><p>كل ترقية قلعة تحتاج السور بمستوى أقل بواحد.</p></div>`;
-  if (p.type === 'academy') h += `<div class="card"><h3>قريباً</h3><p>البحوث تأتي في دفعة لاحقة. المبنى موجود الآن لأنه شرط في سلّم القلعة.</p></div>`;
+  if (p.type === 'academy') h += techCards(lv);
   if (p.type === 'heroes') h += `<div class="card"><h3>دار الأبطال</h3><div class="row"><span class="k">أقصى مستوى للبطل</span><b>${lv}</b></div><div class="row"><span class="k">خانات الفرقة</span><b>${ltr(E.S.heroes.squad.length + ' / ' + E.slots())}</b></div>${lv < D.MAXL ? `<p>الخانات: ${[6, 12, 18, 24].map(x => 'مستوى ' + x).join('، ')} تفتح خانة إضافية.</p>` : ''}<button class="btn" data-a="heroes">القادة التاريخيون</button></div>`;
   if (p.type === 'castle') { const nxt = D.B; const unl = D.PLOTS.filter(x => x.unlock === lv + 1).map(x => D.B[x.type].n); h += `<div class="card"><h3>القلعة</h3><div class="row"><span class="k">سعة الجيش في الغزو</span><b>${D.marchCap(lv)}</b></div><div class="row"><span class="k">عدد عمّال البناء</span><b>${D.builders(lv)}</b></div><div class="row"><span class="k">غزوات متزامنة</span><b>${D.marchSlots(lv)}</b></div>${unl.length ? `<p>المستوى القادم يفتح: ${unl.join('، ')}</p>` : ''}</div>`; }
   return h;
@@ -264,7 +264,7 @@ function armySheet() { const S = E.S; $('#sheetTitle').textContent = 'الجيش
   const pw = Math.round(E.armyPower(S.army)), up = E.upkeepPerHour();
   h += `<div class="card"><div class="row"><span class="k">قوة الجيش في المدينة</span><span class="bigNum">${fmtN(pw)}</span></div><div class="row"><span class="k">السكن</span><b>${ltr(E.popNow() + ' / ' + E.popCap())}</b></div><div class="bar2"><i style="width:${Math.min(100, E.popNow() / E.popCap() * 100)}%"></i></div>
     <div class="row"><span class="k">${ico('food')} إطعام الجيش</span><b style="color:${S.starving ? 'var(--red)' : 'inherit'}">${up.toFixed(1)}/س</b></div>${S.starving ? `<div class="req no">✗ الطعام نفد: القوة ×${D.STARVE}. الجنود لا يموتون.</div>` : ''}
-    <div class="row"><span class="k">سعة الجيش في الغزو</span><b>${D.marchCap(E.castleLv())}${E.heroCapOf(E.S.heroes.squad) ? ' + ' + E.heroCapOf(E.S.heroes.squad) + ' للقادة' : ''}</b></div></div>`;
+    <div class="row"><span class="k">سعة الجيش في الغزو</span><b>${E.capNow(E.S.heroes.squad)}</b></div></div>`;
   h += `<div class="card"><h3>القادة</h3>${S.heroes.squad.length ? S.heroes.squad.map(id => { const hi = E.heroInfo(id); return `<div class="row"><span>${D.U[D.HERO[id].cls].ic} ${D.HERO[id].n} <span class="mut">م${hi.lv}</span></span><b>${hi.busy ? 'في غزوة' : 'جاهز'}</b></div>`; }).join('') : '<p>لا قادة في الفرقة.</p>'}<button class="btn alt" data-a="heroes">إدارة القادة</button></div>`;
   h += `<div class="card"><h3>الجنود الجاهزون</h3>`; const ks = Object.keys(S.army).sort();
   h += ks.length ? ks.map(k => { const { u, t } = D.parse(k); return `<div class="row"><span>${D.U[u].n} م${t}</span><b>${S.army[k]} <span class="mut">· قوة ${Math.round(S.army[k] * D.stat(u, t).pow)}</span></b></div>`; }).join('') : `<p>لا جنود. ابنِ ثكنة وادرّب مشاة من لوحها.</p>`; h += `</div>`;
@@ -282,7 +282,7 @@ function campSheet() { const S = E.S; $('#sheetTitle').textContent = ui.st.prep 
     h += `<div class="card" style="${c.open ? '' : 'opacity:.55'}"><h3>معسكر المستوى ${lv} ${c.cleared ? '<span class="pill good">تمّ</span>' : ''}</h3><div class="row"><span class="k">القوة الموصى بها</span><b>${c.rec}</b></div>${costHtml(c.loot)}`;
     if (c.open) h += `<div class="row"><span class="k">جيشك الجاهز</span><span class="pill ${bd[2]}">${bd[1]}</span></div><button class="btn" data-a="prep" data-lv="${lv}">جهّز الجيش</button>`; else h += `<p>اهزم المستوى ${lv - 1} أولاً.</p>`; h += `</div>`; }
   return h; }
-function prepView(P) { const S = E.S, c = E.campInfo(P.lv), keys = Object.keys(S.army).sort(), arm = P.army, tot = Object.values(arm).reduce((a, b) => a + b, 0), fs = E.freeSquad(), hb = E.heroBonus(fs), cap = D.marchCap(E.castleLv()) + E.heroCapOf(fs);
+function prepView(P) { const S = E.S, c = E.campInfo(P.lv), keys = Object.keys(S.army).sort(), arm = P.army, tot = Object.values(arm).reduce((a, b) => a + b, 0), fs = E.freeSquad(), hb = E.heroBonus(fs), cap = E.capNow(fs);
   const pw = E.armyPower(Object.fromEntries(Object.entries(arm).filter(([, n]) => n > 0)), hb), ratio = pw / c.rec, bd = D.band(ratio), mc = E.marchCheck(arm, P.lv), sc = ui.st.scouted[P.lv];
   let h = `<button class="btn alt sm" data-a="back">← رجوع</button><div class="card" style="margin-top:10px"><h3>معسكر المستوى ${P.lv}</h3><div class="row"><span class="k">القوة الموصى بها</span><b>${c.rec}</b></div>${costHtml(c.loot)}`;
   if (sc) { h += `<hr><h3>الكشف</h3>${Object.entries(c.comp).map(([k, n]) => `<div class="row"><span>${uName(k)}</span><b>${n}</b></div>`).join('')}`;
@@ -298,6 +298,19 @@ function prepView(P) { const S = E.S, c = E.campInfo(P.lv), keys = Object.keys(S
   if (!mc.ok) h += `<div class="req no">✗ ${errs[mc.err]}</div>`;
   h += `<button class="btn" data-a="send" ${mc.ok ? '' : 'disabled'}>أرسل</button></div>`; return h; }
 
+function techCards(lv) {
+  const S = E.S, cur = S.tech.cur; let h = `<div class="card"><h3>البحوث</h3><p>بحث واحد في كل مرة. مستوى البحث يحتاج دار علوم بمستوى ${D.TECH_ACAD_PER} × مستواه، والبحث يعمل بعد اكتماله.</p>`;
+  if (cur) { const T = D.TECH[cur.id]; h += `<div class="row"><span class="k">${T.ic} ${T.n} ← ${cur.to}</span><b>${fmtT((cur.end - S.clock) / 1000)}</b></div><div class="bar2"><i style="width:${Math.min(100, (S.clock - cur.start) / (cur.end - cur.start) * 100)}%"></i></div>`; }
+  else h += `<p class="mut">لا بحث جارٍ.</p>`; h += `</div>`;
+  for (const br of Object.keys(D.BRANCH)) { h += `<h3 style="margin:14px 0 8px;color:var(--gold2);font-size:14px">${D.BRANCH[br]}</h3>`;
+    for (const T of D.TECHS.filter(x => x.br === br)) { const i = E.techInfo(T.id), now = Math.round(T.per * i.cur * 100), nx = Math.round(T.per * (i.cur + 1) * 100);
+      h += `<div class="card ${i.err === 'locked' ? 'dim' : ''}"><h3>${T.ic} ${T.n} <span class="mut">م${i.cur}/${D.TECH_MAX}</span></h3><div class="row"><span class="k">${T.d}</span><b>${ltr('+' + now + '%' + (i.cur < D.TECH_MAX ? ' → +' + nx + '%' : ''))}</b></div>`;
+      if (i.err === 'locked') h += `<p>يُفتح عند القلعة ${i.unlockAt}.</p>`;
+      else if (i.err === 'max') h += `<p>بلغ الحدّ الأقصى.</p>`;
+      else if (i.err === 'doing') h += `<p>قيد البحث الآن.</p>`;
+      else h += costHtml(i.cost, true) + `<div class="row"><span class="k">الزمن</span><b>${fmtT(i.secs)}</b></div>${reqHtml(i.req)}<button class="btn sm" data-a="tech" data-id="${T.id}" ${i.ok ? '' : 'disabled'}>ابدأ البحث</button>`;
+      h += `</div>`; } }
+  return h; }
 function heroCard(h) {
   const hi = E.heroInfo(h.id), U = D.U[h.cls];
   if (hi.locked) return `<div class="card hero lock"><div class="av">🔒</div><div class="hb"><h3>${h.n}</h3><p class="mut">${h.t}</p><p>يُفتح عند القلعة مستوى <b>${h.unlock}</b> · ${U.n}</p></div></div>`;
@@ -346,6 +359,7 @@ $('#sheetBody').addEventListener('click', e => {
   else if (a === 'heroes') { openSheet({ kind: 'heroes' }); return; }
   else if (a === 'army') { openSheet({ kind: 'army' }); return; }
   else if (a === 'hup') E.heroUp(d.id);
+  else if (a === 'tech') { if (E.techStart(d.id)) toast('بدأ البحث'); }
   else if (a === 'hsq') E.squadToggle(d.id);
   else if (a === 'scout') ui.st.scouted[+d.lv] = true;
   else if (a === 'arm') { const P = ui.st.prep; P.army[d.k] = Math.max(0, Math.min(S.army[d.k], (P.army[d.k] || 0) + (+d.d))); }
@@ -381,6 +395,7 @@ function boot() {
     else if (t === 'return') toast('عاد الجيش' + (Object.keys(d.loot).length ? ' بالغنيمة' : ''));
     else if (t === 'hero') toast('انضمّ القائد ' + D.HERO[d.id].n);
     else if (t === 'heroup') toast(D.HERO[d.id].n + ' ارتقى إلى ' + d.lv);
+    else if (t === 'techdone') toast('اكتمل البحث: ' + D.TECH[d.id].n + ' · ' + d.lv);
     else if (t === 'obj') toast('أنجزت المهمة: ' + D.OBJ[d].t);
     else if (t === 'raid') modal(d.held ? `<h2 class="win">صددت غارة</h2><p>جيشك وسورك أقوى من المغيرين.</p>` : `<h2 class="lose">غارة</h2><p>نُهب جزء من الموارد غير المحمية:</p>${costHtml(d.lost)}<p class="mut">المخزن حمى ${Math.round(d.prot * 100)}% من كل مورد. درع الغارات ٨ ساعات.</p>`);
     ui.lastHtml = '';
