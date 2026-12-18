@@ -46,6 +46,31 @@ function flag(x, y, h, c, t) { g.strokeStyle = '#3b2a1a'; g.lineWidth = 2.5; g.b
   const w = Math.sin(t * 3) * 3; poly([[x, y - h], [x + 22, y - h + 6 + w], [x, y - h + 14]], c); }
 function shadowAt(x, y, w) { ell(x, y + 6, w * .62, w * .2, 'rgba(0,0,0,.26)'); }
 
+
+/* =====================================================================
+   الفن: صور مرسومة اختيارية. أي صورة غير موجودة في assets/manifest.js
+   تبقى كما هي (الرسم بالكود)، فلا يحدث أي خطأ أو طلب شبكة ضائع.
+   ===================================================================== */
+const ART = (() => {
+  const files = new Set(window.ART_FILES || []), imgs = {}, qs = new URLSearchParams(location.search), off = qs.get('art') === '0';
+  const dir = 'assets/';
+  const SP = { w: 512, h: 512, ax: 256, ay: 448 };           /* مقاس الصورة ونقطة الارتكاز: الزاوية السفلى للمعين */
+  const FOOT = { castle: 512, wall: 512 };                   /* عرض أساس المبنى داخل الصورة (الافتراضي 384) */
+  const WORLD_W = { castle: 250, wall: 300 };                /* عرضه في عالم اللعبة (الافتراضي 150) */
+  function get(path) {
+    if (off || !files.has(path)) return null;
+    let im = imgs[path]; if (!im) { im = imgs[path] = new Image(); im.onerror = () => { im.bad = true; }; im.onload = () => { if (/^city\/ground_/.test(path)) groundCv = null; }; im.src = dir + path; }
+    return im.complete && im.naturalWidth && !im.bad ? im : null;
+  }
+  const tier = lv => Math.max(1, Math.min(5, Math.ceil(lv / 6)));
+  /* أقرب طبقة موجودة: إن غابت t3 نستعمل t2 ثم t1 */
+  function building(type, lv) { for (let t = tier(lv); t >= 1; t--) { const im = get(`city/bld_${type}_t${t}.png`); if (im) return im; } return null; }
+  function drawSprite(im, x, y, d, type) {
+    const sc = (WORLD_W[type] || 150) / (FOOT[type] || 384), foot = type === 'wall' ? 0 : d / 2;
+    const ay = type === 'wall' ? 224 : SP.ay; g.drawImage(im, x - im.naturalWidth / 2 * sc, y + foot - ay * sc, im.naturalWidth * sc, im.naturalHeight * sc); return true; }
+  return { get, tier, building, drawSprite, has: p => !off && files.has(p), SP, FOOT, WORLD_W };
+})();
+
 const LOOK = lv => lv >= 20 ? 2 : lv >= 10 ? 1 : 0;
 /* كل دالة ترسم مبنى وتُرجع ارتفاعه التقريبي */
 const DRAW = {
@@ -99,7 +124,7 @@ const DRAW = {
   heroes(x, y, lv, t) { shadowAt(x, y, 150); box(x, y, 112, 56, 56, '#8a6a9c'); hip(x, y, 112, 56, 56, 26, '#4e2f66'); flag(x - 38, y - 56 - 8, 46, '#d9a24a', t); flag(x + 38, y - 56 - 8, 46, '#d9a24a', t + 1);
     box(x, y + 26, 26, 13, 20, '#d8d2c4'); return 100; },
 };
-function drawSite(x, y, t, pr) { shadowAt(x, y, 130); poly([[x - 66, y], [x, y + 33], [x + 66, y], [x, y - 33]], '#7a5a38', '#4a3320');
+function drawSite(x, y, t, pr, d) { const sc = ART.get('city/fx_scaffold.png'); if (sc) { ART.drawSprite(sc, x, y, d || 75, 'scaffold'); return; } shadowAt(x, y, 130); poly([[x - 66, y], [x, y + 33], [x + 66, y], [x, y - 33]], '#7a5a38', '#4a3320');
   g.strokeStyle = '#a87a45'; g.lineWidth = 4; for (const [dx, dy] of [[-48, 2], [0, 28], [48, 2], [0, -26]]) { g.beginPath(); g.moveTo(x + dx, y + dy); g.lineTo(x + dx, y + dy - 52); g.stroke(); }
   g.beginPath(); g.moveTo(x - 48, y - 50); g.lineTo(x, y - 24); g.lineTo(x + 48, y - 50); g.stroke();
   const a = Math.sin(t * 8) * .5; g.save(); g.translate(x, y - 58); g.rotate(a); g.fillStyle = '#c9ced6'; g.fillRect(-12, -6, 24, 10); g.fillStyle = '#7a4a22'; g.fillRect(-2, 4, 4, 22); g.restore(); }
@@ -107,6 +132,10 @@ function drawSite(x, y, t, pr) { shadowAt(x, y, 130); poly([[x - 66, y], [x, y +
 /* أرضية ثابتة تُرسم مرة واحدة */
 let groundCv = null;
 function buildGround() { const GH = 1900, c = document.createElement('canvas'); c.width = WW; c.height = GH; const k = c.getContext('2d');
+  const gt = ART.get('city/ground_grass.png'), st = ART.get('city/ground_stone.png');
+  if (gt) { k.fillStyle = k.createPattern(gt, 'repeat'); k.fillRect(0, 0, WW, GH);
+    k.strokeStyle = st ? k.createPattern(st, 'repeat') : 'rgba(190,164,112,.9)'; { k.lineCap = 'round'; k.lineWidth = 46; k.beginPath(); k.moveTo(500, 1170); k.lineTo(500, 375); k.stroke(); k.lineWidth = 30; for (const yy of [355, 570, 785, 1000]) { k.beginPath(); k.moveTo(70, yy); k.lineTo(930, yy); k.stroke(); } }
+    groundCv = c; return; }
   const gr = k.createLinearGradient(0, 0, 0, GH); gr.addColorStop(0, '#7d9150'); gr.addColorStop(.5, '#73874a'); gr.addColorStop(1, '#6a7d43'); k.fillStyle = gr; k.fillRect(0, 0, WW, GH);
   let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 1300; i++) { const x = rnd() * WW, y = rnd() * GH; k.strokeStyle = rnd() < .5 ? 'rgba(52,76,32,.35)' : 'rgba(150,176,96,.32)'; k.lineWidth = 1.4; k.beginPath(); k.moveTo(x, y); k.lineTo(x + (rnd() - .5) * 5, y - 4 - rnd() * 5); k.stroke(); }
@@ -131,13 +160,13 @@ function drawCity(now) {
   const order = [...D.PLOTS].sort((a, b) => pos(a)[1] - pos(b)[1]);
   for (const p of order) {
     const [x, y] = pos(p), [w, d] = SZ(p), b = S.b[p.id], lv = b ? b.lv : 0, open = cl >= p.unlock;
-    if (p.id === 'wall') { if (lv) DRAW.wall(x, y, lv, t); if (b && b.up) drawSite(x, y - 6, t); }
+    if (p.id === 'wall') { if (lv) { const im = ART.building('wall', lv); if (im) ART.drawSprite(im, x, y, d, 'wall'); else DRAW.wall(x, y, lv, t); } if (b && b.up) drawSite(x, y - 6, t, 0, d); }
     else if (!open) { poly([[x - w / 2, y], [x, y + d / 2], [x + w / 2, y], [x, y - d / 2]], 'rgba(20,24,18,.38)'); lock(x, y - 6, 'rgba(240,234,215,.8)'); pill(x, y + 24, 'قلعة ' + p.unlock, 'rgba(20,24,18,.7)', '#f3ead7'); }
     else if (lv === 0 && !(b && b.up)) { g.setLineDash([12, 9]); g.lineDashOffset = -t * 16; poly([[x - w / 2, y], [x, y + d / 2], [x + w / 2, y], [x, y - d / 2]], 'rgba(255,230,140,.16)');
       g.strokeStyle = '#ffe28a'; g.lineWidth = 3; g.stroke(); g.setLineDash([]); g.fillStyle = '#fff2c0'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.fillText('+', x, y + 13 + Math.sin(t * 3 + p.c) * 3); }
     else {
-      if (lv > 0 && DRAW[p.type]) DRAW[p.type](x, y, lv, t);
-      if (b && b.up) { if (lv === 0) drawSite(x, y, t); else { drawSite(x, y - 4, t); } }
+      if (lv > 0) { const im = ART.building(p.type, lv); if (im) ART.drawSprite(im, x, y, d, p.type); else if (DRAW[p.type]) DRAW[p.type](x, y, lv, t); }
+      if (b && b.up) { if (lv === 0) drawSite(x, y, t, 0, d); else { drawSite(x, y - 4, t, 0, d); } }
     }
     if (ui.sel === p.id) { poly([[x - w / 2 - 8, y], [x, y + d / 2 + 4], [x + w / 2 + 8, y], [x, y - d / 2 - 4]], null, '#ffd34d'); g.strokeStyle = '#ffd34d'; g.lineWidth = 4; g.stroke(); }
     if (open && (lv > 0 || (b && b.up)) && p.id !== 'castle' || (p.id === 'castle')) {
@@ -316,7 +345,7 @@ function heroCard(h) {
   if (hi.locked) return `<div class="card hero lock"><div class="av">🔒</div><div class="hb"><h3>${h.n}</h3><p class="mut">${h.t}</p><p>يُفتح عند القلعة مستوى <b>${h.unlock}</b> · ${U.n}</p></div></div>`;
   const stars = '★'.repeat(hi.stars) + '☆'.repeat(5 - hi.stars), pct = Math.min(100, hi.medals / hi.up * 100);
   const errs = { hall: 'ارفع دار الأبطال (المستوى ' + hi.cap + ')', medals: 'تحتاج ' + (hi.up - hi.medals) + ' ميدالية', max: 'بلغ الحدّ الأقصى' };
-  return `<div class="card hero ${hi.squad ? 'inSq' : ''}"><div class="av">${U.ic}</div><div class="hb"><h3>${h.n} <span class="stars">${stars}</span></h3><p class="mut">${h.t}</p>
+  return `<div class="card hero ${hi.squad ? 'inSq' : ''}"><div class="av">${ART.has('heroes/thumb_'+h.id+'.png') ? `<img src="assets/heroes/thumb_${h.id}.png" alt="">` : U.ic}</div><div class="hb"><h3>${h.n} <span class="stars">${stars}</span></h3><p class="mut">${h.t}</p>
     <div class="row"><span class="k">${U.n} · مستوى</span><b>${hi.lv}</b></div>
     <div class="row"><span class="k">المهارة: ${h.sk.n}</span><b>${ltr('+' + Math.round(hi.skill * 100) + '%')} ${D.SKILL_TXT[h.sk.k]}</b></div>
     <div class="row"><span class="k">لجنود فئته (مستوى)</span><b>${ltr('+' + (hi.lvBonus * 100).toFixed(1) + '%')}</b></div>

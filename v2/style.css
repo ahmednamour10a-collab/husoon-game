@@ -105,3 +105,5 @@ hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 .hero.lock{opacity:.55}.hero.inSq{border-color:var(--gold2)}.hero .stars{color:var(--gold2);font-size:13px;letter-spacing:1px}.hero .btns{display:flex;gap:8px;margin-top:8px}.hero .btns .btn{flex:1}.hero h3{margin:0 0 2px}.hero p{margin:2px 0}
 
 .card.dim{opacity:.5}
+
+.hero .av img{width:100%;height:100%;border-radius:50%;object-fit:cover}

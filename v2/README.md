@@ -26,3 +26,6 @@ cd v2 && python3 -m http.server 8765      # ثم افتح http://localhost:8765/
 - `D.HEROES`: ١٦ قائداً تاريخياً يُفتحون بمستوى القلعة (١، ٣، ٥ … ٣٠)، بلا سحب. ميداليات البطل من الغزوات الفائزة. مستوى البطل ≤ مستوى دار الأبطال. الفرقة (١–٥ خانات) ترافق كل غزوة.
 - `D.TECHS`: ١٢ بحثاً في دار العلوم (حرب/اقتصاد/مدينة)، بحث واحد في كل مرة.
 - اختبارات: `node test/heroes.test.js`, `node test/research.test.js`.
+
+## Art hook
+`ui.js` has an `ART` loader: painted sprites in `assets/` replace the code-drawn buildings, scaffold, ground and hero thumbnails when present, and fall back silently when absent. Spec (names, sizes, anchors): `assets/README.md`.

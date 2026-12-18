@@ -1,0 +1,37 @@
+# Art assets: what the loader expects
+
+The game draws everything in code today. Any image listed below that exists **replaces** the code-drawn version; anything missing silently falls back to the code drawing. No error, no broken frame. You can ship art piece by piece.
+
+## Where
+```
+v2/assets/city/      building sprites, scaffold, ground tiles
+v2/assets/heroes/    hero face thumbnails (and later portraits)
+v2/assets/manifest.js   list of files that exist (generate it, don't hand-edit)
+```
+After adding or removing images run: `python3 v2/tools/art-manifest.py`
+(the manifest is what stops the browser asking for files that aren't there). `?art=0` in the URL turns art off for comparison.
+
+Format: PNG with transparent background, sRGB. (Build step will convert to WebP for the APK; the loader reads `.png`.)
+
+## Buildings: `city/bld_<id>_t<tier>.png`
+- Canvas **512 × 512**, transparent.
+- Ground footprint = an isometric diamond **2:1**, **384 × 192 px**, centred horizontally (x = 256). Its **bottom corner sits at y = 448** and the diamond rises from there (centre at y = 352). Everything taller than the diamond rises above it; leave ~64 px of margin below y = 448 for the soft shadow.
+- Light from the top-left, shadow falling to the bottom-right, baked into the sprite.
+- Castle: same 512 × 512 canvas, but the footprint diamond is **512 × 256** (bottom corner still at y = 448). It is drawn about 250 world-px wide, so it is the largest thing in the city.
+- Wall (`bld_wall_t<n>.png`): canvas **512 × 256**, the gate piece centred at x = 256, base line at **y = 224**. Drawn 300 world-px wide at the bottom gate.
+- Tiers by building level: **t1** = 1–6, **t2** = 7–12, **t3** = 13–18, **t4** = 19–24, **t5** = 25–30. If a tier is missing the loader uses the nearest lower tier that exists.
+- `<id>` = `castle, wall, farm, lumber, quarry, mint, houses, barracks, range, stable, workshop, hospital, storehouse, market, academy, heroes`. (Several plots share one type, e.g. three farms use the same `farm` sprites.)
+- 16 buildings × 5 tiers = 80 files, e.g. `city/bld_farm_t1.png`, `city/bld_castle_t5.png`.
+
+## Construction: `city/fx_scaffold.png`
+512 × 512, same anchor as buildings (footprint 384 × 192, bottom corner y = 448): scaffolding, ropes, planks. Drawn on top of the building while it is being upgraded, and alone on an empty plot being built. Timer bar, level badge, and collect/upgrade markers stay in code.
+
+## Ground: `city/ground_grass.png`, `city/ground_stone.png`
+**256 × 256**, seamlessly tileable, flat (already in the game's isometric look). Grass tiles over the whole base; stone is used for the roads (if only grass exists, roads stay code-drawn). `ground_water.png` (same spec) is reserved for the later map, not read yet.
+
+## Heroes: `heroes/thumb_<heroId>.png`
+**256 × 256**, face thumbnail, shown cropped to a circle in the hero list. `<heroId>` = `qutuz, nurdin, baybars, abdrahman, tashfin, alp, salah, mansur, qalawun, khalil, shirkuh, imad, ayyub, mehmed, tughril, malikshah`.
+Full portraits (1024 × 1365 cutouts, `heroes/full_<heroId>.png`) are specified but not read yet; the card frame, stars and icons will stay in code.
+
+## Stays in code (don't paint)
+Level badge, timers and progress bars, collect/upgrade markers, selection glow, locked-plot overlay, day/night tint, UI panels.
