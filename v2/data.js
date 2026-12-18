@@ -77,7 +77,7 @@ D.PLOT = Object.fromEntries(D.PLOTS.map(p => [p.id, p]));
    القيم: ٤ د، ٧ د، ١١ د، ١٦ د، ٢٩ د، ١، ٣، ٥، ١١، ١٩، ٢١، ٢٤، ٢٩، ٣٤ ساعة ... */
 D.G4H = [0, 0, 4 / 60, 7 / 60, 11 / 60, 16 / 60, 29 / 60, 1, 3, 5, 11, 19, 21, 24, 29, 34,
          43, 59, 73, 91, 125, 156, 179, 223, 257, 295, 340, 421, 484, 556, 640];
-D.TIME_SCALE = 0.65;                                              // مؤقت: ضُبط بعد اختبار روبوت يبني بأفضل ترتيب
+D.TIME_SCALE = 0.6;                                              // مؤقت: ضُبط بعد اختبار روبوت يبني بأفضل ترتيب
 D.COMPRESS = 0.5;                                                 // مؤقت
 D.castleHours = l => D.G4H[l] * (l > 15 ? D.COMPRESS : 1);
 D.totalCastleDays = () => { let h = 0; for (let l = 2; l <= 30; l++) h += D.castleHours(l); return h / 24; };
@@ -89,7 +89,7 @@ D.NEED = { 2:'farm',3:'lumber',4:'barracks',5:'storehouse',6:'quarry',7:'hospita
   29:'hospital',30:'houses' };
 
 /* التكلفة: ساعات إنتاج مزرعة المستوى السابق × ٣ × ١٫١٧^ل (مؤقت). سقف النمو الأخير قريب ×١٠ من الأول بعد ضبط الأوزان. */
-D.baseCost = l => l <= 1 ? 100 : Math.round(D.outPerHour(1, l - 1) * 2 * Math.pow(1.15, l));
+D.baseCost = l => l <= 1 ? 100 : Math.round(D.outPerHour(1, l - 1) * 1.5 * Math.pow(1.15, l));
 D.cost = (type, l) => {
   const b = D.B[type], H = D.baseCost(l), c = {};
   for (const [r, w] of Object.entries(b.w)) {
