@@ -29,3 +29,6 @@ cd v2 && python3 -m http.server 8765      # ثم افتح http://localhost:8765/
 
 ## Art hook
 `ui.js` has an `ART` loader: painted sprites in `assets/` replace the code-drawn buildings, scaffold, ground and hero thumbnails when present, and fall back silently when absent. Spec (names, sizes, anchors): `assets/README.md`.
+
+## Campaign (eight cities)
+`D.CITIES` in `data.js` (all numbers provisional): Qurtuba, Manzikert, Damietta (castle 8), Edessa 13, Acre 15, Marqab 17, Antioch 20, Constantinople 25. Garrison = a share of a reference full-size army at the unlock level, strengthened by walls/towers/moat/choke gates (`D.cityFort`), terrain (`D.TERR`) and a garrison commander. Siege units cancel part of the wall bonus (less behind a moat). First win: 4× loot + hero medals; repeats daily for the base loot. Own 3 attempts/day, separate from bandit camps. Tests: `test/campaign.test.js`; balance probe: `node test/campaign-calibration.js`.

@@ -302,18 +302,27 @@ function armySheet() { const S = E.S; $('#sheetTitle').textContent = 'الجيش
   return h; }
 
 const unitRelation = (my, foe) => D.COUNTER[my + '>' + foe] ? `${D.U[my].n} تتفوّق على ${D.U[foe].n}` : null;
+const tgName = lv => D.isCity(lv) ? D.cityOf(lv).n : 'المعسكر ' + lv;
+const fortLine = c => `${c.walls ? 'أسوار ' + c.walls : 'بلا سور'} · أبراج ${c.towers} · بوابات ${c.gates}${c.moat ? ' · خندق' : ''} · ${D.TERR[c.terr].n}`;
+function cityCards() { const S = E.S, sq = E.armyPower(S.army, E.heroBonus(E.freeSquad()));
+  let h = `<h3 style="margin:14px 0 8px;color:var(--gold2);font-size:14px">حملة المدن</h3><div class="card"><div class="row"><span class="k">محاولات الحملة اليوم</span><b>${ltr(S.camp.cleft + ' / ' + D.CITY_ATTEMPTS)}</b></div><p class="mut">كل مدينة تُفتح بمستوى قلعة محدد. الفوز الأول يعطي غنيمة مضاعفة وميداليات بطل لكل قائد مرافق، ويمكن إعادتها كل يوم بغنيمة أقل. الأسوار والأبراج تقوّي الحامية، والعجلات تضعف أثرها.</p></div>`;
+  for (const c of D.CITIES) { const i = E.cityInfo(c.i), bd = D.band(sq / i.rec);
+    h += `<div class="card" style="${i.open ? '' : 'opacity:.55'}"><h3>${c.n} ${i.cleared ? '<span class="pill good">فُتحت</span>' : ''}</h3><p class="mut">${c.yr}</p><p>${c.t}</p><p class="mut">${fortLine(c)}</p><div class="row"><span class="k">قائد الحامية</span><b>${c.cmd.n}</b></div><div class="row"><span class="k">قوة الحامية بتحصينها</span><b>${i.rec}</b></div>${costHtml(i.first.res)}<div class="row"><span class="k">أول فوز</span><b>${ltr('+' + i.first.medals)} ميدالية بطل لكل قائد</b></div>`;
+    if (i.open) h += `<div class="row"><span class="k">جيشك الجاهز</span><span class="pill ${bd[2]}">${bd[1]}</span></div><button class="btn" data-a="prep" data-lv="${c.tg}">جهّز الجيش</button>`; else h += `<p>تُفتح عند القلعة ${c.lv}.</p>`; h += `</div>`; }
+  return h; }
 function campSheet() { const S = E.S; $('#sheetTitle').textContent = ui.st.prep ? 'تجهيز الغزو' : 'الغزو'; if (ui.st.prep) return prepView(ui.st.prep);
   let h = `<div class="card"><div class="row"><span class="k">محاولات اليوم</span><b>${ltr(S.camp.left + ' / ' + D.CAMP_ATTEMPTS)}</b></div><div class="row"><span class="k">غزوات متزامنة</span><b>${ltr(S.marches.length + ' / ' + D.marchSlots(E.castleLv()))}</b></div></div>`;
   for (const m of S.marches) { const out = m.state === 'out', tot = out ? m.arrive - m.start : m.back - m.arrive, left = (out ? m.arrive : m.back) - S.clock;
-    h += `<div class="card"><h3>${out ? 'في الطريق إلى المعسكر ' + m.lv : 'عائد من المعسكر ' + m.lv}</h3><div class="bar2"><i style="width:${Math.min(100, (1 - left / tot) * 100)}%"></i></div><div class="row"><span class="k">${Object.values(m.army).reduce((a, b) => a + b, 0)} جندي</span><b>${fmtT(left / 1000)}</b></div></div>`; }
+    h += `<div class="card"><h3>${out ? 'في الطريق إلى ' + tgName(m.lv) : 'عائد من ' + tgName(m.lv)}</h3><div class="bar2"><i style="width:${Math.min(100, (1 - left / tot) * 100)}%"></i></div><div class="row"><span class="k">${Object.values(m.army).reduce((a, b) => a + b, 0)} جندي</span><b>${fmtT(left / 1000)}</b></div></div>`; }
   h += `<h3 style="margin:14px 0 8px;color:var(--gold2);font-size:14px">معسكرات قطاع الطرق</h3>`;
   for (let lv = 1; lv <= D.CAMP_MAX; lv++) { const c = E.campInfo(lv), ratio = E.armyPower(S.army, E.heroBonus(E.freeSquad())) / c.rec, bd = D.band(ratio);
     h += `<div class="card" style="${c.open ? '' : 'opacity:.55'}"><h3>معسكر المستوى ${lv} ${c.cleared ? '<span class="pill good">تمّ</span>' : ''}</h3><div class="row"><span class="k">القوة الموصى بها</span><b>${c.rec}</b></div>${costHtml(c.loot)}`;
     if (c.open) h += `<div class="row"><span class="k">جيشك الجاهز</span><span class="pill ${bd[2]}">${bd[1]}</span></div><button class="btn" data-a="prep" data-lv="${lv}">جهّز الجيش</button>`; else h += `<p>اهزم المستوى ${lv - 1} أولاً.</p>`; h += `</div>`; }
-  return h; }
+  return h + cityCards(); }
 function prepView(P) { const S = E.S, c = E.campInfo(P.lv), keys = Object.keys(S.army).sort(), arm = P.army, tot = Object.values(arm).reduce((a, b) => a + b, 0), fs = E.freeSquad(), hb = E.heroBonus(fs), cap = E.capNow(fs);
-  const pw = E.armyPower(Object.fromEntries(Object.entries(arm).filter(([, n]) => n > 0)), hb), ratio = pw / c.rec, bd = D.band(ratio), mc = E.marchCheck(arm, P.lv), sc = ui.st.scouted[P.lv];
-  let h = `<button class="btn alt sm" data-a="back">← رجوع</button><div class="card" style="margin-top:10px"><h3>معسكر المستوى ${P.lv}</h3><div class="row"><span class="k">القوة الموصى بها</span><b>${c.rec}</b></div>${costHtml(c.loot)}`;
+  const armN = Object.fromEntries(Object.entries(arm).filter(([, n]) => n > 0)), fc = c.city ? E.cityForecast(armN, fs, c.city.i) : null, pw = fc ? fc.att : E.armyPower(armN, hb), ratio = fc ? pw / Math.max(1, fc.def) : pw / c.rec, bd = D.band(ratio), mc = E.marchCheck(arm, P.lv), sc = ui.st.scouted[P.lv];
+  let h = `<button class="btn alt sm" data-a="back">← رجوع</button><div class="card" style="margin-top:10px"><h3>${c.city ? c.name : 'معسكر المستوى ' + P.lv}</h3>${c.city ? `<p class="mut">${fortLine(c.city)} · قائد الحامية ${c.city.cmd.n}</p>` : ''}<div class="row"><span class="k">القوة الموصى بها</span><b>${c.rec}</b></div>${costHtml(c.loot)}`;
+  if (c.city && fc) h += `<div class="row"><span class="k">أثر التحصين الآن</span><b>${ltr('+' + Math.round(fc.fort * 100) + '%')}</b></div><div class="row"><span class="k">حصة العجلات في جيشك</span><b>${ltr(Math.round(fc.share * 100) + '%')}</b></div>`;
   if (sc) { h += `<hr><h3>الكشف</h3>${Object.entries(c.comp).map(([k, n]) => `<div class="row"><span>${uName(k)}</span><b>${n}</b></div>`).join('')}`;
     const foes = new Set(Object.keys(c.comp).map(k => D.parse(k).u)), tips = []; for (const my of D.UTYPES) for (const f of foes) { const r = unitRelation(my, f); if (r) tips.push(r); }
     if (tips.length) h += `<p>تلميحات: ${[...new Set(tips)].join('، ')}.</p>`; }
@@ -367,7 +376,7 @@ function logSheet() { const S = E.S; $('#sheetTitle').textContent = 'السجل'
   let h = `<div class="card"><div class="row"><span class="k">انتصارات</span><b>${st.wins}</b></div><div class="row"><span class="k">هزائم</span><b>${st.losses}</b></div><div class="row"><span class="k">غارات نجحت عليك</span><b>${st.raids}</b></div>
    <div class="row"><span class="k">درع الغارات</span><b>${E.castleLv() < D.SHIELD_UNTIL_CASTLE ? 'مجاني حتى القلعة ' + D.SHIELD_UNTIL_CASTLE : S.clock < S.shieldUntil ? 'يتبقى ' + fmtT((S.shieldUntil - S.clock) / 1000) : 'لا درع'}</b></div></div>
    <div class="card"><h3>آخر الأحداث</h3>`;
-  h += S.log.length ? S.log.map(l => `<div class="row"><span>${l.kind === 'camp' ? 'غزو معسكر ' + l.lv : l.held ? 'صددت غارة' : 'غارة نُهبت منها موارد'}</span><b style="color:${(l.kind === 'camp' ? l.win : l.held) ? 'var(--green)' : 'var(--red)'}">${(l.kind === 'camp' ? l.win : l.held) ? 'نجاح' : 'خسارة'}</b></div>`).join('') : '<p>لا أحداث بعد.</p>'; return h + '</div>'; }
+  h += S.log.length ? S.log.map(l => `<div class="row"><span>${l.kind === 'camp' ? (l.city ? 'غزو ' + l.city : 'غزو معسكر ' + l.lv) : l.held ? 'صددت غارة' : 'غارة نُهبت منها موارد'}</span><b style="color:${(l.kind === 'camp' ? l.win : l.held) ? 'var(--green)' : 'var(--red)'}">${(l.kind === 'camp' ? l.win : l.held) ? 'نجاح' : 'خسارة'}</b></div>`).join('') : '<p>لا أحداث بعد.</p>'; return h + '</div>'; }
 
 function renderSheet(force) { if (!ui.sheet) return; const s = ui.sheet; let h = '';
   if (s.kind === 'plot') h = plotSheet(s.id); else if (s.kind === 'army') h = armySheet(); else if (s.kind === 'camp') h = campSheet(); else if (s.kind === 'heroes') h = heroesSheet(); else if (s.kind === 'log') h = logSheet();
@@ -411,7 +420,7 @@ function battleModal(m, rep) {
   const dead = Object.entries(rep.attDead).map(([k, n]) => `${n} ${uName(k)}`).join('، ') || 'لا أحد', foe = Object.entries(rep.defDead).map(([k, n]) => `${n} ${uName(k)}`).join('، ') || 'لا أحد';
   const ctr = Object.keys(rep.counters).map(k => { const [a, b] = k.split('>'); return D.U[a].n + ' ضد ' + (b === 'wall' ? 'الأسوار' : D.U[b].n); });
   const phases = rep.phases.slice(1).map(p => `<div class="ph"><span>${p.n}</span><span>خسرنا ${Math.round(p.lostA)} · خسروا ${Math.round(p.lostD)}</span></div>`).join('');
-  modal(`<h2 class="${rep.win ? 'win' : 'lose'}">${rep.win ? 'انتصار' : 'هزيمة'} في معسكر المستوى ${m.lv}</h2>${phases}
+  modal(`<h2 class="${rep.win ? 'win' : 'lose'}">${rep.win ? 'انتصار' : 'هزيمة'} في ${tgName(m.lv)}</h2>${rep.city ? `<p class="mut">التحصين +${Math.round(rep.city.fort * 100)}%${rep.city.neutral > 0 ? ' خفّضته عجلاتك إلى +' + Math.round(rep.city.fortEff * 100) + '%' : ''} · ${rep.city.terr} · قائد الحامية ${rep.city.cmd}</p>` : ''}${rep.first ? '<p class="win">أول فتح لهذه المدينة: غنيمة مضاعفة</p>' : ''}${phases}
     <div class="row"><span class="k">خسائرنا</span><b>${dead}</b></div><div class="row"><span class="k">منها جرحى (في المستشفى)</span><b>${rep.hurt}</b></div><div class="row"><span class="k">ماتوا</span><b>${rep.died}</b></div>
     <div class="row"><span class="k">خسائر العدو</span><b>${foe}</b></div>${ctr.length ? `<div class="row"><span class="k">أفضلية أثّرت</span><b>${[...new Set(ctr)].join('، ')}</b></div>` : ''}
     ${rep.win ? '<h3>الغنيمة</h3>' + costHtml(rep.loot) + (rep.heroes.length && rep.medals ? `<div class="row"><span class="k">ميداليات البطل لكل قائد (${rep.heroes.map(i => D.HERO[i].n).join('، ')})</span><b>${ltr('+' + rep.medals)}</b></div>` : '') : ''}<p class="mut">الجيش عائد إلى المدينة${rep.win ? ' بالغنيمة' : ''}.</p>`); }
