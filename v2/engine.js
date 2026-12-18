@@ -20,6 +20,7 @@ const E = (() => {
       camp: { cleared: 0, left: D.CAMP_ATTEMPTS, day: 0 },
       shieldUntil: 0, nextRaid: 6 * 3600e3, log: [], obj: 0, tokenDay: -1, starving: false,
       stats: { trained: 0, wins: 0, losses: 0, raids: 0 },
+      heroes: { own: {}, squad: [] },
     };
   }
   /* لأن houses1 ببناء مسبق، لا يوجد مفتاح باسم 'wall' في D.PLOT مكرر: الأسوار والقلعة قطع حقيقية */
@@ -43,7 +44,10 @@ const E = (() => {
   const popNow = () => troopsAll() + sumVals(S.wounded);
   const hospCap = () => D.hospitalCap(lvOf('hospital'));
   const protectShare = () => D.protect(lvOf('storehouse'));
-  const armyPower = m => Object.entries(m).reduce((a, [k, n]) => { const { u, t } = D.parse(k); return a + n * D.stat(u, t).pow; }, 0);
+  const NOB = { atk: {}, def: {}, hp: {}, volley: {}, loot: 0, saved: 0 };
+  const statB = (u, t, b) => { const s = D.stat(u, t); b = b || NOB; const a = 1 + (b.atk[u] || 0), d = 1 + (b.def[u] || 0), h = 1 + (b.hp[u] || 0);
+    return { ...s, atk: s.atk * a, def: s.def * d, hp: s.hp * h, pow: (s.atk * a + s.def * d) * (s.hp * h) / 60, vol: 1 + (b.volley[u] || 0) }; };
+  const armyPower = (m, b) => Object.entries(m).reduce((a, [k, n]) => { const { u, t } = D.parse(k); return a + n * statB(u, t, b).pow; }, 0);
   const builders = () => D.builders(castleLv());
   const busyBuilds = () => D.PLOTS.filter(p => S.b[p.id] && S.b[p.id].up);
   const can = c => Object.entries(c).every(([r, v]) => S.res[r] >= v);
@@ -122,6 +126,44 @@ const E = (() => {
   function heal() { const i = healInfo(); if (!i.ok) return false; pay(i.cost);
     S.heal = { items: { ...S.wounded }, start: S.clock, end: S.clock + i.secs * 1000 }; S.wounded = {}; emit('heal', i); return true; }
 
+
+  /* ---------- الأبطال ---------- */
+  const H = () => S.heroes;
+  const heroLv = id => (H().own[id] || { lv: 0 }).lv;
+  const hallLv = () => lvOf('heroes');
+  const slots = () => D.heroSlots(hallLv());
+  const busyHeroes = () => { const s = new Set(); for (const m of S.marches) for (const id of (m.heroes || [])) s.add(id); return s; };
+  const freeSquad = () => { const b = busyHeroes(); return H().squad.filter(id => !b.has(id)); };
+  function heroBonus(ids) {
+    const b = { atk: {}, def: {}, hp: {}, volley: {}, loot: 0, saved: 0 };
+    for (const id of ids) { const h = D.HERO[id], lv = heroLv(id); if (!h || !lv) continue;
+      const lvb = D.heroLvBonus(lv);
+      for (const k of ['atk', 'def', 'hp']) b[k][h.cls] = (b[k][h.cls] || 0) + lvb;
+      const v = D.skillVal(h, lv), k = h.sk.k;
+      if (k === 'loot' || k === 'saved') b[k] += v; else b[k][h.cls] = (b[k][h.cls] || 0) + v; }
+    return b;
+  }
+  const heroCapOf = ids => ids.reduce((a, id) => a + D.heroCap(heroLv(id)), 0);
+  function heroUnlocks() {
+    for (const h of D.HEROES) if (castleLv() >= h.unlock && !H().own[h.id]) {
+      H().own[h.id] = { lv: 1, medals: D.HERO_START_MEDALS };
+      if (H().squad.length < slots()) H().squad.push(h.id);
+      emit('hero', { id: h.id }); }
+    H().squad = H().squad.slice(0, Math.max(slots(), 0));
+  }
+  function heroInfo(id) { const h = D.HERO[id], o = H().own[id];
+    if (!o) return { id, locked: true, unlock: h.unlock };
+    const cap = hallLv(), up = D.heroUpCost(o.lv), info = { id, lv: o.lv, medals: o.medals, up, stars: D.heroStars(o.lv), cap, squad: H().squad.includes(id), busy: busyHeroes().has(id),
+      skill: D.skillVal(h, o.lv), capBonus: D.heroCap(o.lv), lvBonus: D.heroLvBonus(o.lv) };
+    info.ok = o.lv < cap && o.lv < D.MAXL && o.medals >= up; info.err = o.lv >= D.MAXL ? 'max' : o.lv >= cap ? 'hall' : o.medals < up ? 'medals' : '';
+    return info; }
+  function heroUp(id) { const i = heroInfo(id); if (!i.ok) return false; H().own[id].medals -= i.up; H().own[id].lv++; emit('heroup', { id, lv: i.lv + 1 }); return true; }
+  function squadToggle(id) { const sq = H().squad;
+    if (!H().own[id] || busyHeroes().has(id)) return false;
+    const i = sq.indexOf(id); if (i >= 0) { sq.splice(i, 1); return true; }
+    if (sq.length >= slots()) return false; sq.push(id); return true; }
+  function addMedals(id, n) { if (H().own[id]) H().own[id].medals += n; }
+
   /* ---------- السوق ---------- */
   function convert(from, to, amt) { const ml = lvOf('market');
     if (ml < 1 || from === to || castleLv() < D.RES_UNLOCK[to] || amt < 1 || S.res[from] < amt) return 0;
@@ -134,6 +176,7 @@ const E = (() => {
     const mk = (m, side) => Object.entries(m).filter(([, n]) => n > 0).map(([k, n]) => { const { u, t } = D.parse(k), s = D.stat(u, t);
       return { k, u, t, side, n0: n, s, hp: n * s.hp, n }; });
     const A = mk(attMap, 0), Dg = mk(defMap, 1), attMul = opt.attMul || 1, defMul = opt.defMul || 1;
+    for (const [gs, b] of [[A, opt.attBonus], [Dg, opt.defBonus]]) if (b) for (const g of gs) { const s = statB(g.u, g.t, b); g.s = s; g.hp = g.n0 * s.hp; }
     const alive = g => g.hp > 0.0001, cnt = g => Math.ceil(g.hp / g.s.hp - 1e-9);
     const phaseOf = r => r <= 1 ? 1 : r <= 6 ? 2 : 3;
     const names = ['', 'الرمي', 'الاشتباك', 'الحسم'];
@@ -149,7 +192,7 @@ const E = (() => {
           const pri = (g.u === 'cav' && ph >= 2) ? PRI_REAR : PRI_FRONT; let tg = null;
           for (const pu of pri) { tg = foes.find(f => alive(f) && f.u === pu); if (tg) break; }
           if (!tg) continue;
-          const atk = g.s.atk * mul, raw = cnt(g) * atk * (atk / (atk + tg.s.def)) * mulCounter(g.u, tg.u) * K_LETHAL;
+          const atk = g.s.atk * mul, raw = cnt(g) * atk * (atk / (atk + tg.s.def)) * mulCounter(g.u, tg.u) * K_LETHAL * (ph === 1 ? (g.s.vol || 1) : 1);
           dmg.set(tg, (dmg.get(tg) || 0) + raw);
         } };
       act(0, A, Dg); act(1, Dg, A);
@@ -160,7 +203,7 @@ const E = (() => {
     const pA = power(A), pD = power(Dg);
     rep.attDead = dead(A); rep.defDead = dead(Dg); rep.attLeft = left(A); rep.defLeft = left(Dg);
     rep.win = pD <= 0 ? true : pA <= 0 ? false : pA > pD;
-    rep.attPower = armyPower(attMap); rep.defPower = armyPower(defMap);
+    rep.attPower = armyPower(attMap, opt.attBonus); rep.defPower = armyPower(defMap, opt.defBonus);
     return rep;
   }
 
@@ -169,31 +212,35 @@ const E = (() => {
     open: lv <= clamp(S.camp.cleared + 1, 1, D.CAMP_MAX), cleared: S.camp.cleared >= lv }; }
   const marchSecs = army => { let sp = 9; for (const k of Object.keys(army)) if (army[k] > 0) sp = Math.min(sp, D.stat(D.parse(k).u, 1).spd);
     return sp > 8 ? 0 : D.CAMP_DIST / sp; };
-  function marchCheck(army, lv) {
-    const a = Object.fromEntries(Object.entries(army).filter(([, n]) => n > 0)), n = sumVals(a), cap = D.marchCap(castleLv());
+  function marchCheck(army, lv, heroes) {
+    heroes = heroes || freeSquad();
+    const a = Object.fromEntries(Object.entries(army).filter(([, n]) => n > 0)), n = sumVals(a), cap = D.marchCap(castleLv()) + heroCapOf(heroes);
     if (n < 1) return { ok: false, err: 'empty' };
     for (const [k, v] of Object.entries(a)) if ((S.army[k] || 0) < v) return { ok: false, err: 'lack' };
     if (n > cap) return { ok: false, err: 'cap', cap };
     if (S.marches.length >= D.marchSlots(castleLv())) return { ok: false, err: 'slots' };
     if (S.camp.left < 1) return { ok: false, err: 'attempts' };
     if (!campInfo(lv).open) return { ok: false, err: 'locked' };
-    return { ok: true, a, n, secs: marchSecs(a) };
+    return { ok: true, a, n, secs: marchSecs(a), cap, heroes };
   }
-  function march(army, lv) {
-    const c = marchCheck(army, lv); if (!c.ok) return c;
+  function march(army, lv, heroes) {
+    const c = marchCheck(army, lv, heroes); if (!c.ok) return c;
     for (const [k, v] of Object.entries(c.a)) { S.army[k] -= v; if (S.army[k] <= 0) delete S.army[k]; }
     S.camp.left--; S.shieldUntil = 0;                                    // الإرسال يكسر درع ما بعد الغارة
-    const m = { id: S.nextId++, army: c.a, lv, state: 'out', start: S.clock, arrive: S.clock + c.secs * 1000, back: 0, rep: null, wounded: {}, loot: {} };
+    const m = { id: S.nextId++, army: c.a, lv, heroes: [...c.heroes], state: 'out', start: S.clock, arrive: S.clock + c.secs * 1000, back: 0, rep: null, wounded: {}, loot: {} };
     S.marches.push(m); emit('march', m); return { ok: true, m };
   }
   function resolveArrival(m) {
-    const rep = simulate(m.army, D.campComp(m.lv), { attMul: S.starving ? D.STARVE : 1 });
+    const bon = heroBonus(m.heroes || []), rep = simulate(m.army, D.campComp(m.lv), { attMul: S.starving ? D.STARVE : 1, attBonus: bon });
     rep.lv = m.lv; m.rep = rep;
     const surv = rep.attLeft; let room = hospCap() - sumVals(S.wounded);
     if (S.heal) room -= sumVals(S.heal.items);
     m.wounded = {}; m.died = 0; m.hurt = 0;
-    for (const [k, d] of Object.entries(rep.attDead)) { let w = Math.floor(d * .7); w = Math.max(0, Math.min(w, room)); room -= w; if (w) m.wounded[k] = w; m.hurt += w; m.died += d - w; }
+    for (const [k, d] of Object.entries(rep.attDead)) { let w = Math.floor(d * Math.min(.95, .7 + bon.saved)); w = Math.max(0, Math.min(w, room)); room -= w; if (w) m.wounded[k] = w; m.hurt += w; m.died += d - w; }
     m.army = surv; m.loot = rep.win ? D.campLoot(m.lv) : {};
+    if (rep.win && bon.loot > 0) for (const r in m.loot) m.loot[r] = Math.round(m.loot[r] * (1 + bon.loot));
+    m.medals = 0; if (rep.win) { m.medals = D.campMedals(m.lv); for (const id of (m.heroes || [])) addMedals(id, m.medals); }
+    rep.heroes = [...(m.heroes || [])]; rep.medals = m.medals;
     rep.loot = m.loot; rep.hurt = m.hurt; rep.died = m.died;
     S.stats[rep.win ? 'wins' : 'losses']++;
     if (rep.win) S.camp.cleared = Math.max(S.camp.cleared, m.lv);
@@ -232,7 +279,7 @@ const E = (() => {
     if (S.heal && S.clock >= S.heal.end) { for (const [k, v] of Object.entries(S.heal.items)) S.army[k] = (S.army[k] || 0) + v; emit('healed', S.heal); S.heal = null; }
     for (const m of [...S.marches]) { if (m.state === 'out' && S.clock >= m.arrive) resolveArrival(m); if (m.state === 'back' && S.clock >= m.back) resolveReturn(m); }
     if (S.camp.day !== dayIdx()) { S.camp.day = dayIdx(); S.camp.left = D.CAMP_ATTEMPTS; }
-    raidCheck();
+    raidCheck(); heroUnlocks();
     while (S.obj < D.OBJ.length && D.OBJ[S.obj].ok(api)) { give(D.OBJ[S.obj].rw); emit('obj', S.obj); S.obj++; }
   }
   function nextEventDelta() { let m = 1e12; const at = t => { if (t > S.clock) m = Math.min(m, t - S.clock); };
@@ -246,16 +293,18 @@ const E = (() => {
   function init(opt = {}) {
     speed = opt.speed || 1; let loaded = false;
     try { if (!opt.fresh) { const raw = localStorage.getItem(KEY); if (raw) { S = JSON.parse(raw).S; loaded = true; } } } catch (e) { }
-    if (!S) S = fresh();
+    if (!S) S = fresh(); if (!S.heroes) S.heroes = { own: {}, squad: [] };
     let away = 0;
     if (loaded) { away = Math.min(14 * 86400e3, (Date.now() - S.saved) * speed); advance(away); }
+    heroUnlocks();
     return { loaded, away };
   }
-  function reset() { S = fresh(); save(); }
+  function reset() { S = fresh(); heroUnlocks(); save(); }
 
   const api = { init, on, save, reset, advance, tick: dt => advance(dt * speed), get S() { return S; },
     lvOf, castleLv, plotLv: lvlOfPlot, outOf, capOf, rates, upkeepPerHour, popCap, popNow, hospCap, protectShare, armyPower, builders, busyBuilds,
     can, buildInfo, startBuild, finishFree, freeFinishInfo, collect, collectAll, trainInfo, train, healInfo, heal, convert,
+    heroInfo, heroUp, squadToggle, heroBonus, heroCapOf, freeSquad, slots, hallLv, heroUnlocks, addMedals,
     simulate, campInfo, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
   return api;
 })();
