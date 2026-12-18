@@ -49,8 +49,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #nav .dot,.dot{position:absolute;top:12px;inset-inline-end:26%;width:9px;height:9px;border-radius:50%;background:var(--red);border:2px solid var(--bg)}
 
 /* اللوح السفلي */
-#sheet{position:absolute;inset:var(--top-h) 0 var(--nav-h) 0;z-index:5;background:var(--pan);display:flex;flex-direction:column;animation:up .16s ease-out}
-@keyframes up{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+#sheet{position:absolute;inset:var(--top-h) 0 var(--nav-h) 0;z-index:5;background-color:#161c24;background:var(--pan);display:flex;flex-direction:column;animation:up .16s ease-out}
+@keyframes up{from{transform:translateY(16px)}to{transform:none}}   /* بلا شفافية: لوح لا يظهر نصف شفاف حتى لو توقفت الحركة */
+#app:has(#sheet:not([hidden])) :is(#cityWrap,#obj,#builders){visibility:hidden}
+@media (prefers-reduced-motion:reduce){#sheet{animation:none}}
+@media (max-height:520px){:root{--top-h:46px;--nav-h:48px}#nav button{font-size:14px}#sheetBar{padding:6px 12px}#sheetBody{padding:8px 10px 14px}}
 #sheetBar{flex:none;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--pan2)}
 #sheetBar b{font-size:17px;color:var(--gold2)}
 #sheetClose{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.06);font-size:22px;line-height:1}
