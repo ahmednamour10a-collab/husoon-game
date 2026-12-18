@@ -327,7 +327,11 @@ function heroCard(h) {
 }
 function heroesSheet() { const S = E.S; $('#sheetTitle').textContent = 'القادة التاريخيون';
   let h = `<button class="btn alt sm" data-a="army">← الجيش</button><div class="card" style="margin-top:10px"><div class="row"><span class="k">خانات الفرقة</span><b>${ltr(S.heroes.squad.length + ' / ' + E.slots())}</b></div><div class="row"><span class="k">أقصى مستوى للبطل (دار الأبطال)</span><b>${E.hallLv() || '—'}</b></div>
-    <p>القادة يُفتحون بمستوى القلعة، ولا سحب ولا شراء. الميداليات تأتي من الغزوات الفائزة. الفرقة تقود كل غزوة: ترفع سعة الجيش وتقوّي جنود فئاتها.</p></div>`;
+    <p>القادة يُفتحون بمستوى القلعة، أو ينضمّون مبكراً بالسحب المجاني. لا شيء يُباع بمال. الميداليات من الغزوات الفائزة والسحب. الفرقة تقود كل غزوة: ترفع سعة الجيش وتقوّي جنود فئاتها.</p></div>`;
+  const di = E.drawInfo();
+  h += `<div class="card"><h3>السحب اليومي المجاني</h3><div class="row"><span class="k">سحبات اليوم</span><b>${ltr(di.left + ' / ' + di.max)}</b></div><p>كل سحبة تعطي ميداليات لأحد قادتك، وبفرصة ${Math.round(D.DRAW_ODDS.recruit * 100)}% ينضم قائد يُفتح خلال ${D.DRAW_AHEAD} مستويات قلعة قادمة${di.pool.length ? '' : ' (لا قائد مؤهل الآن)'}. لا تتراكم السحبات، ولا تُشترى بمال ولا بموارد.</p>
+    <p class="mut">ضمان الانضمام بعد ${D.DRAW_PITY} سحبة بلا انضمام. القائد الذي انضمّ مبكراً تتحوّل نسخته المكرّرة إلى ${D.DUP_MEDALS} ميدالية له عند بلوغ مستوى قلعته.</p>
+    <button class="btn" data-a="draw" ${di.left > 0 ? '' : 'disabled'}>${di.left > 0 ? 'اسحب (مجاناً)' : 'عد غداً'}</button></div>`;
   for (const hd of D.HEROES) h += heroCard(hd); return h; }
 
 function logSheet() { const S = E.S; $('#sheetTitle').textContent = 'السجل'; const st = S.stats;
@@ -358,6 +362,7 @@ $('#sheetBody').addEventListener('click', e => {
   else if (a === 'back') ui.st.prep = null;
   else if (a === 'heroes') { openSheet({ kind: 'heroes' }); return; }
   else if (a === 'army') { openSheet({ kind: 'army' }); return; }
+  else if (a === 'draw') { const r = E.draw(); if (r) modal(r.kind === 'recruit' ? `<h2 class="win">انضمّ قائد جديد</h2><p><b>${D.HERO[r.id].n}</b> · ${D.HERO[r.id].t}</p><p class="mut">انضمّ قبل مستوى قلعته. وعند بلوغه تتحوّل نسخته المكرّرة إلى ${D.DUP_MEDALS} ميدالية له.</p>` : `<h2>${r.big ? 'سحبة كبيرة' : 'ميداليات'}</h2><p>${D.HERO[r.id].n}: <b>${ltr('+' + r.n)}</b> ميدالية بطل</p>`); }
   else if (a === 'hup') E.heroUp(d.id);
   else if (a === 'tech') { if (E.techStart(d.id)) toast('بدأ البحث'); }
   else if (a === 'hsq') E.squadToggle(d.id);
@@ -393,6 +398,7 @@ function boot() {
     else if (t === 'healed') toast('شُفي الجرحى');
     else if (t === 'battle') battleModal(d.m, d.rep);
     else if (t === 'return') toast('عاد الجيش' + (Object.keys(d.loot).length ? ' بالغنيمة' : ''));
+    else if (t === 'dup') toast(D.HERO[d.id].n + ': نسخة مكرّرة صارت ' + d.n + ' ميدالية');
     else if (t === 'hero') toast('انضمّ القائد ' + D.HERO[d.id].n);
     else if (t === 'heroup') toast(D.HERO[d.id].n + ' ارتقى إلى ' + d.lv);
     else if (t === 'techdone') toast('اكتمل البحث: ' + D.TECH[d.id].n + ' · ' + d.lv);

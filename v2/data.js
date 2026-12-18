@@ -235,3 +235,12 @@ D.TECH = Object.fromEntries(D.TECHS.map(t => [t.id, t]));
 D.BRANCH = { war: 'الحرب', eco: 'الاقتصاد', civ: 'المدينة' };
 D.techCost = (id, l) => { const H = D.baseCost(Math.min(D.MAXL, l * D.TECH_ACAD_PER)); return { food: Math.round(H * .3), wood: Math.round(H * .3), gold: Math.round(H * .4) }; };
 D.techSecs = l => Math.round(600 * Math.pow(1.6, l - 1));
+
+/* ---------- السحب اليومي المجاني (يعدّل «لا سحب» في القرار 37 فقط) ----------
+   ثلاث سحبات مجانية كل يوم، لا تتراكم، ولا تُشترى بمال حقيقي ولا بأي مورد. كل الأرقام «مؤقت». */
+D.DRAWS_PER_DAY = 3;
+D.DRAW_AHEAD = 6;                  // قائد يُفتح خلال ٦ مستويات قلعة قادمة يمكن أن ينضم مبكراً
+D.DRAW_ODDS = { recruit: .08, big: .22 };   // الباقي (٧٠٪) ميداليات عادية
+D.DRAW_PITY = 20;                  // بعد ٢٠ سحبة بلا انضمام، التالية تضمنه إن وُجد قائد مؤهل
+D.drawMedals = (cl, big) => (4 + cl) * (big ? 3 : 1);
+D.DUP_MEDALS = 30;                 // عند بلوغ مستوى القلعة لقائد انضمّ مبكراً تتحوّل «نسخته المكرّرة» إلى ميداليات له

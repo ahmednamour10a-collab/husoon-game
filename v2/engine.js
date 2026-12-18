@@ -20,7 +20,7 @@ const E = (() => {
       camp: { cleared: 0, left: D.CAMP_ATTEMPTS, day: 0 },
       shieldUntil: 0, nextRaid: 6 * 3600e3, log: [], obj: 0, tokenDay: -1, starving: false,
       stats: { trained: 0, wins: 0, losses: 0, raids: 0 },
-      heroes: { own: {}, squad: [] }, tech: { lv: {}, cur: null },
+      heroes: { own: {}, squad: [], draw: { left: D.DRAWS_PER_DAY, day: 0, pity: 0, n: 0 } }, tech: { lv: {}, cur: null },
     };
   }
   /* لأن houses1 ببناء مسبق، لا يوجد مفتاح باسم 'wall' في D.PLOT مكرر: الأسوار والقلعة قطع حقيقية */
@@ -164,12 +164,28 @@ const E = (() => {
   const heroCapOf = ids => ids.reduce((a, id) => a + D.heroCap(heroLv(id)), 0);
   const capNow = ids => Math.round((D.marchCap(castleLv()) + heroCapOf(ids)) * (1 + techB('cap')));
   function heroUnlocks() {
+    for (const h of D.HEROES) { const o = H().own[h.id]; if (o && o.early && !o.conv && castleLv() >= h.unlock) { o.conv = true; o.medals += D.DUP_MEDALS; emit('dup', { id: h.id, n: D.DUP_MEDALS }); } }
     for (const h of D.HEROES) if (castleLv() >= h.unlock && !H().own[h.id]) {
       H().own[h.id] = { lv: 1, medals: D.HERO_START_MEDALS };
       if (H().squad.length < slots()) H().squad.push(h.id);
       emit('hero', { id: h.id }); }
     H().squad = H().squad.slice(0, Math.max(slots(), 0));
   }
+
+  /* ---------- السحب اليومي المجاني ---------- */
+  const rnd = () => { const d = H().draw; d.n = (d.n || 0) + 1; let x = Math.sin(d.n * 12.9898 + S.clock * 0.001 + (S.stats.trained + S.stats.wins) * 78.233) * 43758.5453; return x - Math.floor(x); };
+  const drawPool = () => D.HEROES.filter(h => !H().own[h.id] && h.unlock > castleLv() && h.unlock <= castleLv() + D.DRAW_AHEAD);
+  function drawInfo() { const d = H().draw; return { left: d.left, max: D.DRAWS_PER_DAY, pity: d.pity, pool: drawPool().map(h => h.id), ok: d.left > 0 && Object.keys(H().own).length > 0 }; }
+  function draw() {
+    const d = H().draw; if (d.left < 1) return null; const owned = Object.keys(H().own); if (!owned.length) return null;
+    d.left--; const pool = drawPool(), r = rnd(); let res;
+    const wantRecruit = pool.length && (d.pity + 1 >= D.DRAW_PITY || r < D.DRAW_ODDS.recruit);
+    if (wantRecruit) { const h = pool[Math.floor(rnd() * pool.length)]; H().own[h.id] = { lv: 1, medals: D.HERO_START_MEDALS, early: true };
+      if (H().squad.length < slots()) H().squad.push(h.id); d.pity = 0; res = { kind: 'recruit', id: h.id }; }
+    else { d.pity++; const big = r >= 1 - D.DRAW_ODDS.big, id = owned[Math.floor(rnd() * owned.length)], n = D.drawMedals(castleLv(), big);
+      addMedals(id, n); res = { kind: 'medals', id, n, big }; }
+    res.left = d.left; emit('draw', res); return res; }
+
   function heroInfo(id) { const h = D.HERO[id], o = H().own[id];
     if (!o) return { id, locked: true, unlock: h.unlock };
     const cap = hallLv(), up = D.heroUpCost(o.lv), info = { id, lv: o.lv, medals: o.medals, up, stars: D.heroStars(o.lv), cap, squad: H().squad.includes(id), busy: busyHeroes().has(id),
@@ -299,6 +315,7 @@ const E = (() => {
     if (S.heal && S.clock >= S.heal.end) { for (const [k, v] of Object.entries(S.heal.items)) S.army[k] = (S.army[k] || 0) + v; emit('healed', S.heal); S.heal = null; }
     for (const m of [...S.marches]) { if (m.state === 'out' && S.clock >= m.arrive) resolveArrival(m); if (m.state === 'back' && S.clock >= m.back) resolveReturn(m); }
     if (S.camp.day !== dayIdx()) { S.camp.day = dayIdx(); S.camp.left = D.CAMP_ATTEMPTS; }
+    if (S.heroes.draw.day !== dayIdx()) { S.heroes.draw.day = dayIdx(); S.heroes.draw.left = D.DRAWS_PER_DAY; }
     raidCheck(); heroUnlocks();
     while (S.obj < D.OBJ.length && D.OBJ[S.obj].ok(api)) { give(D.OBJ[S.obj].rw); emit('obj', S.obj); S.obj++; }
   }
@@ -313,7 +330,7 @@ const E = (() => {
   function init(opt = {}) {
     speed = opt.speed || 1; let loaded = false;
     try { if (!opt.fresh) { const raw = localStorage.getItem(KEY); if (raw) { S = JSON.parse(raw).S; loaded = true; } } } catch (e) { }
-    if (!S) S = fresh(); if (!S.heroes) S.heroes = { own: {}, squad: [] }; if (!S.tech) S.tech = { lv: {}, cur: null };
+    if (!S) S = fresh(); if (!S.heroes) S.heroes = { own: {}, squad: [] }; if (!S.heroes.draw) S.heroes.draw = { left: D.DRAWS_PER_DAY, day: dayIdx(), pity: 0, n: 0 }; if (!S.tech) S.tech = { lv: {}, cur: null };
     let away = 0;
     if (loaded) { away = Math.min(14 * 86400e3, (Date.now() - S.saved) * speed); advance(away); }
     heroUnlocks();
@@ -324,7 +341,7 @@ const E = (() => {
   const api = { init, on, save, reset, advance, tick: dt => advance(dt * speed), get S() { return S; },
     lvOf, castleLv, plotLv: lvlOfPlot, outOf, capOf, rates, upkeepPerHour, popCap, popNow, hospCap, protectShare, armyPower, builders, busyBuilds,
     can, buildInfo, startBuild, finishFree, freeFinishInfo, collect, collectAll, trainInfo, train, healInfo, heal, convert,
-    heroInfo, heroUp, squadToggle, heroBonus, heroCapOf, freeSquad, slots, hallLv, heroUnlocks, addMedals,
+    heroInfo, drawInfo, draw, heroUp, squadToggle, heroBonus, heroCapOf, freeSquad, slots, hallLv, heroUnlocks, addMedals,
     techInfo, techStart, techLv, techB, acadLv, capNow,
     simulate, campInfo, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
   return api;
