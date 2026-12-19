@@ -35,3 +35,6 @@ If the user wants those three checked against real screens, the way to do it is 
 - BlueStacks review of Days of Empire, https://www.bluestacks.com/blog/app-reviews/days-of-empire-review-en.html (undated on page).
 - mmohuts page for Clash of Kings, https://mmohuts.com/game/clash-of-kings (stored copy retrieved 2026-12-17).
 - Pages read that had nothing on building art: the BlueStacks Conquerors beginner guide; the Pocket Gamer Clash of Kings: The West article (2016); LimonGames' Ottoman Wars listing (wrong game).
+
+## Addendum 2026-12-19: nine map screenshots of Conquerors: Golden Age
+Supplied by the user (their account). They show the world map, not the city view, so they do not answer tier-versus-tier or city-scale questions, and this research stays incomplete for buildings. The only building evidence in them: node icons about 60 to 70 px wide on a 1080-px-wide screen, in a few kinds that are told apart by dome colour (grey-walled dark dome versus teal dome) and roofline. That supports the rule that a building must be identifiable from colour accent and silhouette alone at tiny size. The art direction stays a DRAFT until the city and building screenshots arrive. Details in `docs/reference/campaign-map-study.md` section 6.
