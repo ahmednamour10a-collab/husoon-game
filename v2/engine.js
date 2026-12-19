@@ -91,7 +91,7 @@ const E = (() => {
       if (rw.medals) for (const id of Object.keys(H().own)) addMedals(id, rw.medals); if (v.got === D.EV_MILES.length - 1) addDinar(D.DINAR_FREE.milestone6); emit('evmile', { i: v.got, rw }); v.got++; } }
   function evSync() {                                              // تدوير الأسبوع والحصار واليوم
     const w = weekIdx(), v = S.ev, inW = dayIdx() - w * D.EV_WEEK;
-    if (v.week !== w) { if (v.week >= 0) addDinar(D.DINAR_FREE.weekly); v.week = w; v.pts = 0; v.got = 0; v.siege = null; v.sday = -1; }
+    if (v.week !== w) { if (v.week >= 0 && v.got >= 1) addDinar(D.DINAR_FREE.weekly); v.week = w; v.pts = 0; v.got = 0; v.siege = null; v.sday = -1; }
     const active = w % D.SIEGE_EVERY === D.SIEGE_EVERY - 1 && inW < D.SIEGE_DAYS;
     if (active && !v.siege) v.siege = { lv: Math.max(8, castleLv()) };
     if (!active) v.siege = null;
