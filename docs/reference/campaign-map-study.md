@@ -35,7 +35,7 @@ Sources: appgamer "Days of Empire Battlefield" (page: last updated 2020-03-09) a
 ### حرب سبارتا: انتقام الأبطال (Tamatem)
 Sources: App Store listing, stored copy retrieved 2026-11-30; ref §3.3.
 1. Yes: "watch the battles happen directly on the map in real time" (the listing's words, translated).
-2. Not found.
+2. Not found. *(Promo frame seen 2026-12-19: a continuous brown terrain map with a mountain temple city, armies as small unit miniatures in coloured rings, player-avatar markers and chevron march lines, not coloured cells. Promo, not confirmed as a play screen.)*
 3. Not found.
 4. Not found. The listing mentions alliances controlling Mount Olympus; how it is gated: not found.
 5. Not found.

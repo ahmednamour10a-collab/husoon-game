@@ -6,13 +6,14 @@ Everything here is read by the loader in `v2/ui.js` (`ART`). Filenames are exact
 
 ## Art direction (applies to every building, scaffold and ground file)
 
-**STATUS: DRAFT, not final.** Written from text sources only. It is re-checked against the user's reference screenshots of the seven games before it is finalised; Gate 0 stays closed until then. Nothing is generated.
+**STATUS: REVISED DRAFT (2026-12-19), checked against 15 store screenshots and 9 map screenshots of the reference games. It becomes final only when the user approves it (Gate 0). Section 12 lists every change from the first draft; the per-file evidence ledger is in `ART-RESEARCH.md`. Nothing is generated.**
 
-**Decision (2026-12-19, replaces the earlier direction; basis in `ART-RESEARCH.md`).** Husoon is a **fortress city, not a palace**. Five of the seven reference games converge on one look (sand, gold, turquoise domes, ornament) and one reviewer already reads it as a fantasy palace. Husoon's campaign cities are real fortresses (Marqab, Acre, Edessa, Antioch, Constantinople), and the game is called Husoon, "fortresses". So the look is **heavy Levantine and Mediterranean stone masonry: thick walls, towers, crenellations, arched gates, courtyards**. Ornament is earned late and stays small. Gold is a tier-5 highlight only. Nothing in the sources forced this; it is a choice made to look different from the other five and to fit the game's own cities.
+**Decision (2026-12-19, replaces the earlier direction; basis in `ART-RESEARCH.md`).** Husoon is a **fortress city, not a palace**. Five of the seven reference games converge on one look (sand, gold, turquoise domes, ornament) and one reviewer already reads it as a fantasy palace. Husoon's campaign cities are real fortresses (Marqab, Acre, Edessa, Antioch, Constantinople), and the game is called Husoon, "fortresses". So the look is **heavy Levantine and Mediterranean stone masonry: thick walls, towers, crenellations, arched gates, courtyards**. Ornament is earned late and stays small. Gold is a tier-5 highlight only. Nothing in the sources forced this; it is a choice made to look different from the other five and to fit the game's own cities. The screenshots confirmed the convergence on sight: cream stone, teal tile and gold domes appear even on the military wall pieces of the Arabic-themed games.
 
 ### 1. Camera and canvas (fixed by the loader, do not change)
 - Isometric 2:1 (camera about 30 degrees above the horizon). The building is seen from the south-east: the left face and the front-left face are lit, the right face is in shade. Light comes from the top-left.
 - Canvas 512x512 transparent PNG. Footprint diamond 384x192 centred on x=256 with its bottom corner at y=448. Castle footprint 512x256. Wall 512x256 canvas, base line y=224.
+- The reference games' in-game views look steeper than 2:1 by eye (more roof and courtyard visible) and use a perspective camera. The loader fixes 2:1, so the building must make its roof planes large and clear; that is the one thing to compensate for.
 - **No cast shadow and no ground in the sprite.** The game draws the shadow itself under the sprite (a loader change made before the first image arrives; `README.md` is updated with it). The building stands on nothing: its base meets the footprint diamond and ends there.
 
 ### 2. Rendering
@@ -21,9 +22,9 @@ Everything here is read by the loader in `v2/ui.js` (`ART`). Filenames are exact
 - Value structure, always: lit face (lightest), front face (mid), shaded face (darkest), roof (a separate mid-dark mass). Three steps, readable in greyscale.
 
 ### 3. Palette (hex values are the target; stay within a few percent)
-- Limestone: lit `#E6D8B8`, mid `#C9B58C`, shade `#8A7A74` (the shade leans cool, not brown).
-- Dark basalt, for foundations and the black courses from tier 3: `#5E5A57`.
-- Mudbrick `#B88A56`, timber `#6B4A2E`, reed thatch `#B7A15F`.
+- Limestone: lit `#F0E4C6`, mid `#CDBB92`, shade `#76686A` (the shade leans cool, not brown).
+- Dark basalt, for foundations and the black courses from tier 3: `#4F4B4C`.
+- Mudbrick `#9A6A44`, timber `#5F4128`, reed thatch `#8E7B3C`.
 - Roof tile terracotta `#B65A3C`; flat roofs are limestone.
 - One accent per building, by function, used on cloth, banners, doors and small tile only:
   - military (barracks, range, stable, workshop, wall, castle banner): red `#A33A2D`
@@ -31,7 +32,8 @@ Everything here is read by the loader in `v2/ui.js` (`ART`). Filenames are exact
   - civic (market, academy, hospital, hall of heroes): turquoise `#2E9C9A`
 - Deep indigo `#2F4468` for cloth and awnings where a second colour is needed.
 - Gold `#D6AE45`: tier 5 only, finials and banner tips and door trim, never large surfaces.
-- Ground (for ground tiles and the world): dry ochre earth `#C8A66E`, dry olive steppe `#7C8450`. Mediterranean dry, not lush green.
+- Ground (average colour of the ground tile): dry steppe `#B5A375`; roads and flagstone `#D2C9B8`. Olive scrub `#7C8450` is for vegetation props only, never the ground base. Mediterranean dry, not lush green.
+- **Separation from the ground (measured, WCAG luminance ratio against the ground `#B5A375`):** limestone lit 1.96, limestone mid **1.31**, limestone shade 2.14, basalt 3.46, mudbrick 1.87, terracotta roof 1.87, timber 3.72, thatch 1.68, road 1.51. The first draft had ground `#C8A66E` with limestone mid `#C9B58C` (1.15) and mudbrick `#B88A56` (1.34): the building would have melted into the ground. No single ground colour separates every face (the best flat ground I could find scored 1.24 at its worst face), so separation is made of three things together: this palette, a thin darker rim on every sprite, and the code-drawn contact shadow under the footprint. Mid faces at 1.31 are the weakest and depend on the rim and the shadow.
 - Overall mood: warm midday light, cool shade. Saturation moderate. No neon, no purple.
 
 ### 4. Materials by tier (the same building growing)
@@ -51,21 +53,27 @@ Domes: only on academy, hospital, market, hall of heroes and the tier-5 castle h
 - A new tier keeps the old tier's shape and adds to it. Do not redesign.
 - Height above the footprint's bottom corner (y=448), **provisional, adjust at Gate 2**: tier 1 up to 190 px, tier 2 up to 240, tier 3 up to 290, tier 4 up to 340, tier 5 up to 400 (the top of the roof or banner is never above y=48). The castle follows the same ladder.
 
+### 5b. The wall ring (decision)
+The Challenge of Kings city views and the Revenge of Sultans courtyard show the wall as the city's silhouette: a long crenellated wall of plain warm stone with towers, ornament kept small. Husoon follows that, using what already exists. **Checked in the code:** the game already draws a rectangular perimeter wall with four corner towers (`drawPerimeter` in `ui.js`, in flat code colours) and only the gate piece is a sprite (`bld_wall_tN`, 5 files, already in the list). **Decision: no extra wall sprites.** Tiling diamond-footprint segments onto the game's rectangular layout would fight the layout. Instead, when Gate 1 passes, the code-drawn perimeter is restyled from this direction (palette above, lighter crenellated coping, darker base course, tower caps in the tier's roof tone, tier look from the materials table). I decide whether sprite segments are worth adding only after seeing the restyled ring in the game. The wall body is plain: no teal, no ornament; the tier shows in material and in the gate.
+
 ### 6. Phone detail budget
 - Buildings are drawn about 150 screen-pixels wide (castle 250), so a 512-px sprite is shown at roughly 40 percent or less.
-- Build each from at most five big masses (for example base, tower, hall, roof, one prop). Doors and windows are simple dark shapes at least 12 px on the canvas. No brick-by-brick texture finer than 8-px courses. At most two small props.
+- Build each from at most five big masses at tiers 1 and 2 and at most seven at tiers 4 and 5 (for example base, tower, hall, roof, one prop; the Revenge of Sultans gatehouse reads clearly with about six). Horizontal bands (tile or dark courses) are allowed when at least 16 px tall on the canvas. Doors and windows are simple dark shapes at least 12 px on the canvas. No brick-by-brick texture finer than 8-px courses. At most two small props.
 - **Acceptance test for every file:** shrink it to 128 px wide next to the tier-1 sprite of the same building. If the building cannot be named and the tier cannot be told apart, it fails.
 
 ### 7. Never
 - No text, letters, numbers, calligraphy, signs, UI or logos. No people (a few distant pixels at most). No animals except a horse in the stable.
 - No game names, no brand names and no "in the style of" in any prompt. Do not copy any existing game's building or castle.
 - No fantasy: no glowing, no dragons, no impossible floating parts.
+- **No effects painted into a sprite**: no fire, smoke, arrows, sparks, glow or rubble. In the references these cover the structure (Clash of Kings, Conquerors 2, Sparta). Effects are drawn by the game over a clean sprite.
+- **No real national flags, no faces or photographs, no mosque, minaret, crescent or other religious symbol.** Three reference promos use real flags and one shows a mosque complex.
+- No stacked costume parts on one building (dragon over castle): one building, one look.
 
 ### 8. Background and delivery
 - Generate each building on a flat pure magenta background `#FF00FF`, nothing else in the frame. A keying step (`v2/tools/art-key.py`, written when the first image arrives) removes the magenta, trims the fringe, and places the sprite on the 512x512 canvas on its anchor. Deliver PNG, sRGB.
 
 ### 9. Prompt: the style block (paste verbatim at the start of every prompt, then add the one-line building description from the list)
-> Hand-painted isometric game sprite of a medieval Levantine fortress-city building. Isometric 2:1 view, camera about 30 degrees above the horizon, seen from the south-east, light from the top-left so the left faces are lit and the right faces are in shade. Soft painted shading with faint brush texture, slightly stylised chunky proportions, thick walls, wide towers, large roofs. No outlines. Three clear value steps: lit face, front face, shaded face. Limestone masonry in horizontal courses (colours: lit #E6D8B8, mid #C9B58C, shade #8A7A74), terracotta roof tiles #B65A3C, timber #6B4A2E, one accent colour only. Warm midday light, cool shadows. No cast shadow, no ground, no people, no text, no symbols. One building, centred, standing on a diamond footprint, on a flat pure magenta #FF00FF background.
+> Hand-painted isometric game sprite of a medieval Levantine fortress-city building. Isometric 2:1 view, camera about 30 degrees above the horizon, seen from the south-east, light from the top-left so the left faces are lit and the right faces are in shade. Soft painted shading with faint brush texture, slightly stylised chunky proportions, thick walls, wide towers, large roofs. No outlines. Three clear value steps: lit face, front face, shaded face. Limestone masonry in horizontal courses (colours: lit #F0E4C6, mid #CDBB92, shade #76686A), terracotta roof tiles #B65A3C, timber #5F4128, one accent colour only. Warm midday light, cool shadows. No cast shadow, no ground, no people, no text, no symbols. One building, centred, standing on a diamond footprint, on a flat pure magenta #FF00FF background.
 
 Add after the block: the tier material from section 4, the accent colour for the building's function, and the line from the list.
 Consistency: once the Gate 1 image is approved, attach it as a style reference to every later prompt if the tool allows, and generate a whole tier of one building in one sitting.
@@ -73,9 +81,18 @@ Consistency: once the Gate 1 image is approved, attach it as a style reference t
 ### 10. Not covered here
 - Hero thumbnails (items 20-24 and 41-51 and the rest of the sixteen). A portrait style is a separate decision and is made before Phase C. The old "painted semi-realistic" line in those items stands until then.
 - The campaign map art (see `docs/reference/campaign-map-study.md`); it needs loader hooks first and is not in this order.
+- Troop formations on the drill field, workers and effects: drawn by the game in code, not in sprites (a Revenge of Sultans courtyard shows the idea: blocks of tiny soldiers on a paved circle).
 
 ### 11. Lines of the list that conflict with this direction (the direction wins; revise these lines before their phase starts)
 Domes or ornament on non-civic buildings, mosque or minaret mentions, and gold before tier 5, by item number: 68 (castle t4 "gold-trimmed banner", domed turret caps), 73 (mint t4 "furnace dome"), 74 (houses t4 "mosque-dome"), 90 (houses t5 "dome, minaret hint"), 93 (stable t5 "gilded gate", marble), 88 and 89 (quarry and mint t5 gold). Tier-1 and tier-2 lines already fit.
+
+### 12. What the screenshots changed (against the first draft)
+1. **Palette contrast: changed by measurement, prompted by the screenshots.** Looking at how the references keep buildings off the ground (dark brick bases against pale courtyards in Revenge of Sultans, green lawns around grey stone in Challenge of Kings), I computed my own palette against my own ground and it failed (limestone mid 1.15, mudbrick 1.34 against the ground). Fixed: new values in section 3 and an acceptance test on the city screen at Gate 1.
+2. **Wall: my first research note was wrong, and the screenshots only raised the question.** I wrote that Husoon's wall is a single gate piece. The code already draws a perimeter ring. Decision in 5b: restyle the ring in code, add no sprites.
+3. **Detail budget loosened a little** (five masses became up to seven at tiers 4 and 5, bands allowed): the Revenge of Sultans gatehouse and the Challenge of Kings towers show that banded, arched towers stay legible. The Sparta frames show the opposite limit, so the cap stays.
+4. **Effects and flags: new "Never" lines** (section 7), from the Clash of Kings, Conquerors 2 and Sparta frames.
+5. **Not changed, although the screenshots tested it:** fortress rather than palace (confirmed); domes only on civic buildings and the tier-5 castle hall; no people in sprites (the references fill the city with workers, which Husoon will do in code); isometric 2:1 camera (fixed by the loader; the steeper reference camera is noted, not copied); the tier ladder (no tier ladder exists on any of the seven store pages, so it stays my decision from first principles).
+6. **Not decided here:** hero portraits (separate decision before Phase C).
 
 ## How to work down the list
 Do the numbered files in order. Stop at the gates and wait for approval before continuing.
@@ -97,8 +114,8 @@ Do the numbered files in order. Stop at the gates and wait for approval before c
 6. `bld_wall_t1.png` — السور (the gate piece of the wall: a gatehouse set in a stretch of wall), levels 1-6: wooden palisade gate with a rough timber gatehouse. [512x256 canvas, base line y=224]
 7. `bld_barracks_t1.png` — الثكنة (barracks: infantry training hall with spear racks), levels 1-6: timber barracks with a training dummy and spear rack. [512x512, footprint 384x192]
 8. `fx_scaffold.png` — construction overlay: wooden scaffolding, ropes, planks and a pile of bricks around an empty diamond; it is drawn over a building while it is being upgraded and alone on an empty plot being built. [512x512, footprint 384x192, bottom corner y=448; transparent in the middle so the building shows through]
-9. `ground_grass.png` — seamless grass and packed earth tile, dry warm green, subtle dirt patches and small stones, no shadows and no large features so it can tile across the whole base. [256x256, seamless]
-10. `ground_stone.png` — seamless worn flagstone/cobble tile in warm sand-grey for the roads, no large features. [256x256, seamless]
+9. `ground_grass.png` — seamless grass and packed earth tile, dry warm green-tan with average colour `#B5A375`, subtle dirt patches and small stones, low contrast (no patch lighter or darker than about 15 percent), no shadows and no large features so it can tile across the whole base. [256x256, seamless]
+10. `ground_stone.png` — seamless worn flagstone/cobble tile in warm sand-grey for the roads, average colour `#D2C9B8`, no large features. [256x256, seamless]
 
 ### Phase B: remaining tier 1 (Gate 2 after the last line of this phase)
 11. `bld_mint_t1.png` — دار السكّة (mint: a counting house with a furnace and coin stacks), levels 1-6: small clay furnace hut with a table and a single chest. [512x512, footprint 384x192]

@@ -55,11 +55,36 @@ Six more store-listing images from the user, not committed. **Observations only;
 - **Challenge of Kings, gate and barracks (a real two-panel screen).** The city panel: a crenellated stone wall with tall towers and red banners, a green drill field where two armies stand in dot grids, trees, a resource bar with VIP 6 and a power number, side buttons, a bottom nav, chat lines. The map panel: green terrain, a city with a pale teal circle around it, a camp of tents, monster icons (a red dragon, a wolf, a scorpion), a dashed march line, a "98 KM" distance bubble, and a march list showing "AT:X:557 Y:540" with a countdown. That is map evidence (copied into `docs/reference/campaign-map-study.md`).
 
 Carry into the direction at finalisation (not applied yet):
-1. **A wall that reads.** Both Challenge of Kings city views show the wall ring as the city's silhouette. Husoon's wall is one gate piece on the bottom gate (`bld_wall_tN`, 512x256). Decide at finalisation whether the order also needs a straight wall segment and a corner tower for the code to tile into a ring. This is a real change to the list, not a style tweak.
+1. **A wall that reads.** Both Challenge of Kings city views show the wall ring as the city's silhouette. *(Correction, 2026-12-19: I first wrote that Husoon's wall is only a gate piece. The code already draws a rectangular perimeter with corner towers; only the gate is a sprite. Decision in ART-ORDER.md section 5b: restyle the ring in code, add no sprites.)*
 2. **No real national flags and no mosques or religious symbols**, which three of these frames use. Already covered by "no symbols", to be stated explicitly.
 3. **A damaged state (rubble and fire) exists in the references.** Husoon has none and does not need one now; noted for the battle view.
 4. **Effects hide structure.** The frames with fire, arrows and unit markers (Conquerors 2 burning castle, both Clash of Kings frames) make the building unreadable. Husoon keeps effects off the sprites and in code, and keeps them from covering the building.
 5. **Palette modes.** Clash of Kings: The West is dark and desaturated, Challenge of Kings is green and teal. Husoon's warm limestone, terracotta and basalt with cool shade is a third look, not a variant of either.
+
+## Seen in building screenshots, batch 3 of 3, and the per-file ledger (2026-12-19)
+Batch 3 (not committed, like all the images):
+- **Sparta, city.** Many small buildings stacked on floating terraces, similar in size, red tile roofs and pale columns, with large Zeus and Atlas statues, dragon wings, red, green and yellow march arrows, real national flags and fire laid over them. Nothing on a single building can be read. It is the failure case: density plus overlays.
+- **Sparta, temple city on the map.** A continuous brown terrain map (not coloured cells) with a mountain temple city and a blue beam, armies as small unit miniatures inside red and blue rings, player-avatar markers (faces) and chevron march routes. Promo frame.
+- **Revenge of Sultans, courtyard crop.** A long crenellated wall in warm brown sandstone with a lighter coping, one corner tower with only a touch of teal, palms at its base, a banner pole, wooden anti-cavalry barriers, a camel rider, and dozens of tiny soldier blocks drawn on a circular pavement. The wall is plain and reads strongly because it is darker than the courtyard floor.
+
+### Ledger: what I took from each of the 15 files
+| # | File | What I took | What I did not take |
+|---|---|---|---|
+| 1 | 01 Revenge of Sultans, city panels, gate and courtyard | Banded, arched gatehouse towers stay legible; a darker brick base separates a wall from the ground; the wall piece is the nearest thing to a fortress | Teal domes on military towers; heavy ornament |
+| 2 | 01 Revenge of Sultans, crop, gate and water channel | Detail that survives: arches, tile bands and crenellations at about 100 px; the idea of a water channel and a bridge as ground features | The red-and-white striped arch (it is their identity) |
+| 3 | 02 Conquerors: Golden Age, city | The castle as one terraced mass with a clear central element; scaffolding as the construction state | Gold and pastel domes, minarets, the crowd of workers in the sprite |
+| 4 | 02 Conquerors: Golden Age, farm and resource area | The farm as fields plus one mill-like landmark; the storehouse with one stripe of colour | Photoreal wheat, carts and horses in the sprite |
+| 5 | 03 Conquerors 2, city | The castle as a compact tall mass at about a third of the screen; a coastal setting as a map idea | Gold onion domes, the density |
+| 6 | 04 Ottoman Empire, city diorama | Nothing for sprites. A reminder that cosmetic castle looks show as separate looks, not tiers | The mosque complex, the plinth, the giant hand |
+| 7 | 03 Conquerors 2, castle under attack | Teal against sand makes a silhouette readable; a compact cluster beats a spread | Fire, flags and trails over the building (none in sprites) |
+| 8 | 04 Ottoman Empire, walled castle under siege | Nothing. It shows a mosque complex and real flags, both outside Husoon's rules | Everything |
+| 9 | 05 Clash of Kings: The West, city | A walled compound whose outer wall is the silhouette; dark European stone as a contrast to Husoon's warm stone | The dragon and behemoth stacked over the castle; the dark palette |
+| 10 | 05 Clash of Kings: The West, walls and waterfront | A broken-wall rubble state exists; effects hide structure, which becomes a Never rule | Rubble and arrows (noted for the battle view only) |
+| 11 | 06 Challenge of Kings, city | The wall ring as the silhouette, towers with their own roof colour on a plain wall, a keep inside; the wall decision 5b | Neoclassical domes, the griffin, the waterfall, the arena |
+| 12 | 06 Challenge of Kings, gate and barracks | A plain crenellated wall with tall towers and red banners reads at phone width; the military accent as red cloth | The drill field of dot soldiers in the sprite (code-drawn instead) |
+| 13 | 07 Sparta, city | The limit: more than about seven masses per building plus overlays destroys readability, so the cap stays and effects stay out of sprites | Everything else |
+| 14 | 07 Sparta, temple city | A building on a map can carry a single bold marker; avatar faces and rings are not for sprites | Faces, rings, beams |
+| 15 | 01 Revenge of Sultans, courtyard crop | The plain warm wall darker than the floor (my contrast fix), the banner pole, tiny soldier blocks drawn on a paved circle (troop formations belong to code) | The camel rider, the barriers |
 
 ## What this research could NOT establish (decide from first principles, not from the games)
 - How any of the seven shows tier 1 versus tier 5 of one building.
