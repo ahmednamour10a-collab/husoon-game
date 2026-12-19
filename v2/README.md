@@ -38,3 +38,6 @@ cd v2 && python3 -m http.server 8765      # ثم افتح http://localhost:8765/
 
 ## Events
 `D.THEMES` (4 weekly themes, ×3 points on the theme's category), `D.EV_MILES` (6 milestones, auto-paid, resources + hero medals only), `D.EV_SIEGES` (historic siege: 3 days every 3rd week, 2 attempts/day, garrison scales to the player's castle). Free-player law: points are earned only by play, nothing is sold or exclusive, a missed week costs only that week's resource/medal chests. Tests: `test/events.test.js`, `test/events-siege.test.js`. Weeks count in game time (`S.clock`); alignment to a server calendar comes with the online layer.
+
+## Shop (design + in-game currency only)
+`D.SHOP`: cosmetic ground looks, hero-portrait frames, titles, plus one tap-saving convenience (the Steward: auto-collect on open, identical output to a manual collect). Currency `S.dinar` is earned by play (`D.DINAR_FREE`); buying dinars with money is not implemented. `D.SHOP_ALLOWED` and `D.NEVER_SOLD` are enforced by `test/shop.test.js`: no item may carry power, speed, access, slots, draws, points, or randomness. Dropped for the law: a build queue (idle builders = faster progress).

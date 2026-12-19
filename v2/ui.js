@@ -155,7 +155,7 @@ function pill(x, y, text, bg, fg, w) { g.font = 'bold 14px Cairo,"DejaVu Sans",s
 let anim = 0;
 function drawCity(now) {
   const t = now / 1000; g.setTransform(dpr * scale, 0, 0, dpr * scale, 0, -camY * dpr * scale); g.clearRect(0, camY, WW, VH / scale + 2);
-  if (!groundCv) buildGround(); g.drawImage(groundCv, 0, 0);
+  if (!groundCv) buildGround(); g.drawImage(groundCv, 0, 0); const lk = E.eqItem('look'); if (lk) { g.fillStyle = lk.tint; g.fillRect(0, 0, WW, 1900); }
   const S = E.S, cl = E.castleLv(); drawPerimeter(E.plotLv('wall'), t);
   const order = [...D.PLOTS].sort((a, b) => pos(a)[1] - pos(b)[1]);
   for (const p of order) {
@@ -319,6 +319,13 @@ function eventsSheet() { $('#sheetTitle').textContent = 'الأحداث'; const 
     h += `<h3 style="margin:12px 0 8px;color:var(--gold2);font-size:14px">الحصار التاريخي</h3><div class="card"><h3>${c.n} ${v.siege.cleared ? '<span class="pill good">فُتحت</span>' : ''}</h3><p class="mut">${c.yr}</p><p>${c.t}</p><p class="mut">${fortLine(c)}</p><p><b>مفتاح المدينة:</b> ${c.key}</p><div class="row"><span class="k">قائد الحامية</span><b>${c.cmd.n}</b></div><div class="row"><span class="k">مفتوح لمدة</span><b>${v.siege.days} أيام</b></div><div class="row"><span class="k">محاولاتك اليوم</span><b>${ltr(v.siege.left + ' / ' + D.SIEGE_ATTEMPTS)}</b></div><div class="row"><span class="k">أول فوز</span><b>${ltr('+' + i.first.medals)} ميدالية بطل لكل قائد</b></div>${costHtml(i.first.res)}<button class="btn" data-a="prepev" data-lv="${c.tg}">جهّز الجيش</button></div>`; }
   else h += `<p class="mut">لا حصار تاريخي الآن. يعود ثلاثة أيام في كل أسبوع ثالث.</p>`;
   return h; }
+function shopSheet() { $('#sheetTitle').textContent = 'المتجر'; const S = E.S, day = E.shopDay();
+  let h = `<div class="card"><div class="row"><span class="k">دنانيرك الذهبية</span><b>${S.dinar}</b></div><p class="mut">تُكسب الدنانير باللعب: أول فتح لكل مدينة، حصار الحدث، أسبوع الحدث الكامل، وإنجاز المهام. لا يُباع هنا شيء يقوّي جيشك أو يسرّع تقدمك: مظاهر وألقاب وإطارات، وكل ما يلي مظهر فقط.</p><p class="mut">شراء الدنانير بالمال غير مفعّل في هذه النسخة.</p></div>`;
+  const kinds = [['look', 'مظهر الأرض'], ['frame', 'إطارات القادة'], ['title', 'الألقاب'], ['autocollect', 'راحة']];
+  for (const [k, nm] of kinds) { h += `<h3 style="margin:12px 0 8px;color:var(--gold2);font-size:14px">${nm}</h3>`;
+    for (const it of D.SHOP.filter(x => x.kind === k)) { const own = S.cos.own[it.id], eq = S.cos.eq[k] === it.id, p = E.shopPrice(it.id), sale = it.id === day;
+      h += `<div class="card${own ? ' dim' : ''}"><h3>${it.n} ${sale ? '<span class="pill good">خصم اليوم</span>' : ''}</h3><p>${it.t}</p><div class="row"><span class="k">السعر</span><b>${sale ? `<s>${it.price}</s> ` : ''}${p}</b></div>${own ? (k === 'autocollect' ? '<span class="pill good">مملوك</span>' : `<button class="btn alt" data-a="equip" data-k="${k}" data-id="${eq ? '' : it.id}">${eq ? 'إزالة' : 'استعمل'}</button>`) : `<button class="btn" data-a="buy" data-id="${it.id}" ${S.dinar < p ? 'disabled' : ''}>${S.dinar < p ? 'دنانير غير كافية' : 'اشترِ'}</button>`}</div>`; } }
+  return h; }
 function campSheet() { const S = E.S; $('#sheetTitle').textContent = ui.st.prep ? 'تجهيز الغزو' : 'الغزو'; if (ui.st.prep) return prepView(ui.st.prep);
   let h = `<div class="card"><div class="row"><span class="k">محاولات اليوم</span><b>${ltr(S.camp.left + ' / ' + D.CAMP_ATTEMPTS)}</b></div><div class="row"><span class="k">غزوات متزامنة</span><b>${ltr(S.marches.length + ' / ' + D.marchSlots(E.castleLv()))}</b></div></div>`;
   for (const m of S.marches) { const out = m.state === 'out', tot = out ? m.arrive - m.start : m.back - m.arrive, left = (out ? m.arrive : m.back) - S.clock;
@@ -363,7 +370,7 @@ function heroCard(h) {
   if (hi.locked) return `<div class="card hero lock"><div class="av">🔒</div><div class="hb"><h3>${h.n}</h3><p class="mut">${h.t}</p><p>يُفتح عند القلعة مستوى <b>${h.unlock}</b> · ${U.n}</p></div></div>`;
   const stars = '★'.repeat(hi.stars) + '☆'.repeat(5 - hi.stars), pct = Math.min(100, hi.medals / hi.up * 100);
   const errs = { hall: 'ارفع دار الأبطال (المستوى ' + hi.cap + ')', medals: 'تحتاج ' + (hi.up - hi.medals) + ' ميدالية', max: 'بلغ الحدّ الأقصى' };
-  return `<div class="card hero ${hi.squad ? 'inSq' : ''}"><div class="av">${ART.has('heroes/thumb_'+h.id+'.png') ? `<img src="assets/heroes/thumb_${h.id}.png" alt="">` : U.ic}</div><div class="hb"><h3>${h.n} <span class="stars">${stars}</span></h3><p class="mut">${h.t}</p>
+  return `<div class="card hero ${hi.squad ? 'inSq' : ''}"><div class="av"${E.eqItem('frame') ? ` style="box-shadow:0 0 0 3px ${E.eqItem('frame').color}"` : ''}>${ART.has('heroes/thumb_'+h.id+'.png') ? `<img src="assets/heroes/thumb_${h.id}.png" alt="">` : U.ic}</div><div class="hb"><h3>${h.n} <span class="stars">${stars}</span></h3><p class="mut">${h.t}</p>
     <div class="row"><span class="k">${U.n} · مستوى</span><b>${hi.lv}</b></div>
     <div class="row"><span class="k">المهارة: ${h.sk.n}</span><b>${ltr('+' + Math.round(hi.skill * 100) + '%')} ${D.SKILL_TXT[h.sk.k]}</b></div>
     <div class="row"><span class="k">لجنود فئته (مستوى)</span><b>${ltr('+' + (hi.lvBonus * 100).toFixed(1) + '%')}</b></div>
@@ -372,7 +379,7 @@ function heroCard(h) {
     <div class="btns"><button class="btn sm" data-a="hup" data-id="${h.id}" ${hi.ok ? '' : 'disabled'}>${hi.ok ? 'ارتقِ إلى ' + (hi.lv + 1) : errs[hi.err]}</button>
     <button class="btn alt sm" data-a="hsq" data-id="${h.id}" ${hi.busy ? 'disabled' : ''}>${hi.squad ? 'أخرجه من الفرقة' : 'ضمّه للفرقة'}</button></div></div></div>`;
 }
-function heroesSheet() { const S = E.S; $('#sheetTitle').textContent = 'القادة التاريخيون';
+function heroesSheet() { const S = E.S; $('#sheetTitle').textContent = 'القادة التاريخيون' + (E.eqItem('title') ? ' · ' + E.eqItem('title').text : '');
   let h = `<button class="btn alt sm" data-a="army">← الجيش</button><div class="card" style="margin-top:10px"><div class="row"><span class="k">خانات الفرقة</span><b>${ltr(S.heroes.squad.length + ' / ' + E.slots())}</b></div><div class="row"><span class="k">أقصى مستوى للبطل (دار الأبطال)</span><b>${E.hallLv() || '—'}</b></div>
     <p>القادة يُفتحون بمستوى القلعة، أو ينضمّون مبكراً بالسحب المجاني. لا شيء يُباع بمال. الميداليات من الغزوات الفائزة والسحب. الفرقة تقود كل غزوة: ترفع سعة الجيش وتقوّي جنود فئاتها.</p></div>`;
   const di = E.drawInfo();
@@ -388,7 +395,7 @@ function logSheet() { const S = E.S; $('#sheetTitle').textContent = 'السجل'
   h += S.log.length ? S.log.map(l => `<div class="row"><span>${l.kind === 'camp' ? (l.city ? 'غزو ' + l.city : 'غزو معسكر ' + l.lv) : l.held ? 'صددت غارة' : 'غارة نُهبت منها موارد'}</span><b style="color:${(l.kind === 'camp' ? l.win : l.held) ? 'var(--green)' : 'var(--red)'}">${(l.kind === 'camp' ? l.win : l.held) ? 'نجاح' : 'خسارة'}</b></div>`).join('') : '<p>لا أحداث بعد.</p>'; return h + '</div>'; }
 
 function renderSheet(force) { if (!ui.sheet) return; const s = ui.sheet; let h = '';
-  if (s.kind === 'plot') h = plotSheet(s.id); else if (s.kind === 'army') h = armySheet(); else if (s.kind === 'camp') h = campSheet(); else if (s.kind === 'heroes') h = heroesSheet(); else if (s.kind === 'events') h = eventsSheet(); else if (s.kind === 'log') h = logSheet();
+  if (s.kind === 'plot') h = plotSheet(s.id); else if (s.kind === 'army') h = armySheet(); else if (s.kind === 'camp') h = campSheet(); else if (s.kind === 'heroes') h = heroesSheet(); else if (s.kind === 'events') h = eventsSheet(); else if (s.kind === 'shop') h = shopSheet(); else if (s.kind === 'log') h = logSheet();
   if (document.activeElement && document.activeElement.tagName === 'SELECT' && !force) return;
   if (h !== ui.lastHtml) { const body = $('#sheetBody'), sc = body.scrollTop; body.innerHTML = h; body.scrollTop = sc; ui.lastHtml = h; } }
 
@@ -408,6 +415,8 @@ $('#sheetBody').addEventListener('click', e => {
   else if (a === 'prep') { const army = {}; ui.st.prep = { lv: +d.lv, army }; }
   else if (a === 'back') ui.st.prep = null;
   else if (a === 'heroes') { openSheet({ kind: 'heroes' }); return; }
+  else if (a === 'buy') { const r = E.shopBuy(d.id); if (r.ok) toast('اشتريت ' + D.SHOPI[d.id].n); }
+  else if (a === 'equip') { E.shopEquip(d.k, d.id || null); ui.lastHtml = ''; if (d.k === 'look') groundCv = null; }
   else if (a === 'events') { openSheet({ kind: 'events' }); return; }
   else if (a === 'prepev') { openSheet({ kind: 'camp' }); ui.st.prep = { lv: +d.lv, army: {} }; renderSheet(true); return; }
   else if (a === 'army') { openSheet({ kind: 'army' }); return; }

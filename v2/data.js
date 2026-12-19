@@ -346,3 +346,30 @@ D.evSiegeAt = (week, lv) => { const t = D.EV_SIEGES[Math.floor(week / D.SIEGE_EV
 D.isCity = tg => tg > D.CITY_BASE;
 D.cityOf = tg => tg > D.SIEGE_BASE ? D.EVC : D.CITIES[tg - D.CITY_BASE - 1];
 D.EVC = null;                                                           // يضبطها المحرك: حصار الحدث الحالي
+
+/* =====================================================================
+   المتجر — قانون اللاعب المجاني: لا يُباع إلا ما لا يغيّر القوة أو سرعة التقدم أو الوصول،
+   ولا شيء عشوائي. العملة «الدينار الذهبي» تُكسب مجاناً باللعب (قطرة بطيئة)، وشراؤها بالمال غير مفعّل في هذه النسخة.
+   كل رقم «مؤقت».
+   ===================================================================== */
+D.SHOP_ALLOWED = ['look', 'frame', 'title', 'autocollect'];     // الأنواع المسموحة فقط؛ أي نوع آخر يُرفض في الاختبار
+D.SHOP = [
+  { id: 'look_autumn', kind: 'look', n: 'أرض الخريف', price: 300, tint: 'rgba(200,120,40,.20)', t: 'تلوّن أرض المدينة بدفء الخريف.' },
+  { id: 'look_snow',   kind: 'look', n: 'أرض الثلج',  price: 300, tint: 'rgba(225,238,255,.30)', t: 'غطاء ثلجي على الأرض.' },
+  { id: 'look_dusk',   kind: 'look', n: 'أرض الغروب', price: 300, tint: 'rgba(120,60,160,.22)', t: 'أرض بلون الغروب.' },
+  { id: 'look_sand',   kind: 'look', n: 'أرض الصحراء', price: 300, tint: 'rgba(235,195,110,.26)', t: 'رمال دافئة.' },
+  { id: 'frame_gold',  kind: 'frame', n: 'إطار ذهبي',  price: 150, color: '#f1c75a', t: 'إطار لصور القادة.' },
+  { id: 'frame_azure', kind: 'frame', n: 'إطار لازوردي', price: 150, color: '#59b4ff', t: 'إطار لصور القادة.' },
+  { id: 'frame_crimson', kind: 'frame', n: 'إطار قرمزي', price: 150, color: '#ff6b6b', t: 'إطار لصور القادة.' },
+  { id: 'title_fatih',  kind: 'title', n: 'لقب: الفاتح',        price: 200, text: 'الفاتح', t: 'لقب يظهر تحت اسمك.' },
+  { id: 'title_thughur', kind: 'title', n: 'لقب: حارس الثغور', price: 200, text: 'حارس الثغور', t: 'لقب يظهر تحت اسمك.' },
+  { id: 'title_amir',   kind: 'title', n: 'لقب: أمير القلعة',   price: 200, text: 'أمير القلعة', t: 'لقب يظهر تحت اسمك.' },
+  { id: 'steward',     kind: 'autocollect', n: 'الوكيل', price: 600, t: 'يجمع ما أنتجته مبانيك عند فتح اللعبة. لا يزيد الإنتاج ولا يسرّع شيئاً، فالمخزن يحفظ إنتاجك على أي حال.' },
+];
+D.SHOPI = Object.fromEntries(D.SHOP.map(x => [x.id, x]));
+D.SHOP_DAILY_OFF = .2;                                         // خصم على صنف واحد يتبدّل كل يوم (أصناف مظهرية فقط)
+/* قطرة الدنانير المجانية: تُكسب باللعب فقط */
+D.DINAR_FREE = { city: 10, siege: 15, milestone6: 20, objectives: 30, weekly: 10 };
+D.DINAR_START = 50;
+/* ما لن يُباع أبداً (يُفحص في الاختبار أن لا صنف يطابقه) */
+D.NEVER_SOLD = ['troops', 'resources', 'speedup', 'builder', 'slot', 'hero', 'medals', 'draw', 'points', 'shield', 'power', 'queue', 'random'];

@@ -17,7 +17,7 @@ const E = (() => {
       res: { ...D.START },
       b: { castle: { lv: 1, store: 0, up: null }, wall: { lv: 1, store: 0, up: null }, houses1: { lv: 1, store: 0, up: null } },
       army: {}, wounded: {}, train: {}, heal: null, marches: [], nextId: 1,
-      camp: { cleared: 0, left: D.CAMP_ATTEMPTS, day: 0, cc: {}, cleft: D.CITY_ATTEMPTS }, ev: { week: -1, pts: 0, got: 0, siege: null, sleft: D.SIEGE_ATTEMPTS, sday: -1 },
+      camp: { cleared: 0, left: D.CAMP_ATTEMPTS, day: 0, cc: {}, cleft: D.CITY_ATTEMPTS }, ev: { week: -1, pts: 0, got: 0, siege: null, sleft: D.SIEGE_ATTEMPTS, sday: -1 }, dinar: D.DINAR_START, cos: { own: {}, eq: {} },
       shieldUntil: 0, nextRaid: 6 * 3600e3, log: [], obj: 0, tokenDay: -1, starving: false,
       stats: { trained: 0, wins: 0, losses: 0, raids: 0 },
       heroes: { own: {}, squad: [], draw: { left: D.DRAWS_PER_DAY, day: 0, pity: 0, n: 0 } }, tech: { lv: {}, cur: null },
@@ -88,15 +88,23 @@ const E = (() => {
   const weekIdx = () => Math.floor(dayIdx() / D.EV_WEEK), theme = () => D.THEMES[weekIdx() % D.THEMES.length];
   function evPts(cat, base) { if (!(base > 0)) return; const v = S.ev; v.pts += base * (theme().cat === cat ? D.THEME_MUL : 1);
     while (v.got < D.EV_MILES.length && v.pts >= D.EV_MILES[v.got]) { const rw = D.evReward(v.got, castleLv()); give(rw.res);
-      if (rw.medals) for (const id of Object.keys(H().own)) addMedals(id, rw.medals); emit('evmile', { i: v.got, rw }); v.got++; } }
+      if (rw.medals) for (const id of Object.keys(H().own)) addMedals(id, rw.medals); if (v.got === D.EV_MILES.length - 1) addDinar(D.DINAR_FREE.milestone6); emit('evmile', { i: v.got, rw }); v.got++; } }
   function evSync() {                                              // تدوير الأسبوع والحصار واليوم
     const w = weekIdx(), v = S.ev, inW = dayIdx() - w * D.EV_WEEK;
-    if (v.week !== w) { v.week = w; v.pts = 0; v.got = 0; v.siege = null; v.sday = -1; }
+    if (v.week !== w) { if (v.week >= 0) addDinar(D.DINAR_FREE.weekly); v.week = w; v.pts = 0; v.got = 0; v.siege = null; v.sday = -1; }
     const active = w % D.SIEGE_EVERY === D.SIEGE_EVERY - 1 && inW < D.SIEGE_DAYS;
     if (active && !v.siege) v.siege = { lv: Math.max(8, castleLv()) };
     if (!active) v.siege = null;
     D.EVC = v.siege ? D.evSiegeAt(w, v.siege.lv) : null;
     if (v.sday !== dayIdx()) { v.sday = dayIdx(); v.sleft = D.SIEGE_ATTEMPTS; } }
+  /* ---------- المتجر (دنانير تُكسب باللعب؛ لا شراء بمال حقيقي في هذه النسخة) ---------- */
+  function addDinar(n) { S.dinar += n; emit('dinar', { n }); }
+  const shopDay = () => D.SHOP.filter(x => x.kind !== 'autocollect')[dayIdx() % D.SHOP.filter(x => x.kind !== 'autocollect').length].id;
+  const shopPrice = id => { const it = D.SHOPI[id]; return id === shopDay() ? Math.round(it.price * (1 - D.SHOP_DAILY_OFF)) : it.price; };
+  function shopBuy(id) { const it = D.SHOPI[id]; if (!it) return { ok: false, err: 'none' }; if (S.cos.own[id]) return { ok: false, err: 'owned' };
+    const p = shopPrice(id); if (S.dinar < p) return { ok: false, err: 'dinar' }; S.dinar -= p; S.cos.own[id] = true; if (it.kind !== 'autocollect') S.cos.eq[it.kind] = id; emit('shopbuy', { id }); return { ok: true }; }
+  function shopEquip(kind, id) { if (id && !S.cos.own[id]) return false; if (id) S.cos.eq[kind] = id; else delete S.cos.eq[kind]; return true; }
+  const eqItem = kind => D.SHOPI[S.cos.eq[kind]] || null;
   function evInfo() { const w = weekIdx(), v = S.ev, th = theme(), inW = dayIdx() - w * D.EV_WEEK;
     return { week: w, theme: th, daysLeft: D.EV_WEEK - inW, pts: Math.floor(v.pts), got: v.got, miles: D.EV_MILES.map((at, i) => ({ at, done: i < v.got, rw: D.evReward(i, castleLv()) })),
       siege: D.EVC ? { city: D.EVC, left: v.sleft, days: D.SIEGE_DAYS - inW, cleared: !!S.camp.cc[D.EVC.id] } : null }; }
@@ -315,6 +323,7 @@ const E = (() => {
     rep.heroes = [...(m.heroes || [])]; rep.medals = m.medals; rep.first = first;
     rep.loot = m.loot; rep.hurt = m.hurt; rep.died = m.died;
     S.stats[rep.win ? 'wins' : 'losses']++;
+    if (rep.win && city && first) addDinar(city.ev ? D.DINAR_FREE.siege : D.DINAR_FREE.city);
     if (rep.win && !city) S.camp.cleared = Math.max(S.camp.cleared, m.lv);
     if (rep.win) evPts('war', city ? (city.ev ? D.EV_PTS.siege : D.EV_PTS.city) : D.EV_PTS.camp);
     m.state = 'back'; m.back = S.clock + (m.arrive - m.start);
@@ -356,7 +365,7 @@ const E = (() => {
     if (S.camp.day !== dayIdx()) { S.camp.day = dayIdx(); S.camp.left = D.CAMP_ATTEMPTS; S.camp.cleft = D.CITY_ATTEMPTS; }
     if (S.heroes.draw.day !== dayIdx()) { S.heroes.draw.day = dayIdx(); S.heroes.draw.left = D.DRAWS_PER_DAY; }
     raidCheck(); heroUnlocks();
-    while (S.obj < D.OBJ.length && D.OBJ[S.obj].ok(api)) { give(D.OBJ[S.obj].rw); emit('obj', S.obj); S.obj++; }
+    while (S.obj < D.OBJ.length && D.OBJ[S.obj].ok(api)) { give(D.OBJ[S.obj].rw); emit('obj', S.obj); S.obj++; if (S.obj === D.OBJ.length) addDinar(D.DINAR_FREE.objectives); }
   }
   function nextEventDelta() { let m = 1e12; const at = t => { if (t > S.clock) m = Math.min(m, t - S.clock); };
     for (const p of D.PLOTS) { const b = S.b[p.id]; if (b && b.up) at(b.up.end); }
@@ -369,10 +378,10 @@ const E = (() => {
   function init(opt = {}) {
     speed = opt.speed || 1; let loaded = false;
     try { if (!opt.fresh) { const raw = localStorage.getItem(KEY); if (raw) { S = JSON.parse(raw).S; loaded = true; } } } catch (e) { }
-    if (!S) S = fresh(); if (!S.heroes) S.heroes = { own: {}, squad: [] }; if (!S.heroes.draw) S.heroes.draw = { left: D.DRAWS_PER_DAY, day: dayIdx(), pity: 0, n: 0 }; if (!S.tech) S.tech = { lv: {}, cur: null }; if (!S.ev) S.ev = { week: -1, pts: 0, got: 0, siege: null, sleft: D.SIEGE_ATTEMPTS, sday: -1 }; if (!S.camp.cc) { S.camp.cc = {}; S.camp.cleft = D.CITY_ATTEMPTS; }
+    if (!S) S = fresh(); if (!S.heroes) S.heroes = { own: {}, squad: [] }; if (!S.heroes.draw) S.heroes.draw = { left: D.DRAWS_PER_DAY, day: dayIdx(), pity: 0, n: 0 }; if (!S.tech) S.tech = { lv: {}, cur: null }; if (S.dinar === undefined) { S.dinar = D.DINAR_START; S.cos = { own: {}, eq: {} }; } if (!S.ev) S.ev = { week: -1, pts: 0, got: 0, siege: null, sleft: D.SIEGE_ATTEMPTS, sday: -1 }; if (!S.camp.cc) { S.camp.cc = {}; S.camp.cleft = D.CITY_ATTEMPTS; }
     let away = 0;
     if (loaded) { away = Math.min(14 * 86400e3, (Date.now() - S.saved) * speed); advance(away); }
-    heroUnlocks();
+    heroUnlocks(); if (loaded && S.cos.own.steward) collectAll();
     return { loaded, away };
   }
   function reset() { S = fresh(); heroUnlocks(); save(); }
@@ -382,6 +391,6 @@ const E = (() => {
     can, buildInfo, startBuild, finishFree, freeFinishInfo, collect, collectAll, trainInfo, train, healInfo, heal, convert,
     heroInfo, drawInfo, draw, heroUp, squadToggle, heroBonus, heroCapOf, freeSquad, slots, hallLv, heroUnlocks, addMedals,
     techInfo, techStart, techLv, techB, acadLv, capNow,
-    simulate, campInfo, cityInfo, cityBonus, cityForecast, evInfo, evPts, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
+    simulate, campInfo, cityInfo, cityBonus, cityForecast, evInfo, evPts, shopBuy, shopEquip, shopPrice, shopDay, eqItem, addDinar, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
   return api;
 })();
