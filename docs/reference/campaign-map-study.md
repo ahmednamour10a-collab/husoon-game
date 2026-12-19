@@ -2,6 +2,8 @@
 
 Written 2026-12-19. Nothing built. Nothing generated.
 
+**STATUS: decision stands as a draft until map screenshots of the seven games have been seen** (text-only evidence so far).
+
 **How to read the evidence.** Sources are text pages (store listings, guides, reviews) and the earlier research file `docs/reference/seven-games.md` (cited "ref §3.x", with its own bracket sources). **No map screenshot was viewed**, so every "how it looks" answer is "not found" unless a page says it in words. "Not found" means the search and page reads returned nothing on that point; it is not a claim that the game lacks it. Dates are the page's own date where it shows one, otherwise the date the stored copy was retrieved.
 
 Game identification is the same as in `v2/assets/ART-RESEARCH.md`.

@@ -6,6 +6,8 @@ Everything here is read by the loader in `v2/ui.js` (`ART`). Filenames are exact
 
 ## Art direction (applies to every building, scaffold and ground file)
 
+**STATUS: DRAFT, not final.** Written from text sources only. It is re-checked against the user's reference screenshots of the seven games before it is finalised; Gate 0 stays closed until then. Nothing is generated.
+
 **Decision (2026-12-19, replaces the earlier direction; basis in `ART-RESEARCH.md`).** Husoon is a **fortress city, not a palace**. Five of the seven reference games converge on one look (sand, gold, turquoise domes, ornament) and one reviewer already reads it as a fantasy palace. Husoon's campaign cities are real fortresses (Marqab, Acre, Edessa, Antioch, Constantinople), and the game is called Husoon, "fortresses". So the look is **heavy Levantine and Mediterranean stone masonry: thick walls, towers, crenellations, arched gates, courtyards**. Ornament is earned late and stays small. Gold is a tier-5 highlight only. Nothing in the sources forced this; it is a choice made to look different from the other five and to fit the game's own cities.
 
 ### 1. Camera and canvas (fixed by the loader, do not change)
