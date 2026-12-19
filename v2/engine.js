@@ -206,7 +206,7 @@ const E = (() => {
 
   /* ---------- المعركة: مراحل (قرارات 1-3) ---------- */
   const K_LETHAL = 3.0;                                  // مؤقت: ضبط طول المعركة نحو ٨ جولات
-  const PRI_FRONT = ['inf', 'sie', 'cav', 'arc'], PRI_REAR = ['arc', 'sie', 'inf', 'cav'];
+  const PRI = { inf: ['cav', 'inf', 'sie', 'arc'], arc: ['inf', 'cav', 'sie', 'arc'], sie: ['inf', 'sie', 'cav', 'arc'], cav: ['inf', 'sie', 'cav', 'arc'] }, PRI_REAR = ['arc', 'sie', 'inf', 'cav'];   // كل صنف يلاحق من يتفوّق عليه
   function simulate(attMap, defMap, opt = {}) {
     const mk = (m, side) => Object.entries(m).filter(([, n]) => n > 0).map(([k, n]) => { const { u, t } = D.parse(k), s = D.stat(u, t);
       return { k, u, t, side, n0: n, s, hp: n * s.hp, n }; });
@@ -224,10 +224,12 @@ const E = (() => {
       const act = (side, mine, foes) => { const mul = side === 0 ? attMul : defMul;
         for (const g of mine.filter(alive)) {
           if (ph === 1 && g.s.rng < 3) continue;                         // الرمي: ذوو المدى فقط
-          const pri = (g.u === 'cav' && ph >= 2) ? PRI_REAR : PRI_FRONT; let tg = null;
+          const pri = (g.u === 'cav' && ph >= 2) ? PRI_REAR : PRI[g.u]; let tg = null;
           for (const pu of pri) { tg = foes.find(f => alive(f) && f.u === pu); if (tg) break; }
           if (!tg) continue;
-          const atk = g.s.atk * mul * (g.u === 'sie' ? D.SIEGE_FIELD : 1), raw = cnt(g) * atk * (atk / (atk + tg.s.def)) * mulCounter(g.u, tg.u) * K_LETHAL * (ph === 1 ? (g.s.vol || 1) : 1);
+          let screen = 1;                                                  // مشاة العدو تحجب فرساننا عن مؤخرته (مؤقت)
+          if (g.u === 'cav' && ph >= 2 && tg.u !== 'inf') { const live = foes.filter(alive), tot = live.reduce((x, f) => x + f.hp, 0), inf = live.filter(f => f.u === 'inf').reduce((x, f) => x + f.hp, 0); screen = 1 - D.SCREEN * (tot ? inf / tot : 0); }
+          const atk = g.s.atk * mul * (g.u === 'sie' ? D.SIEGE_FIELD : 1), raw = cnt(g) * atk * (atk / (atk + tg.s.def)) * mulCounter(g.u, tg.u) * screen * K_LETHAL * (ph === 1 ? (g.s.vol || 1) : 1);
           dmg.set(tg, (dmg.get(tg) || 0) + raw);
         } };
       act(0, A, Dg); act(1, Dg, A);
