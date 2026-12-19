@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Key a sprite generated on flat magenta (#FF00FF) into a transparent 512x512 PNG.
+
+  python3 v2/tools/art-key.py IN.png OUT.png [--fit-foot W] [--size 512]
+
+Without --fit-foot the whole image is scaled to --size, because the prompt files
+already ask for the composition in percentages (footprint bottom corner about 12
+percent above the bottom edge). With --fit-foot W (384 for most buildings, 512 for
+the castle and the wall) the sprite is trimmed, scaled so its opaque width is W
+px and placed with its lowest opaque point on y = 448, centred on x = 256.
+
+It prints what it measured so a bad composition is visible, not silently fixed:
+bounding box, top of the sprite (y), bottom (y), and leftover magenta.
+Needs Pillow and numpy only.
+"""
+import sys, argparse
+import numpy as np
+from PIL import Image
+
+CANVAS_BOTTOM = 448  # footprint bottom corner (ART-ORDER.md section 1)
+
+
+def smoothstep(x, a, b):
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def key_magenta(rgb):
+    """rgb: float array HxWx3 in 0..255. Returns (rgb_despilled, alpha 0..1)."""
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    m = np.minimum(r, b) - g  # how magenta a pixel is: high R and B with low G
+    alpha = 1.0 - smoothstep(m, 80.0, 190.0)
+    # Despill: only blue is pulled down. Warm browns and reds have B < G already,
+    # so they are untouched; a magenta fringe has B > G and loses that excess.
+    spill = (b > g) & (alpha < 0.999)
+    # also treat the one-pixel ring around transparent areas as edge
+    edge = alpha < 0.999
+    k = edge.copy()
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        k |= np.roll(np.roll(edge, dy, 0), dx, 1)
+    sel = k & (b > g)
+    b2 = np.where(sel, g + (b - g) * 0.1, b)
+    r2 = np.where(sel & (r > g), g + (r - g) * 0.75, r)  # a little red too, spill tints red
+    out = np.stack([r2, g, b2], axis=-1)
+    return out, alpha
+
+
+def measure(rgba):
+    a = rgba[..., 3] > 8
+    ys, xs = np.where(a)
+    if len(ys) == 0:
+        return None
+    rgb = rgba[..., :3].astype(float)
+    m = np.minimum(rgb[..., 0], rgb[..., 2]) - rgb[..., 1]
+    left_mag = int(((m > 70) & a).sum())
+    return dict(x0=int(xs.min()), x1=int(xs.max()), y_top=int(ys.min()), y_bottom=int(ys.max()),
+                width=int(xs.max() - xs.min() + 1), opaque_px=int(a.sum()), magenta_left=left_mag)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('src'); ap.add_argument('dst')
+    ap.add_argument('--fit-foot', type=float, default=None, help='opaque width in px after fitting (384 or 512)')
+    ap.add_argument('--size', type=int, default=512)
+    a = ap.parse_args(argv)
+
+    im = Image.open(a.src).convert('RGB')
+    rgb = np.asarray(im).astype(float)
+    rgb2, alpha = key_magenta(rgb)
+    rgba = np.dstack([np.clip(rgb2, 0, 255), np.clip(alpha * 255, 0, 255)]).astype(np.uint8)
+    out = Image.fromarray(rgba, 'RGBA')
+
+    if a.fit_foot:
+        arr = np.asarray(out)
+        opq = arr[..., 3] > 8
+        ys, xs = np.where(opq)
+        if len(ys) == 0:
+            sys.exit('nothing opaque after keying: is the background really #FF00FF?')
+        crop = out.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+        s = a.fit_foot / crop.width
+        crop = crop.resize((max(1, round(crop.width * s)), max(1, round(crop.height * s))), Image.LANCZOS)
+        canvas = Image.new('RGBA', (a.size, a.size), (0, 0, 0, 0))
+        x = a.size // 2 - crop.width // 2
+        y = CANVAS_BOTTOM - crop.height
+        canvas.paste(crop, (x, y), crop)
+        out = canvas
+    else:
+        if out.size != (a.size, a.size):
+            if out.width != out.height:
+                sys.exit(f'image is {out.width}x{out.height}, not square; use --fit-foot')
+            # premultiplied resize so the edge does not pick up a dark halo
+            arr = np.asarray(out).astype(float)
+            pm = arr[..., :3] * (arr[..., 3:4] / 255.0)
+            def rs(chan):
+                return np.asarray(Image.fromarray(chan.astype(np.float32), 'F').resize((a.size, a.size), Image.LANCZOS))
+            al = rs(arr[..., 3])
+            cs = [rs(pm[..., i]) for i in range(3)]
+            al_c = np.clip(al, 0, 255)
+            div = np.maximum(al_c / 255.0, 1e-4)
+            col = np.stack([np.clip(c / div, 0, 255) for c in cs], axis=-1)
+            out = Image.fromarray(np.dstack([col, al_c]).astype(np.uint8), 'RGBA')
+
+    out.save(a.dst)
+    mt = measure(np.asarray(out))
+    print('keyed ->', a.dst)
+    if mt:
+        print('  bbox x %d..%d (width %d), top y %d, bottom y %d, magenta left over: %d px' %
+              (mt['x0'], mt['x1'], mt['width'], mt['y_top'], mt['y_bottom'], mt['magenta_left']))
+        print('  spec: bottom corner near y=448, top y per tier (castle t1 about 150)')
+    return mt
+
+
+if __name__ == '__main__':
+    main()
