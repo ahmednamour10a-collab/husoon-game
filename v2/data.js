@@ -142,7 +142,7 @@ D.parse = k => ({ u: k.slice(0, 3), t: +k.slice(3) });
 // العداد: قوة العدو في مضاعفات القرار 2
 D.SCREEN = .8;                                                         // أقصى حجب تعطيه مشاة العدو لفرساننا عن رماته وعجلاته (مؤقت)
 D.SIEGE_FIELD = .45;                                                  // العجلات ضعيفة ضد الجنود (قوتها في هدم الأسوار) — مؤقت
-D.COUNTER = { 'inf>cav': 1.3, 'cav>arc': 1.3, 'arc>inf': 1.2, 'sie>wall': 1.3 };   // مؤقت (G7† يطبع ٢٠٪ و٣٠٪)
+D.COUNTER = { 'inf>cav': 1.6, 'cav>arc': 1.6, 'arc>inf': 1.5, 'sie>wall': 1.3 };   // مؤقت (G7† يطبع ٢٠٪ و٣٠٪)
 
 /* ---------- الغزو (قرارات 10-15) ---------- */
 D.marchCap = cl => Math.round(60 * Math.pow(45, (cl - 1) / (D.MAXL - 1)));        // منحنى G6 ٤٥ ضعفاً، القيمة الأولية مؤقتة
@@ -265,29 +265,29 @@ D.TERR = {                                          // أثر الأرض: تعد
 };
 /* id, الاسم، السنة، مستوى القلعة المطلوب، نسبة قوة الحامية إلى جيش مرجعي (r)، التركيبة، شكل التحصين، قائد الحامية */
 D.CITIES = [
-  { id: 'qurtuba',  n: 'قرطبة',        yr: '١٣٨هـ / ٧٥٦م',           lv: 8,  r: .481, mix: { inf: .6, arc: .3, cav: .1 },  walls: 1, towers: 3,  gates: 1, moat: 0, terr: 'valley',     cmd: { n: 'عبد الرحمن الداخل', cls: 'cav' },
-    brk: { sie: 1 }, full: .20, dvol: 0,   key: 'حاميتها ٦٠٪ مشاة: الرماة يتفوقون عليها، وقليل من العجلات يكسر السور',
+  { id: 'qurtuba',  n: 'قرطبة',        yr: '١٣٨هـ / ٧٥٦م',           lv: 8,  r: .621, mix: { inf: .65, arc: .25, cav: .1 },  walls: 1, towers: 3,  gates: 1, moat: 0, terr: 'valley',     cmd: { n: 'عبد الرحمن الداخل', cls: 'cav' },
+    brk: { sie: 1 }, full: .20, dvol: 0,   key: 'حاميتها مشاة: رماة مع قليل من العجلات لكسر السور، والفرسان وحدهم أضعف الخيارات',
     t: 'سور لبن على أساس سور روماني قديم، وبوابة واحدة عند القنطرة.' },
-  { id: 'manzikert',n: 'ملاذكرد',      yr: '٤٦٣هـ / ١٠٧١م',          lv: 8,  r: .385, mix: { arc: .55, cav: .25, inf: .2 }, walls: 0, towers: 2,  gates: 1, moat: 0, terr: 'hill',       cmd: { n: 'ألب أرسلان', cls: 'arc' },
-    brk: {}, full: 1, dvol: .9,        key: 'رماة التل كثيرون ولا مشاة يحجبونهم: الفرسان يطحنونهم والمشاة تتحمل الرمي',
+  { id: 'manzikert',n: 'ملاذكرد',      yr: '٤٦٣هـ / ١٠٧١م',          lv: 8,  r: .443, mix: { arc: .6, cav: .2, inf: .2 }, walls: 0, towers: 2,  gates: 1, moat: 0, terr: 'hill',       cmd: { n: 'ألب أرسلان', cls: 'arc' },
+    brk: {}, full: 1, dvol: .9,        key: 'حامية رماة على تل: الفرسان تدهسهم، والمشاة الكثيرة تخسر تحت المطر',
     t: 'قلعة على تل بلا سور مدينة، ورماة على مرتفع فوق السهل.' },
-  { id: 'damietta', n: 'دمياط',        yr: '٦١٥ إلى ٦١٨هـ / ١٢١٨ إلى ١٢٢١م', lv: 8, r: .465, mix: { inf: .5, arc: .3, cav: .2 }, walls: 1, towers: 3,  gates: 2, moat: 0, terr: 'delta',      cmd: { n: 'الكامل محمد', cls: 'inf' },
-    brk: { sie: 1 }, full: .20, dvol: 0,  key: 'طين الدلتا يعطّل العجلات: مشاة ورماة بلا عجلات',
+  { id: 'damietta', n: 'دمياط',        yr: '٦١٥ إلى ٦١٨هـ / ١٢١٨ إلى ١٢٢١م', lv: 8, r: .592, mix: { cav: .5, inf: .3, arc: .2 }, walls: 1, towers: 3,  gates: 2, moat: 0, terr: 'delta',      cmd: { n: 'الكامل محمد', cls: 'inf' },
+    brk: { sie: 1 }, full: .20, dvol: 0,  key: 'فرسان الحامية يصدّهم المشاة، وطين الدلتا يعطّل العجلات',
     t: 'سور ساحلي وسلسلة بين برجين في النيل.' },
-  { id: 'edessa',   n: 'الرها',        yr: '٥٣٩هـ / ١١٤٤م',          lv: 13, r: .406, mix: { inf: .4, arc: .35, cav: .25 }, walls: 1, towers: 6,  gates: 2, moat: 1, terr: 'rock',       cmd: { n: 'عماد الدين زنكي', cls: 'cav' },
+  { id: 'edessa',   n: 'الرها',        yr: '٥٣٩هـ / ١١٤٤م',          lv: 13, r: .498, mix: { inf: .55, arc: .25, cav: .2 }, walls: 1, towers: 6,  gates: 2, moat: 1, terr: 'rock',       cmd: { n: 'عماد الدين زنكي', cls: 'cav' },
     brk: { inf: 1 }, full: .45, dvol: .3,  key: 'النقب تحت البرج عمل المشاة، والخندق يصدّ العجلات',
     t: 'سور عالٍ وخندق ماء وقلعتان داخليتان. العجلات هنا أضعف أثراً على السور.' },
-  { id: 'acre',     n: 'عكا',          yr: '٦٩٠هـ / ١٢٩١م',          lv: 15, r: .402, mix: { inf: .4, cav: .35, arc: .25 }, walls: 2, towers: 12, gates: 1, moat: 1, terr: 'peninsula',  cmd: { n: 'الأشرف خليل', cls: 'sie' },
-    brk: { sie: .6, inf: .4 }, full: .40, dvol: .4, key: 'سوران وخندق: مشاة وعجلات معاً، والرماة وحدهم لا يكفون',
+  { id: 'acre',     n: 'عكا',          yr: '٦٩٠هـ / ١٢٩١م',          lv: 15, r: .455, mix: { inf: .4, cav: .35, arc: .25 }, walls: 2, towers: 12, gates: 1, moat: 1, terr: 'peninsula',  cmd: { n: 'الأشرف خليل', cls: 'sie' },
+    brk: { sie: .6, inf: .4 }, full: .40, dvol: .4, key: 'سوران وخندق: مشاة تحمل الجيش، والرماة وحدهم أضعف الخيارات',
     t: 'سوران مزدوجان وخندق واثنا عشر برجاً وميناء.' },
-  { id: 'marqab',   n: 'المرقب',       yr: '٦٨٤هـ / ١٢٨٥م',          lv: 17, r: .381, mix: { arc: .45, inf: .35, cav: .2 }, walls: 1, towers: 5,  gates: 1, moat: 0, terr: 'mountain',   cmd: { n: 'سيف الدين قلاوون', cls: 'sie' },
-    brk: { arc: 1 }, full: .40, dvol: .4, key: 'الممر الوحيد يُفتح بإسكات من على الحرف: الرماة، أما الفرسان والعجلات فمعطّلة',
+  { id: 'marqab',   n: 'المرقب',       yr: '٦٨٤هـ / ١٢٨٥م',          lv: 17, r: .468, mix: { arc: .55, inf: .3, cav: .15 }, walls: 1, towers: 5,  gates: 1, moat: 0, terr: 'mountain',   cmd: { n: 'سيف الدين قلاوون', cls: 'sie' },
+    brk: { arc: 1 }, full: .40, dvol: .4, key: 'الممر الوحيد يُفتح بإسكات من على الحرف: الرماة، والعجلات معطّلة',
     t: 'حصن على حرف صخرة بمدخل منحدر واحد: الفرسان والعجلات تتعطل.' },
-  { id: 'antioch',  n: 'أنطاكية',      yr: '٦٦٦هـ / ١٢٦٨م',          lv: 20, r: .467, mix: { inf: .45, arc: .3, cav: .25 }, walls: 1, towers: 8,  gates: 2, moat: 0, terr: 'openvalley', cmd: { n: 'الظاهر بيبرس', cls: 'cav' },
-    brk: { cav: 1 }, full: .35, dvol: 0, key: 'سور طويل وحامية قليلة: مشاة وفرسان، ولا حاجة للعجلات',
+  { id: 'antioch',  n: 'أنطاكية',      yr: '٦٦٦هـ / ١٢٦٨م',          lv: 20, r: .568, mix: { cav: .45, arc: .3, inf: .25 }, walls: 1, towers: 8,  gates: 2, moat: 0, terr: 'openvalley', cmd: { n: 'الظاهر بيبرس', cls: 'cav' },
+    brk: { cav: 1 }, full: .35, dvol: 0, key: 'سور طويل تكسره الفرسان قبل أن تجتمع الحامية، والعجلات أسوأ خيار',
     t: 'سور طويل على نهر العاصي وحامية قليلة، والسهل مفتوح للفرسان.' },
-  { id: 'constantinople', n: 'القسطنطينية', yr: '٨٥٧هـ / ١٤٥٣م',    lv: 25, r: .379, mix: { arc: .4, inf: .35, cav: .25 }, walls: 3, towers: 10, gates: 3, moat: 1, terr: 'peninsula2', cmd: { n: 'محمد الفاتح', cls: 'sie' },
-    brk: { sie: 1 }, full: .35, dvol: .5, key: 'ثلاثة أسوار: لا يكفي صنف واحد، رماة وعجلات ومشاة معاً',
+  { id: 'constantinople', n: 'القسطنطينية', yr: '٨٥٧هـ / ١٤٥٣م',    lv: 25, r: .406, mix: { arc: .35, inf: .35, cav: .3 }, walls: 3, towers: 10, gates: 3, moat: 1, terr: 'peninsula2', cmd: { n: 'محمد الفاتح', cls: 'sie' },
+    brk: { sie: 1 }, full: .35, dvol: .5, key: 'ثلاثة أسوار: جيش مركّب من الأصناف كلها مع عجلات، والرماة وحدهم أضعف الخيارات',
     t: 'ثلاثة أسوار وخندق وسلسلة تغلق القرن الذهبي. العجلات هي المفتاح.' },
 ];
 D.CITY = Object.fromEntries(D.CITIES.map((c, i) => (c.i = i, c.tg = D.CITY_BASE + i + 1, [c.id, c])));
