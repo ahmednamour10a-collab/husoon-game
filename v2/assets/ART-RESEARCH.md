@@ -22,6 +22,9 @@ Identification of the seven (the user's names to the listings used): انتقا�
 3. The visual complaints that appear across the sources are about **density and small type in the UI**, not about the buildings. The sources say nothing about whether buildings survive at phone size.
 4. Cosmetic layers stacked on one castle created an unreadable power picture (Clash of Kings: The West). Husoon's looks are cosmetic only and never overlay another look, so this does not apply directly.
 
+## Small evidence from the map screenshots (2026-12-19, not building screenshots)
+Nine map frames of Conquerors: Golden Age (user's account, portrait) show city nodes drawn as small isometric buildings about 7 to 8 percent of the screen width. At that size a low flat-roofed keep and a taller turquoise-domed building stay distinguishable by roofline and dome colour. It is the only legibility evidence so far, it concerns one game, and it says nothing about tier ladders or city-view sizes. The building screenshots are still awaited and the art direction stays a draft.
+
 ## What this research could NOT establish (decide from first principles, not from the games)
 - How any of the seven shows tier 1 versus tier 5 of one building.
 - Silhouette quality and how much detail survives at phone size.
