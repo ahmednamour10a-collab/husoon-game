@@ -4,15 +4,80 @@ Everything here is read by the loader in `v2/ui.js` (`ART`). Filenames are exact
 
 **Total: 99 files** (80 building sprites, 1 scaffold, 2 ground tiles, 16 hero thumbnails). Nothing else is read yet.
 
-## Art direction (applies to every file)
-- Painted, semi-realistic, slightly stylised (not cartoon, not photo). Isometric 2:1 camera, light from the top-left, soft shadow to the bottom-right baked in.
-- Architecture is historical and mixed by region: Andalusi, Seljuk, Ayyubid and Mamluk. Sandstone, whitewashed plaster, red clay roof tiles, turquoise and blue tile accents, bronze and gold only as a highlight on the higher tiers.
-- Warm daylight palette, one accent per building. No text, no numbers, no UI, no people larger than a few pixels. Transparent background (PNG), sRGB.
-- Tiers must read as the same building growing: same footprint, same silhouette idea, richer and taller each tier. A player must recognise the building at a glance from the tier-1 shape.
-- Building footprint: isometric diamond 384x192 centred at x=256 with its bottom corner at y=448 on a 512x512 canvas. Leave about 64 px of margin below for shadow. Castle footprint is 512x256. Wall is a 512x256 canvas with the base line at y=224.
+## Art direction (applies to every building, scaffold and ground file)
+
+**Decision (2026-12-19, replaces the earlier direction; basis in `ART-RESEARCH.md`).** Husoon is a **fortress city, not a palace**. Five of the seven reference games converge on one look (sand, gold, turquoise domes, ornament) and one reviewer already reads it as a fantasy palace. Husoon's campaign cities are real fortresses (Marqab, Acre, Edessa, Antioch, Constantinople), and the game is called Husoon, "fortresses". So the look is **heavy Levantine and Mediterranean stone masonry: thick walls, towers, crenellations, arched gates, courtyards**. Ornament is earned late and stays small. Gold is a tier-5 highlight only. Nothing in the sources forced this; it is a choice made to look different from the other five and to fit the game's own cities.
+
+### 1. Camera and canvas (fixed by the loader, do not change)
+- Isometric 2:1 (camera about 30 degrees above the horizon). The building is seen from the south-east: the left face and the front-left face are lit, the right face is in shade. Light comes from the top-left.
+- Canvas 512x512 transparent PNG. Footprint diamond 384x192 centred on x=256 with its bottom corner at y=448. Castle footprint 512x256. Wall 512x256 canvas, base line y=224.
+- **No cast shadow and no ground in the sprite.** The game draws the shadow itself under the sprite (a loader change made before the first image arrives; `README.md` is updated with it). The building stands on nothing: its base meets the footprint diamond and ends there.
+
+### 2. Rendering
+- Hand-painted game illustration. Soft shaded volumes with a faint brush texture, slightly stylised: thick walls, wide towers, large roofs, a little bigger and simpler than real life. Not a photo, not a cartoon, not pixel art, not 3D render.
+- **No black outline.** Edges are defined by value: the shaded face is a clear step darker than the lit face. A thin darker tone of the building's own colour may rim the silhouette.
+- Value structure, always: lit face (lightest), front face (mid), shaded face (darkest), roof (a separate mid-dark mass). Three steps, readable in greyscale.
+
+### 3. Palette (hex values are the target; stay within a few percent)
+- Limestone: lit `#E6D8B8`, mid `#C9B58C`, shade `#8A7A74` (the shade leans cool, not brown).
+- Dark basalt, for foundations and the black courses from tier 3: `#5E5A57`.
+- Mudbrick `#B88A56`, timber `#6B4A2E`, reed thatch `#B7A15F`.
+- Roof tile terracotta `#B65A3C`; flat roofs are limestone.
+- One accent per building, by function, used on cloth, banners, doors and small tile only:
+  - military (barracks, range, stable, workshop, wall, castle banner): red `#A33A2D`
+  - economy (farm, lumber, quarry, mint, storehouse, houses): olive green `#5E7F3E`
+  - civic (market, academy, hospital, hall of heroes): turquoise `#2E9C9A`
+- Deep indigo `#2F4468` for cloth and awnings where a second colour is needed.
+- Gold `#D6AE45`: tier 5 only, finials and banner tips and door trim, never large surfaces.
+- Ground (for ground tiles and the world): dry ochre earth `#C8A66E`, dry olive steppe `#7C8450`. Mediterranean dry, not lush green.
+- Overall mood: warm midday light, cool shade. Saturation moderate. No neon, no purple.
+
+### 4. Materials by tier (the same building growing)
+| Tier | Levels | Material and form |
+|---|---|---|
+| 1 | 1-6 | Timber frame, mudbrick, reed thatch or flat mud roof, wooden palisade. Low, plain, one door. |
+| 2 | 7-12 | Rough fieldstone lower walls, timber upper storey, terracotta tile roofs, a stone gate. |
+| 3 | 13-18 | Cut limestone in even courses, flat crenellated parapets, round-arched doors and windows, tile roofs, basalt foundation. |
+| 4 | 19-24 | Banded masonry (alternating light limestone and dark basalt courses), carved arched windows, projecting parapets on corbels, towers. First turquoise tile. Small domes only on civic buildings. |
+| 5 | 25-30 | Monumental: banded stone, deep carved portal, tall towers, courtyard, banners, small gold finials. Still a stone fortress, not a palace. |
+
+Domes: only on academy, hospital, market, hall of heroes and the tier-5 castle hall. Never on houses, farms, military or industry.
+**No mosques, minarets, crescents, calligraphy or any religious building or symbol anywhere**, in line with the project rule. Where an older line below says "mosque-dome" or "minaret hint", drop it.
+
+### 5. Tier growth rules
+- Same footprint every tier. The building must be recognised from its tier-1 shape: each building keeps one landmark in the same place across all five tiers (farm: field and silo; lumber: log stack and saw frame; quarry: rock face and crane; barracks: long hall and spear rack; stable: open stalls and hay; mint: chimney and furnace; academy: tall window hall; hospital: courtyard; market: awnings; hall of heroes: banner pole; castle: central tower).
+- A new tier keeps the old tier's shape and adds to it. Do not redesign.
+- Height above the footprint's bottom corner (y=448), **provisional, adjust at Gate 2**: tier 1 up to 190 px, tier 2 up to 240, tier 3 up to 290, tier 4 up to 340, tier 5 up to 400 (the top of the roof or banner is never above y=48). The castle follows the same ladder.
+
+### 6. Phone detail budget
+- Buildings are drawn about 150 screen-pixels wide (castle 250), so a 512-px sprite is shown at roughly 40 percent or less.
+- Build each from at most five big masses (for example base, tower, hall, roof, one prop). Doors and windows are simple dark shapes at least 12 px on the canvas. No brick-by-brick texture finer than 8-px courses. At most two small props.
+- **Acceptance test for every file:** shrink it to 128 px wide next to the tier-1 sprite of the same building. If the building cannot be named and the tier cannot be told apart, it fails.
+
+### 7. Never
+- No text, letters, numbers, calligraphy, signs, UI or logos. No people (a few distant pixels at most). No animals except a horse in the stable.
+- No game names, no brand names and no "in the style of" in any prompt. Do not copy any existing game's building or castle.
+- No fantasy: no glowing, no dragons, no impossible floating parts.
+
+### 8. Background and delivery
+- Generate each building on a flat pure magenta background `#FF00FF`, nothing else in the frame. A keying step (`v2/tools/art-key.py`, written when the first image arrives) removes the magenta, trims the fringe, and places the sprite on the 512x512 canvas on its anchor. Deliver PNG, sRGB.
+
+### 9. Prompt: the style block (paste verbatim at the start of every prompt, then add the one-line building description from the list)
+> Hand-painted isometric game sprite of a medieval Levantine fortress-city building. Isometric 2:1 view, camera about 30 degrees above the horizon, seen from the south-east, light from the top-left so the left faces are lit and the right faces are in shade. Soft painted shading with faint brush texture, slightly stylised chunky proportions, thick walls, wide towers, large roofs. No outlines. Three clear value steps: lit face, front face, shaded face. Limestone masonry in horizontal courses (colours: lit #E6D8B8, mid #C9B58C, shade #8A7A74), terracotta roof tiles #B65A3C, timber #6B4A2E, one accent colour only. Warm midday light, cool shadows. No cast shadow, no ground, no people, no text, no symbols. One building, centred, standing on a diamond footprint, on a flat pure magenta #FF00FF background.
+
+Add after the block: the tier material from section 4, the accent colour for the building's function, and the line from the list.
+Consistency: once the Gate 1 image is approved, attach it as a style reference to every later prompt if the tool allows, and generate a whole tier of one building in one sitting.
+
+### 10. Not covered here
+- Hero thumbnails (items 20-24 and 41-51 and the rest of the sixteen). A portrait style is a separate decision and is made before Phase C. The old "painted semi-realistic" line in those items stands until then.
+- The campaign map art (see `docs/reference/campaign-map-study.md`); it needs loader hooks first and is not in this order.
+
+### 11. Lines of the list that conflict with this direction (the direction wins; revise these lines before their phase starts)
+Domes or ornament on non-civic buildings, mosque or minaret mentions, and gold before tier 5, by item number: 68 (castle t4 "gold-trimmed banner", domed turret caps), 73 (mint t4 "furnace dome"), 74 (houses t4 "mosque-dome"), 90 (houses t5 "dome, minaret hint"), 93 (stable t5 "gilded gate", marble), 88 and 89 (quarry and mint t5 gold). Tier-1 and tier-2 lines already fit.
 
 ## How to work down the list
-Do the numbered files in order. Stop at the two gates and wait for approval before continuing.
+Do the numbered files in order. Stop at the gates and wait for approval before continuing.
+- **Gate 0 (this direction):** the user approves the art direction above, in writing, before any image is made. Nothing has been generated.
 - **Gate 1 (style lock):** items 1-2 only. If the look is wrong, nothing else is made.
 - **Gate 2 (tier ladder check):** after item 19 (all of tier 1, the scaffold and the ground), check that tier 1 looks like one family on the city screen before making higher tiers.
 - Higher tiers are needed later: tier 2 from about castle level 7 (first weeks), tier 3 from level 13, tier 4 from level 19 (a month or more in), tier 5 from level 25 (months in). The loader falls back to the nearest lower tier that exists, so the game never shows a hole.

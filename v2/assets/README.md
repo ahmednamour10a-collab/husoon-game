@@ -11,12 +11,12 @@ v2/assets/manifest.js   list of files that exist (generate it, don't hand-edit)
 After adding or removing images run: `python3 v2/tools/art-manifest.py`
 (the manifest is what stops the browser asking for files that aren't there). `?art=0` in the URL turns art off for comparison.
 
-Format: PNG with transparent background, sRGB. (Build step will convert to WebP for the APK; the loader reads `.png`.)
+Format: PNG with transparent background, sRGB (sprites are generated on flat magenta #FF00FF and keyed out, see ART-ORDER.md section 8). (Build step will convert to WebP for the APK; the loader reads `.png`.)
 
 ## Buildings: `city/bld_<id>_t<tier>.png`
 - Canvas **512 × 512**, transparent.
-- Ground footprint = an isometric diamond **2:1**, **384 × 192 px**, centred horizontally (x = 256). Its **bottom corner sits at y = 448** and the diamond rises from there (centre at y = 352). Everything taller than the diamond rises above it; leave ~64 px of margin below y = 448 for the soft shadow.
-- Light from the top-left, shadow falling to the bottom-right, baked into the sprite.
+- Ground footprint = an isometric diamond **2:1**, **384 × 192 px**, centred horizontally (x = 256). Its **bottom corner sits at y = 448** and the diamond rises from there (centre at y = 352). Everything taller than the diamond rises above it. Leave ~64 px of empty margin below y = 448 (the game draws the shadow there).
+- Light from the top-left. **No shadow is baked into the sprite**: the sprite is generated on flat magenta without a shadow or ground and the game draws the shadow itself (loader change pending, made before the first image arrives; see ART-ORDER.md, art direction section 1 and 8).
 - Castle: same 512 × 512 canvas, but the footprint diamond is **512 × 256** (bottom corner still at y = 448). It is drawn about 250 world-px wide, so it is the largest thing in the city.
 - Wall (`bld_wall_t<n>.png`): canvas **512 × 256**, the gate piece centred at x = 256, base line at **y = 224**. Drawn 300 world-px wide at the bottom gate.
 - Tiers by building level: **t1** = 1–6, **t2** = 7–12, **t3** = 13–18, **t4** = 19–24, **t5** = 25–30. If a tier is missing the loader uses the nearest lower tier that exists.
