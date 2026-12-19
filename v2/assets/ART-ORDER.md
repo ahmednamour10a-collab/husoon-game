@@ -96,6 +96,7 @@ Domes or ornament on non-civic buildings, mosque or minaret mentions, and gold b
 
 ## How to work down the list
 Do the numbered files in order. Stop at the gates and wait for approval before continuing.
+- **Permanent rule (from the user, 2026-12-19): every image is generated from my own prompt written for that exact file, never from a brief written on the user's side.** One prompt file per image in `v2/assets/prompts/<filename>.md` (full direction, tier override, composition in percentages, separate negative prompt), complete enough to paste without anything added. No image is generated until its prompt file exists, and files are done in the gated order below. The first one is `prompts/bld_castle_t1.md`.
 - **Gate 0 (this direction):** the user approves the art direction above, in writing, before any image is made. Nothing has been generated.
 - **Gate 1 (style lock):** items 1-2 only. If the look is wrong, nothing else is made.
 - **Gate 2 (tier ladder check):** after item 19 (all of tier 1, the scaffold and the ground), check that tier 1 looks like one family on the city screen before making higher tiers.
