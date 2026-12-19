@@ -41,3 +41,6 @@ cd v2 && python3 -m http.server 8765      # ثم افتح http://localhost:8765/
 
 ## Shop (design + in-game currency only)
 `D.SHOP`: cosmetic ground looks, hero-portrait frames, titles, plus one tap-saving convenience (the Steward: auto-collect on open, identical output to a manual collect). Currency `S.dinar` is earned by play (`D.DINAR_FREE`); buying dinars with money is not implemented. `D.SHOP_ALLOWED` and `D.NEVER_SOLD` are enforced by `test/shop.test.js`: no item may carry power, speed, access, slots, draws, points, or randomness. Dropped for the law: a build queue (idle builders = faster progress).
+
+## Alliance and throne (local simulation)
+`D.AL`, `D.AL_BOTS`, `D.THRONE_*` and the engine's `alJoin/alCreate/alHelp/alInfo/alSync`. Four alliances race for the throne each week (three simulated, one is yours); contribution points come from the same play actions as events. A contributor (30+ points) gets production hours and hero medals by rank; rank 1 also earns the cosmetic title «حامي العرش» (not purchasable). Help on a build shortens it by 1% per helping member, capped at 10%, once per build. Joining and creating are free (castle 5). The other alliances and members are simulated; no network code exists. A Firebase adapter replaces the simulated standings later, with the owner's permission. Tests: `test/alliance.test.js`.

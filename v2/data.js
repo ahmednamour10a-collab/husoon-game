@@ -373,3 +373,24 @@ D.DINAR_FREE = { city: 10, siege: 15, milestone6: 20, objectives: 30, weekly: 10
 D.DINAR_START = 50;
 /* ما لن يُباع أبداً (يُفحص في الاختبار أن لا صنف يطابقه) */
 D.NEVER_SOLD = ['troops', 'resources', 'speedup', 'builder', 'slot', 'hero', 'medals', 'draw', 'points', 'shield', 'power', 'queue', 'random'];
+
+/* =====================================================================
+   التحالف والعرش (نسخة محلية: التحالفات الأخرى وأعضاؤها محاكاة حتى يُفعَّل Firebase بإذن أحمد).
+   قانون اللاعب المجاني: الانضمام والإنشاء مجاني، والمساعدة والعرش بلا أي سعر أو خدمة مدفوعة،
+   والجوائز موارد وميداليات ولقب مظهري فقط. كل رقم «مؤقت».
+   ===================================================================== */
+D.AL = { MIN_CASTLE: 5, MAX_MEMBERS: 30, MIN_PTS: 30, HELP_PCT: .01, HELP_MAX: 10, CREATE_COST: 0, BOT_PER_NEW: 2 };
+D.AL_BOTS = [
+  { id: 'hurras', n: 'حرس الثغور',   members: 24, base: 520 },
+  { id: 'jund',   n: 'جند حلب',      members: 18, base: 380 },
+  { id: 'marqab', n: 'فرسان المرقب', members: 27, base: 610 },
+  { id: 'ribat',  n: 'رباط الشام',   members: 12, base: 220 },
+];
+D.AL_BOT = Object.fromEntries(D.AL_BOTS.map(b => [b.id, b]));
+D.THRONE_HOURS = [24, 12, 6, 3];                         // مكافأة الموارد بساعات إنتاج، حسب المرتبة الأولى إلى الرابعة
+D.THRONE_MEDALS = [12, 6, 3, 0];                         // ميداليات لكل قائد × ceil(قلعة/٦)
+D.THRONE_TITLE = { id: 'title_throne', kind: 'title', n: 'لقب: حامي العرش', text: 'حامي العرش', t: 'يُكسب بالفوز بالعرش فقط.' };
+D.SHOPI[D.THRONE_TITLE.id] = D.THRONE_TITLE;              // يُستعمل للتجهيز، وليس في قائمة D.SHOP فلا يُشترى
+D.alHash = (a, b) => { let h = 2166136261; for (const c of String(a) + '|' + b) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; };
+/* مجموع نقاط تحالف محاكى في أسبوع w، وfrac نسبة مرور الأسبوع (٠..١) */
+D.alBotScore = (id, w, frac) => { const b = D.AL_BOT[id]; return b.base * (.8 + .4 * D.alHash(id, w)) * Math.min(1, Math.max(0, frac)); };

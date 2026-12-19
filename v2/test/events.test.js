@@ -1,5 +1,5 @@
 const {E,D}=require('./load.js');let f=0;const ok=(c,m)=>{if(!c){f++;console.log('FAIL',m)}else console.log('PASS',m)};
-E.init&&E.init({fresh:true});const S=E.S;
+E.init&&E.reset();const S=E.S;
 // 1. theme rotates weekly, points scale x3 for the theme category
 let i=E.evInfo();ok(i.theme.id==='build'&&i.week===0,'week 0 is build theme');
 const p0=S.ev.pts;E.evPts('build',10);ok(S.ev.pts-p0===30,'theme category x3');E.evPts('war',10);ok(S.ev.pts-p0===40,'other category x1');

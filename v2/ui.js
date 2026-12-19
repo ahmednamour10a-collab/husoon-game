@@ -233,7 +233,7 @@ function plotSheet(id) {
   h += `<div class="card"><p>${T.d}</p></div>`;
   if (lv > 0) h += detailCards(id, p, T, lv);
   /* الترقية */
-  if (b && b.up) { const f = E.freeFinishInfo(id); h += `<div class="card"><h3>قيد البناء ← مستوى ${b.up.to}</h3><div class="bar2"><i style="width:${Math.min(100, (S.clock - b.up.start) / (b.up.end - b.up.start) * 100)}%"></i></div><div class="row"><span class="k">المتبقي</span><b>${fmtT(f.left)}</b></div>`;
+  if (b && b.up) { const f = E.freeFinishInfo(id); h += `<div class="card"><h3>قيد البناء ← مستوى ${b.up.to}</h3>${S.al ? (b.up.helped ? `<p class="mut">ساعدك التحالف: ${b.up.helped} من الأعضاء</p>` : `<button class="btn alt" data-a="alhelp" data-id="${id}">اطلب مساعدة التحالف</button>`) : ''}<div class="bar2"><i style="width:${Math.min(100, (S.clock - b.up.start) / (b.up.end - b.up.start) * 100)}%"></i></div><div class="row"><span class="k">المتبقي</span><b>${fmtT(f.left)}</b></div>`;
     if (f.free) h += `<button class="btn green" data-a="free" data-id="${id}">أنهِ الآن مجاناً</button>`;
     else if (f.token) h += `<button class="btn alt" data-a="free" data-id="${id}">أنهِ الآن (رمز اليوم المجاني)</button>`;
     else h += `<p>تنتهي الأعمال الأقل من ٥ دقائق مجاناً. ورمز مجاني واحد كل يوم للأقل من ساعة.</p>`; h += `</div>`; }
@@ -311,7 +311,7 @@ function cityCards() { const S = E.S, sq = E.armyPower(S.army, E.heroBonus(E.fre
     if (i.open) h += `<div class="row"><span class="k">جيشك الجاهز</span><span class="pill ${bd[2]}">${bd[1]}</span></div><button class="btn" data-a="prep" data-lv="${c.tg}">جهّز الجيش</button>`; else h += `<p>تُفتح عند القلعة ${c.lv}.</p>`; h += `</div>`; }
   return h; }
 function eventCard() { const v = E.evInfo(), nx = v.miles.find(m => !m.done);
-  return `<div class="card"><h3>${v.theme.n}</h3><p class="mut">${v.theme.t}</p><div class="bar2"><i style="width:${Math.min(100, v.pts / D.EV_MILES[5] * 100)}%"></i></div><div class="row"><span class="k">نقاطك</span><b>${ltr(v.pts + ' / ' + D.EV_MILES[5])}</b></div>${v.siege ? `<p><b>حصار ${v.siege.city.n}</b> مفتوح ${v.siege.days} أيام</p>` : ''}<button class="btn alt" data-a="events">تفاصيل الحدث</button></div>`; }
+  return `<div class="card"><h3>${v.theme.n}</h3><p class="mut">${v.theme.t}</p><div class="bar2"><i style="width:${Math.min(100, v.pts / D.EV_MILES[5] * 100)}%"></i></div><div class="row"><span class="k">نقاطك</span><b>${ltr(v.pts + ' / ' + D.EV_MILES[5])}</b></div>${v.siege ? `<p><b>حصار ${v.siege.city.n}</b> مفتوح ${v.siege.days} أيام</p>` : ''}<button class="btn alt" data-a="events">تفاصيل الحدث</button> <button class="btn alt" data-a="alliance">التحالف</button></div>`; }
 function eventsSheet() { $('#sheetTitle').textContent = 'الأحداث'; const v = E.evInfo(); let h = `<div class="card"><h3>${v.theme.n}</h3><p>${v.theme.t}</p><p class="mut">يتجدد بعد ${v.daysLeft} أيام. النقاط تأتي من لعبك العادي ولا تُشترى، والمكافآت تصلك تلقائياً عند بلوغها: موارد وميداليات بطل فقط.</p><div class="bar2"><i style="width:${Math.min(100, v.pts / D.EV_MILES[5] * 100)}%"></i></div><div class="row"><span class="k">نقاطك</span><b>${ltr(v.pts + ' / ' + D.EV_MILES[5])}</b></div></div><h3 style="margin:12px 0 8px;color:var(--gold2);font-size:14px">المكافآت</h3>`;
   for (const m of v.miles) h += `<div class="card${m.done ? ' dim' : ''}"><div class="row"><span class="k">${ltr(m.at + ' نقطة')}</span>${m.done ? '<span class="pill good">وصلتك</span>' : ''}</div>${costHtml(m.rw.res)}${m.rw.medals ? `<div class="row"><span class="k">ميداليات البطل لكل قائد</span><b>${ltr('+' + m.rw.medals)}</b></div>` : ''}</div>`;
   h += `<h3 style="margin:12px 0 8px;color:var(--gold2);font-size:14px">كيف تُكسب النقاط</h3><div class="card"><div class="row"><span class="k">إنهاء بناء</span><b>${D.EV_PTS.build}</b></div><div class="row"><span class="k">إنهاء بحث</span><b>${D.EV_PTS.tech}</b></div><div class="row"><span class="k">تدريب كل ١٠ جنود</span><b>${D.EV_PTS.trainPer10}</b></div><div class="row"><span class="k">ترقية قائد</span><b>${D.EV_PTS.hero}</b></div><div class="row"><span class="k">فوز في معسكر</span><b>${D.EV_PTS.camp}</b></div><div class="row"><span class="k">فتح مدينة</span><b>${D.EV_PTS.city}</b></div><div class="row"><span class="k">فوز في حصار الحدث</span><b>${D.EV_PTS.siege}</b></div><div class="row"><span class="k">جمع الموارد (لكل ساعة إنتاج)</span><b>${D.EV_PTS.ecoPerHour}</b></div><p class="mut">فئة الأسبوع تعطي ×${D.THEME_MUL}. اللاعب العادي يصل غالباً إلى ٥ من ٦ مكافآت دون تركيز.</p></div>`;
@@ -325,6 +325,15 @@ function shopSheet() { $('#sheetTitle').textContent = 'المتجر'; const S = 
   for (const [k, nm] of kinds) { h += `<h3 style="margin:12px 0 8px;color:var(--gold2);font-size:14px">${nm}</h3>`;
     for (const it of D.SHOP.filter(x => x.kind === k)) { const own = S.cos.own[it.id], eq = S.cos.eq[k] === it.id, p = E.shopPrice(it.id), sale = it.id === day;
       h += `<div class="card${own ? ' dim' : ''}"><h3>${it.n} ${sale ? '<span class="pill good">خصم اليوم</span>' : ''}</h3><p>${it.t}</p><div class="row"><span class="k">السعر</span><b>${sale ? `<s>${it.price}</s> ` : ''}${p}</b></div>${own ? (k === 'autocollect' ? '<span class="pill good">مملوك</span>' : `<button class="btn alt" data-a="equip" data-k="${k}" data-id="${eq ? '' : it.id}">${eq ? 'إزالة' : 'استعمل'}</button>`) : `<button class="btn" data-a="buy" data-id="${it.id}" ${S.dinar < p ? 'disabled' : ''}>${S.dinar < p ? 'دنانير غير كافية' : 'اشترِ'}</button>`}</div>`; } }
+  return h; }
+function allianceSheet() { $('#sheetTitle').textContent = 'التحالف'; const v = E.alInfo(); let h = '';
+  const note = `<p class="mut">الانضمام والإنشاء مجانيان لكل لاعب، ولا يوجد شيء في التحالف يُشترى بمال. المساعدة والعرش يعطيان موارد وميداليات بطل فقط، ولا يؤثران في قوة جيشك في المعركة. التحالفات الأخرى في هذه النسخة محاكاة محلية حتى يُفعَّل الاتصال بالإنترنت.</p>`;
+  if (!v.joined) { h += `<div class="card"><h3>تحالف</h3>${note}${v.castleOk ? '' : `<p>يُفتح عند القلعة ${D.AL.MIN_CASTLE}.</p>`}</div>`;
+    if (v.castleOk) { for (const b of v.bots) h += `<div class="card"><h3>${b.n}</h3><div class="row"><span class="k">الأعضاء</span><b>${ltr(b.members + ' / ' + D.AL.MAX_MEMBERS)}</b></div><button class="btn" data-a="aljoin" data-id="${b.id}">انضم</button></div>`;
+      h += `<div class="card"><h3>أنشئ تحالفك</h3><input id="alName" maxlength="24" placeholder="اسم التحالف" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1116;color:var(--fg);margin:6px 0"><button class="btn alt" data-a="alcreate">أنشئ</button></div>`; } return h; }
+  h += `<div class="card"><h3>${v.name}</h3><div class="row"><span class="k">الأعضاء</span><b>${ltr(v.members + ' / ' + D.AL.MAX_MEMBERS)}</b></div><div class="row"><span class="k">نقاطك هذا الأسبوع</span><b>${ltr(v.pts + ' / ' + v.need)}</b></div><p class="mut">نقاطك من لعبك العادي: بناء وتدريب وغزو. تحتاج ${v.need} نقطة لتستحق جائزة العرش. يُحسم العرش بعد ${v.daysLeft} أيام.</p>${note}</div><h3 style="margin:12px 0 8px;color:var(--gold2);font-size:14px">سباق العرش</h3>`;
+  for (const r of v.standings) h += `<div class="card${r.me ? '' : ' dim'}"><div class="row"><span class="k">${ltr(r.rank)} · ${r.n}</span><b>${ltr(Math.round(r.score))}</b></div><p class="mut">${ltr(r.members + ' عضو')}</p></div>`;
+  h += `<h3 style="margin:12px 0 8px;color:var(--gold2);font-size:14px">جوائز العرش</h3><div class="card">${D.THRONE_HOURS.map((x, i) => `<div class="row"><span class="k">المرتبة ${i + 1}</span><b>${x} ساعة إنتاج${D.THRONE_MEDALS[i] ? ' + ' + D.THRONE_MEDALS[i] + ' × ميداليات' : ''}${i === 0 ? ' + لقب حامي العرش' : ''}</b></div>`).join('')}</div><button class="btn alt" data-a="alleave">غادر التحالف</button>`;
   return h; }
 function campSheet() { const S = E.S; $('#sheetTitle').textContent = ui.st.prep ? 'تجهيز الغزو' : 'الغزو'; if (ui.st.prep) return prepView(ui.st.prep);
   let h = `<div class="card"><div class="row"><span class="k">محاولات اليوم</span><b>${ltr(S.camp.left + ' / ' + D.CAMP_ATTEMPTS)}</b></div><div class="row"><span class="k">غزوات متزامنة</span><b>${ltr(S.marches.length + ' / ' + D.marchSlots(E.castleLv()))}</b></div></div>`;
@@ -395,7 +404,7 @@ function logSheet() { const S = E.S; $('#sheetTitle').textContent = 'السجل'
   h += S.log.length ? S.log.map(l => `<div class="row"><span>${l.kind === 'camp' ? (l.city ? 'غزو ' + l.city : 'غزو معسكر ' + l.lv) : l.held ? 'صددت غارة' : 'غارة نُهبت منها موارد'}</span><b style="color:${(l.kind === 'camp' ? l.win : l.held) ? 'var(--green)' : 'var(--red)'}">${(l.kind === 'camp' ? l.win : l.held) ? 'نجاح' : 'خسارة'}</b></div>`).join('') : '<p>لا أحداث بعد.</p>'; return h + '</div>'; }
 
 function renderSheet(force) { if (!ui.sheet) return; const s = ui.sheet; let h = '';
-  if (s.kind === 'plot') h = plotSheet(s.id); else if (s.kind === 'army') h = armySheet(); else if (s.kind === 'camp') h = campSheet(); else if (s.kind === 'heroes') h = heroesSheet(); else if (s.kind === 'events') h = eventsSheet(); else if (s.kind === 'shop') h = shopSheet(); else if (s.kind === 'log') h = logSheet();
+  if (s.kind === 'plot') h = plotSheet(s.id); else if (s.kind === 'army') h = armySheet(); else if (s.kind === 'camp') h = campSheet(); else if (s.kind === 'heroes') h = heroesSheet(); else if (s.kind === 'events') h = eventsSheet(); else if (s.kind === 'shop') h = shopSheet(); else if (s.kind === 'alliance') h = allianceSheet(); else if (s.kind === 'log') h = logSheet();
   if (document.activeElement && document.activeElement.tagName === 'SELECT' && !force) return;
   if (h !== ui.lastHtml) { const body = $('#sheetBody'), sc = body.scrollTop; body.innerHTML = h; body.scrollTop = sc; ui.lastHtml = h; } }
 
@@ -417,6 +426,11 @@ $('#sheetBody').addEventListener('click', e => {
   else if (a === 'heroes') { openSheet({ kind: 'heroes' }); return; }
   else if (a === 'buy') { const r = E.shopBuy(d.id); if (r.ok) toast('اشتريت ' + D.SHOPI[d.id].n); }
   else if (a === 'equip') { E.shopEquip(d.k, d.id || null); ui.lastHtml = ''; if (d.k === 'look') groundCv = null; }
+  else if (a === 'aljoin') { const r = E.alJoin(d.id); if (r.ok) toast('انضممت إلى التحالف'); }
+  else if (a === 'alcreate') { const r = E.alCreate(($('#alName') || {}).value); toast(r.ok ? 'أُنشئ التحالف' : 'اكتب اسماً من حرفين على الأقل'); }
+  else if (a === 'alleave') { E.alLeave(); }
+  else if (a === 'alhelp') { const r = E.alHelp(d.id); if (r.ok) toast('ساعدك ' + r.n + ' من الأعضاء'); }
+  else if (a === 'alliance') { openSheet({ kind: 'alliance' }); return; }
   else if (a === 'events') { openSheet({ kind: 'events' }); return; }
   else if (a === 'prepev') { openSheet({ kind: 'camp' }); ui.st.prep = { lv: +d.lv, army: {} }; renderSheet(true); return; }
   else if (a === 'army') { openSheet({ kind: 'army' }); return; }
@@ -461,6 +475,7 @@ function boot() {
     else if (t === 'heroup') toast(D.HERO[d.id].n + ' ارتقى إلى ' + d.lv);
     else if (t === 'techdone') toast('اكتمل البحث: ' + D.TECH[d.id].n + ' · ' + d.lv);
     else if (t === 'evmile') toast('وصلت مكافأة الحدث ' + (d.i + 1) + ' من ' + D.EV_MILES.length);
+    else if (t === 'althrone') toast(d.short ? 'لم تبلغ نقاط العرش هذا الأسبوع' : 'العرش: مرتبة تحالفك ' + d.rank + ' وجائزتك وصلت');
     else if (t === 'obj') toast('أنجزت المهمة: ' + D.OBJ[d].t);
     else if (t === 'raid') modal(d.held ? `<h2 class="win">صددت غارة</h2><p>جيشك وسورك أقوى من المغيرين.</p>` : `<h2 class="lose">غارة</h2><p>نُهب جزء من الموارد غير المحمية:</p>${costHtml(d.lost)}<p class="mut">المخزن حمى ${Math.round(d.prot * 100)}% من كل مورد. درع الغارات ٨ ساعات.</p>`);
     ui.lastHtml = '';
