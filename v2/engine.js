@@ -17,7 +17,7 @@ const E = (() => {
       res: { ...D.START },
       b: { castle: { lv: 1, store: 0, up: null }, wall: { lv: 1, store: 0, up: null }, houses1: { lv: 1, store: 0, up: null } },
       army: {}, wounded: {}, train: {}, heal: null, marches: [], nextId: 1,
-      camp: { cleared: 0, left: D.CAMP_ATTEMPTS, day: 0, cc: {}, cleft: D.CITY_ATTEMPTS },
+      camp: { cleared: 0, left: D.CAMP_ATTEMPTS, day: 0, cc: {}, cleft: D.CITY_ATTEMPTS }, ev: { week: -1, pts: 0, got: 0, siege: null, sleft: D.SIEGE_ATTEMPTS, sday: -1 },
       shieldUntil: 0, nextRaid: 6 * 3600e3, log: [], obj: 0, tokenDay: -1, starving: false,
       stats: { trained: 0, wins: 0, losses: 0, raids: 0 },
       heroes: { own: {}, squad: [], draw: { left: D.DRAWS_PER_DAY, day: 0, pity: 0, n: 0 } }, tech: { lv: {}, cur: null },
@@ -84,8 +84,24 @@ const E = (() => {
     b.up = { to: i.to, start: S.clock, end: S.clock + i.secs * 1000 };
     emit('build', { id, to: i.to }); return { ok: true };
   }
+  /* ---------- الأحداث ---------- */
+  const weekIdx = () => Math.floor(dayIdx() / D.EV_WEEK), theme = () => D.THEMES[weekIdx() % D.THEMES.length];
+  function evPts(cat, base) { if (!(base > 0)) return; const v = S.ev; v.pts += base * (theme().cat === cat ? D.THEME_MUL : 1);
+    while (v.got < D.EV_MILES.length && v.pts >= D.EV_MILES[v.got]) { const rw = D.evReward(v.got, castleLv()); give(rw.res);
+      if (rw.medals) for (const id of Object.keys(H().own)) addMedals(id, rw.medals); emit('evmile', { i: v.got, rw }); v.got++; } }
+  function evSync() {                                              // تدوير الأسبوع والحصار واليوم
+    const w = weekIdx(), v = S.ev, inW = dayIdx() - w * D.EV_WEEK;
+    if (v.week !== w) { v.week = w; v.pts = 0; v.got = 0; v.siege = null; v.sday = -1; }
+    const active = w % D.SIEGE_EVERY === D.SIEGE_EVERY - 1 && inW < D.SIEGE_DAYS;
+    if (active && !v.siege) v.siege = { lv: Math.max(8, castleLv()) };
+    if (!active) v.siege = null;
+    D.EVC = v.siege ? D.evSiegeAt(w, v.siege.lv) : null;
+    if (v.sday !== dayIdx()) { v.sday = dayIdx(); v.sleft = D.SIEGE_ATTEMPTS; } }
+  function evInfo() { const w = weekIdx(), v = S.ev, th = theme(), inW = dayIdx() - w * D.EV_WEEK;
+    return { week: w, theme: th, daysLeft: D.EV_WEEK - inW, pts: Math.floor(v.pts), got: v.got, miles: D.EV_MILES.map((at, i) => ({ at, done: i < v.got, rw: D.evReward(i, castleLv()) })),
+      siege: D.EVC ? { city: D.EVC, left: v.sleft, days: D.SIEGE_DAYS - inW, cleared: !!S.camp.cc[D.EVC.id] } : null }; }
   function finishBuild(id) {
-    const b = S.b[id]; b.lv = b.up.to; b.up = null; emit('built', { id, lv: b.lv });
+    const b = S.b[id]; b.lv = b.up.to; b.up = null; emit('built', { id, lv: b.lv }); evPts('build', D.EV_PTS.build);
     if (D.PLOT[id].type === 'castle') emit('castle', { lv: b.lv });
   }
   function freeFinishInfo(id) { const b = S.b[id]; if (!b || !b.up) return null;
@@ -97,7 +113,7 @@ const E = (() => {
 
   /* ---------- الجمع ---------- */
   function collect(id) { const b = S.b[id]; if (!b || !(b.store > 0)) return 0; const t = D.B[plotType(id)];
-    const n = Math.floor(b.store); S.res[t.res] += n; b.store -= n; return n; }
+    const n = Math.floor(b.store); S.res[t.res] += n; b.store -= n; evPts('eco', n / Math.max(1, D.outPerHour(1, castleLv())) * D.EV_PTS.ecoPerHour); return n; }
   function collectAll() { let n = 0; for (const p of D.PLOTS) if (D.B[p.type].res) n += collect(p.id); return n; }
 
   /* ---------- التدريب ---------- */
@@ -142,7 +158,7 @@ const E = (() => {
     add('الموارد كافية', can(info.cost)); add('لا بحث جارٍ', !S.tech.cur);
     info.ok = info.req.every(r => r.ok); return info; }
   function techStart(id) { const i = techInfo(id); if (!i.ok) return false; pay(i.cost); S.tech.cur = { id, to: i.to, start: S.clock, end: S.clock + i.secs * 1000 }; emit('tech', { id }); return true; }
-  function techFinish() { const c = S.tech.cur; S.tech.lv[c.id] = c.to; S.tech.cur = null; emit('techdone', { id: c.id, lv: c.to }); }
+  function techFinish() { const c = S.tech.cur; S.tech.lv[c.id] = c.to; S.tech.cur = null; evPts('build', D.EV_PTS.tech); emit('techdone', { id: c.id, lv: c.to }); }
 
   /* ---------- الأبطال ---------- */
   const H = () => S.heroes;
@@ -192,7 +208,7 @@ const E = (() => {
       skill: D.skillVal(h, o.lv), capBonus: D.heroCap(o.lv), lvBonus: D.heroLvBonus(o.lv) };
     info.ok = o.lv < cap && o.lv < D.MAXL && o.medals >= up; info.err = o.lv >= D.MAXL ? 'max' : o.lv >= cap ? 'hall' : o.medals < up ? 'medals' : '';
     return info; }
-  function heroUp(id) { const i = heroInfo(id); if (!i.ok) return false; H().own[id].medals -= i.up; H().own[id].lv++; emit('heroup', { id, lv: i.lv + 1 }); return true; }
+  function heroUp(id) { const i = heroInfo(id); if (!i.ok) return false; H().own[id].medals -= i.up; H().own[id].lv++; evPts('train', D.EV_PTS.hero); emit('heroup', { id, lv: i.lv + 1 }); return true; }
   function squadToggle(id) { const sq = H().squad;
     if (!H().own[id] || busyHeroes().has(id)) return false;
     const i = sq.indexOf(id); if (i >= 0) { sq.splice(i, 1); return true; }
@@ -254,13 +270,13 @@ const E = (() => {
     def.atk[c.cmd.cls] += D.CMD_BONUS; def.def[c.cmd.cls] += D.CMD_BONUS;
     return { def, fort, neu, share, att: T.att || {} };
   }
-  function cityForecast(army, heroes, i) { const c = D.CITIES[i], cb = cityBonus(c, army), bon = heroBonus(heroes || []);
+  function cityForecast(army, heroes, i) { const c = typeof i === 'number' ? D.CITIES[i] : i, cb = cityBonus(c, army), bon = heroBonus(heroes || []);
     for (const u of D.UTYPES) bon.atk[u] = (bon.atk[u] || 0) + (cb.att[u] || 0);
     return { att: armyPower(army, bon), def: armyPower(D.cityComp(c), cb.def), fort: cb.fort, neu: cb.neu, share: cb.share }; }
-  function cityInfo(i) { const c = D.CITIES[i], comp = D.cityComp(c), fb = cityBonus(c, {}), p = armyPower(comp, fb.def);
+  function cityInfo(i) { const c = typeof i === 'number' ? D.CITIES[i] : i, comp = D.cityComp(c), fb = cityBonus(c, {}), p = armyPower(comp, fb.def);
     return { lv: c.tg, city: c, name: c.n, comp, power: p, rec: Math.round(p), loot: D.cityLoot(c), first: D.cityFirst(c), fort: fb.fort,
       open: castleLv() >= c.lv, cleared: !!S.camp.cc[c.id], need: c.lv }; }
-  function campInfo(lv) { if (D.isCity(lv)) return cityInfo(lv - D.CITY_BASE - 1); const comp = D.campComp(lv); return { lv, comp, power: armyPower(comp), rec: D.campPower(lv), loot: D.campLoot(lv),
+  function campInfo(lv) { if (D.isCity(lv)) { const c = D.cityOf(lv); return c ? cityInfo(c) : { lv, open: false, rec: 1, comp: {}, loot: {}, name: '—', power: 1 }; } const comp = D.campComp(lv); return { lv, comp, power: armyPower(comp), rec: D.campPower(lv), loot: D.campLoot(lv),
     open: lv <= clamp(S.camp.cleared + 1, 1, D.CAMP_MAX), cleared: S.camp.cleared >= lv }; }
   const marchSecs = army => { let sp = 9; for (const k of Object.keys(army)) if (army[k] > 0) sp = Math.min(sp, D.stat(D.parse(k).u, 1).spd);
     return sp > 8 ? 0 : D.CAMP_DIST / sp; };
@@ -271,19 +287,19 @@ const E = (() => {
     for (const [k, v] of Object.entries(a)) if ((S.army[k] || 0) < v) return { ok: false, err: 'lack' };
     if (n > cap) return { ok: false, err: 'cap', cap };
     if (S.marches.length >= D.marchSlots(castleLv())) return { ok: false, err: 'slots' };
-    if ((D.isCity(lv) ? S.camp.cleft : S.camp.left) < 1) return { ok: false, err: 'attempts' };
+    if ((lv > D.SIEGE_BASE ? S.ev.sleft : D.isCity(lv) ? S.camp.cleft : S.camp.left) < 1) return { ok: false, err: 'attempts' };
     if (!campInfo(lv).open) return { ok: false, err: 'locked' };
     return { ok: true, a, n, secs: marchSecs(a), cap, heroes };
   }
   function march(army, lv, heroes) {
     const c = marchCheck(army, lv, heroes); if (!c.ok) return c;
     for (const [k, v] of Object.entries(c.a)) { S.army[k] -= v; if (S.army[k] <= 0) delete S.army[k]; }
-    if (D.isCity(lv)) S.camp.cleft--; else S.camp.left--; S.shieldUntil = 0;                                    // الإرسال يكسر درع ما بعد الغارة
-    const m = { id: S.nextId++, army: c.a, lv, heroes: [...c.heroes], state: 'out', start: S.clock, arrive: S.clock + c.secs * 1000, back: 0, rep: null, wounded: {}, loot: {} };
+    if (lv > D.SIEGE_BASE) S.ev.sleft--; else if (D.isCity(lv)) S.camp.cleft--; else S.camp.left--; S.shieldUntil = 0;                                    // الإرسال يكسر درع ما بعد الغارة
+    const m = { id: S.nextId++, army: c.a, lv, heroes: [...c.heroes], state: 'out', cobj: lv > D.SIEGE_BASE ? D.cityOf(lv) : null, start: S.clock, arrive: S.clock + c.secs * 1000, back: 0, rep: null, wounded: {}, loot: {} };
     S.marches.push(m); emit('march', m); return { ok: true, m };
   }
   function resolveArrival(m) {
-    const bon = heroBonus(m.heroes || []), city = D.isCity(m.lv) ? D.cityOf(m.lv) : null; let cb = null;
+    const bon = heroBonus(m.heroes || []), city = D.isCity(m.lv) ? (m.cobj || D.cityOf(m.lv)) : null; let cb = null;
     if (city) { cb = cityBonus(city, m.army); for (const u of D.UTYPES) bon.atk[u] = (bon.atk[u] || 0) + (cb.att[u] || 0); }
     const rep = simulate(m.army, city ? D.cityComp(city) : D.campComp(m.lv), { attMul: S.starving ? D.STARVE : 1, attBonus: bon, defBonus: cb && cb.def });
     rep.lv = m.lv; m.rep = rep;
@@ -300,6 +316,7 @@ const E = (() => {
     rep.loot = m.loot; rep.hurt = m.hurt; rep.died = m.died;
     S.stats[rep.win ? 'wins' : 'losses']++;
     if (rep.win && !city) S.camp.cleared = Math.max(S.camp.cleared, m.lv);
+    if (rep.win) evPts('war', city ? (city.ev ? D.EV_PTS.siege : D.EV_PTS.city) : D.EV_PTS.camp);
     m.state = 'back'; m.back = S.clock + (m.arrive - m.start);
     S.log.unshift({ t: S.clock, kind: 'camp', win: rep.win, lv: m.lv, city: city ? city.n : null }); S.log.length = Math.min(S.log.length, 30);
     emit('battle', { m, rep });
@@ -331,10 +348,11 @@ const E = (() => {
     const up = upkeepPerHour() * h; S.res.food -= up; S.starving = false; if (S.res.food < 0) { S.res.food = 0; S.starving = up > 0; }
     for (const p of D.PLOTS) { const b = S.b[p.id]; if (b && b.up && S.clock >= b.up.end) finishBuild(p.id); }
     for (const bt of Object.keys(S.train)) { const t = S.train[bt]; if (S.clock >= t.end) { S.army[t.key] = (S.army[t.key] || 0) + t.n;
-      S.stats.trained += t.n; delete S.train[bt]; emit('trained', t); } }
+      S.stats.trained += t.n; evPts('train', Math.max(1, Math.floor(t.n / 10)) * D.EV_PTS.trainPer10); delete S.train[bt]; emit('trained', t); } }
     if (S.tech.cur && S.clock >= S.tech.cur.end) techFinish();
     if (S.heal && S.clock >= S.heal.end) { for (const [k, v] of Object.entries(S.heal.items)) S.army[k] = (S.army[k] || 0) + v; emit('healed', S.heal); S.heal = null; }
     for (const m of [...S.marches]) { if (m.state === 'out' && S.clock >= m.arrive) resolveArrival(m); if (m.state === 'back' && S.clock >= m.back) resolveReturn(m); }
+    evSync();
     if (S.camp.day !== dayIdx()) { S.camp.day = dayIdx(); S.camp.left = D.CAMP_ATTEMPTS; S.camp.cleft = D.CITY_ATTEMPTS; }
     if (S.heroes.draw.day !== dayIdx()) { S.heroes.draw.day = dayIdx(); S.heroes.draw.left = D.DRAWS_PER_DAY; }
     raidCheck(); heroUnlocks();
@@ -351,7 +369,7 @@ const E = (() => {
   function init(opt = {}) {
     speed = opt.speed || 1; let loaded = false;
     try { if (!opt.fresh) { const raw = localStorage.getItem(KEY); if (raw) { S = JSON.parse(raw).S; loaded = true; } } } catch (e) { }
-    if (!S) S = fresh(); if (!S.heroes) S.heroes = { own: {}, squad: [] }; if (!S.heroes.draw) S.heroes.draw = { left: D.DRAWS_PER_DAY, day: dayIdx(), pity: 0, n: 0 }; if (!S.tech) S.tech = { lv: {}, cur: null }; if (!S.camp.cc) { S.camp.cc = {}; S.camp.cleft = D.CITY_ATTEMPTS; }
+    if (!S) S = fresh(); if (!S.heroes) S.heroes = { own: {}, squad: [] }; if (!S.heroes.draw) S.heroes.draw = { left: D.DRAWS_PER_DAY, day: dayIdx(), pity: 0, n: 0 }; if (!S.tech) S.tech = { lv: {}, cur: null }; if (!S.ev) S.ev = { week: -1, pts: 0, got: 0, siege: null, sleft: D.SIEGE_ATTEMPTS, sday: -1 }; if (!S.camp.cc) { S.camp.cc = {}; S.camp.cleft = D.CITY_ATTEMPTS; }
     let away = 0;
     if (loaded) { away = Math.min(14 * 86400e3, (Date.now() - S.saved) * speed); advance(away); }
     heroUnlocks();
@@ -364,6 +382,6 @@ const E = (() => {
     can, buildInfo, startBuild, finishFree, freeFinishInfo, collect, collectAll, trainInfo, train, healInfo, heal, convert,
     heroInfo, drawInfo, draw, heroUp, squadToggle, heroBonus, heroCapOf, freeSquad, slots, hallLv, heroUnlocks, addMedals,
     techInfo, techStart, techLv, techB, acadLv, capNow,
-    simulate, campInfo, cityInfo, cityBonus, cityForecast, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
+    simulate, campInfo, cityInfo, cityBonus, cityForecast, evInfo, evPts, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
   return api;
 })();

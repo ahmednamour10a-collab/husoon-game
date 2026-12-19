@@ -35,3 +35,6 @@ cd v2 && python3 -m http.server 8765      # ثم افتح http://localhost:8765/
 
 ### Campaign balance tools
 `node test/campaign-matrix.js .8` (five stock armies per city), `campaign-feel.js` (best mix per city), `campaign-fit.js .6` (refits each city's `r` so its best army needs 60% of a full march). Base combat: each class hunts the class it counters; enemy infantry screens cavalry from the units behind it; siege is weak against troops (`D.SIEGE_FIELD`).
+
+## Events
+`D.THEMES` (4 weekly themes, ×3 points on the theme's category), `D.EV_MILES` (6 milestones, auto-paid, resources + hero medals only), `D.EV_SIEGES` (historic siege: 3 days every 3rd week, 2 attempts/day, garrison scales to the player's castle). Free-player law: points are earned only by play, nothing is sold or exclusive, a missed week costs only that week's resource/medal chests. Tests: `test/events.test.js`, `test/events-siege.test.js`. Weeks count in game time (`S.clock`); alignment to a server calendar comes with the online layer.

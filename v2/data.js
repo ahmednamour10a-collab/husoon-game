@@ -312,3 +312,37 @@ D.cityComp = c => { let t = 1; for (let i = 1; i <= D.TIERS; i++) if (c.lv >= D.
 D.cityLoot = c => { const p = Math.round(D.cityRaw(c) * .6), l = { food: p, wood: p, stone: Math.round(p * .5) }; l.gold = Math.round(p * .3); return l; };
 D.cityFirst = c => { const l = D.cityLoot(c), r = {}; for (const k in l) r[k] = l[k] * 4; return { res: r, medals: 4 * c.lv }; };   // أول فوز: غنيمة ×٤ + ميداليات لكل قائد
 D.cityRepeatMedals = c => Math.round(1.5 * c.lv);
+
+/* =====================================================================
+   الأحداث (كل رقم «مؤقت»). قانون اللاعب المجاني: كل مكافأة موارد أو ميداليات بطل تُكسب باللعب،
+   والنقاط لا تُباع، ولا يوجد شيء حصري القوة. ما يفوتك يضيع منه نصيب الموارد فقط.
+   ===================================================================== */
+D.EV_WEEK = 7;                                       // أيام الأسبوع (بساعة اللعبة)
+D.THEMES = [
+  { id: 'build', cat: 'build', n: 'أسبوع العمران',  t: 'كل بناء أو بحث ينتهي يعطيك نقاطاً مضاعفة ×٣.' },
+  { id: 'war',   cat: 'war',   n: 'أسبوع الغزو',    t: 'كل انتصار في معسكر أو مدينة يعطيك نقاطاً مضاعفة ×٣.' },
+  { id: 'train', cat: 'train', n: 'أسبوع التجنيد',  t: 'تدريب الجنود وترقية القادة يعطيك نقاطاً مضاعفة ×٣.' },
+  { id: 'eco',   cat: 'eco',   n: 'أسبوع الغلال',   t: 'جمع الموارد من مبانيك يعطيك نقاطاً مضاعفة ×٣.' },
+];
+D.THEME_MUL = 3;
+D.EV_PTS = { build: 10, tech: 15, trainPer10: 1, hero: 8, camp: 12, city: 25, siege: 40, ecoPerHour: 1 };   // نقاط الفعل الواحد قبل المضاعفة
+D.EV_MILES = [30, 80, 160, 280, 440, 640];                 // عتبات النقاط الستّ
+D.EV_HOURS = [2, 3, 4, 6, 8, 12];                          // مكافأة الموارد بساعات إنتاج المستوى الحالي (لكل مورد)
+D.EV_MEDALS = [0, 4, 0, 8, 0, 16];                         // ميداليات لكل قائد تملكه × (مستوى القلعة ÷ ٦ مقرّباً للأعلى)
+D.evReward = (i, cl) => { const h = D.outPerHour(1, Math.max(1, cl)) * D.EV_HOURS[i], res = { food: h, wood: h, stone: Math.round(h * .5), gold: Math.round(h * .3) };
+  return { res, medals: D.EV_MEDALS[i] * Math.ceil(cl / 6) }; };
+/* حصار تاريخي: ثلاثة أيام في كل أسبوع ثالث، محاولتان في اليوم، وتكبر الحامية مع مستوى قلعتك لتناسب الجميع */
+D.SIEGE_EVERY = 3; D.SIEGE_DAYS = 3; D.SIEGE_ATTEMPTS = 2; D.SIEGE_BASE = 200;
+D.EV_SIEGES = [
+  { id: 'ammuriya', n: 'عمورية', yr: '٢٢٣هـ / ٨٣٨م', r: .50, mix: { inf: .45, arc: .3, cav: .25 }, walls: 2, towers: 8, gates: 2, moat: 0, terr: 'valley', cmd: { n: 'المعتصم', cls: 'cav' },
+    brk: { sie: 1 }, full: .25, dvol: .3, key: 'سور مزدوج وحامية متوازنة: عجلات مع مشاة', t: 'سوران وثمانية أبراج في سهل مفتوح.' },
+  { id: 'krak', n: 'حصن الأكراد', yr: '٦٦٩هـ / ١٢٧١م', r: .50, mix: { arc: .5, inf: .3, cav: .2 }, walls: 1, towers: 6, gates: 1, moat: 0, terr: 'mountain', cmd: { n: 'الظاهر بيبرس', cls: 'arc' },
+    brk: { arc: 1 }, full: .40, dvol: .5, key: 'حصن جبلي بمدخل واحد: الرماة يفتحون الطريق', t: 'حصن على جبل بمنحدر واحد.' },
+  { id: 'tripoli', n: 'طرابلس', yr: '٦٨٨هـ / ١٢٨٩م', r: .50, mix: { inf: .5, cav: .3, arc: .2 }, walls: 1, towers: 9, gates: 2, moat: 1, terr: 'peninsula', cmd: { n: 'سيف الدين قلاوون', cls: 'sie' },
+    brk: { sie: .5, inf: .5 }, full: .40, dvol: .2, key: 'خندق وأبراج كثيرة: عجلات ومشاة معاً', t: 'مدينة على شبه جزيرة يحميها خندق وتسعة أبراج.' },
+];
+D.evSiegeAt = (week, lv) => { const t = D.EV_SIEGES[Math.floor(week / D.SIEGE_EVERY) % D.EV_SIEGES.length], i = D.EV_SIEGES.indexOf(t), c = { ...t };
+  c.lv = Math.max(8, lv); c.i = 100 + i; c.tg = D.SIEGE_BASE + 1 + i; c.id = 'ev' + week + t.id; c.ev = true; return c; };
+D.isCity = tg => tg > D.CITY_BASE;
+D.cityOf = tg => tg > D.SIEGE_BASE ? D.EVC : D.CITIES[tg - D.CITY_BASE - 1];
+D.EVC = null;                                                           // يضبطها المحرك: حصار الحدث الحالي
