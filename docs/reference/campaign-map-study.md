@@ -60,7 +60,7 @@ Sources: ref §3.5 (item 5, its source [41]); appgamer guides referenced there.
 4. Not found. One gate is stated for units: siege workshop at castle 5 (ref §3.5), which is not a map gate.
 5. Strongholds, camps, resource towers. Terrain and fog: not found.
 6. Marches (a march screen is documented in guides), siege units gather from the map at double efficiency (ref §3.5).
-7. Not found.
+7. **Seen in one store screenshot (a real in-game panel, 2026-12-19):** green painted terrain, a city node with a pale circle around it, tent camps, monster icons (red dragon, wolf, scorpion), a dashed march line with a "98 KM" distance bubble, and a march list with map coordinates ("AT:X:557 Y:540") and countdown timers. So this game does show distance in kilometres and coordinates, which the Conquerors frames did not. Layout of the whole map and the node graph: still not found.
 
 ### Conquerors: Golden Age (IGG)
 Sources: LevelWinner guide, published and updated 2022-10-20; BlueStacks (Russian site) review, page dated 2018-11-25 but its title reads "Page not found", so **treat its details as weak**; ref §3.6.
@@ -80,7 +80,7 @@ Sources: ref §3.7 only; LevelWinner and BlueStacks pages did not mention it.
 4. Not found.
 5. Not found.
 6. PvE raiders, monsters, golems, a story campaign, server-versus-server war, palace war (ref §3.7).
-7. The city is an isometric Arab city on fixed plots (ref §3.7). The map's look: not found.
+7. The city is an isometric Arab city on fixed plots (ref §3.7). A promo frame (not confirmed as a play screen) shows a castle on a plain sand terrain map with a red ring around it, soldier formations and march trails, so the world map there may be continuous terrain and not coloured cells. Not verified.
 
 ## 2. Comparison
 
