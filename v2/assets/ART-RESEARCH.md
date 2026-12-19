@@ -25,6 +25,26 @@ Identification of the seven (the user's names to the listings used): انتقا�
 ## Small evidence from the map screenshots (2026-12-19, not building screenshots)
 Nine map frames of Conquerors: Golden Age (user's account, portrait) show city nodes drawn as small isometric buildings about 7 to 8 percent of the screen width. At that size a low flat-roofed keep and a taller turquoise-domed building stay distinguishable by roofline and dome colour. It is the only legibility evidence so far, it concerns one game, and it says nothing about tier ladders or city-view sizes. The building screenshots are still awaited and the art direction stays a draft.
 
+## Seen in building screenshots, batch 1 of 3 (2026-12-19)
+Six store-listing images sent by the user (Arabic Google Play listings, resized to 1200 px on the long edge). They are not committed (another company's art). **Status: observations only; the art direction stays a draft until batches 2 and 3 are seen.**
+
+Settled by the user, not open: none of the seven store pages shows a tier ladder, so tier growth is Husoon's own decision. Only two of the seven publish landscape city shots, both inside marketing compositions; five publish portrait phone screens.
+
+What is in the images:
+- **Revenge of Sultans, two promo panels and a crop of one.** The panels show in-game HUD (resource bar, "SVIP2", stage markers "10-64"), so they are real screens. Rendered 3D, oblique camera with slight perspective. A gatehouse and wall: cream plaster over a brown brick base, crenellated parapet, small turquoise domes on the towers, teal tile banding, a red-and-white striped arch door, a stone bridge over a teal water channel, palms. Heavy fine ornament. **Even the military wall piece carries the turquoise-dome language.** The wall is the nearest thing in the seven to Husoon's fortress idea; it is still decorated rather than massive.
+- **Conquerors: Golden Age, city and farm area.** Both look like staged promotional renders (sky, clouds, mountains, a giant hammer effect, no normal HUD), so they show the art ceiling, not necessarily a play screen. The city is one terraced complex: pale domed palace with two minarets, gold-trimmed colonnades, stairs, hexagonal paving, many tiny workers, one building under wooden scaffolding. The resource district: golden wheat fields, a water-wheel mill, a storehouse with a teal-green stripe, small flat-roofed houses with teal-green parapet bands, carts and horses, a river. Warm golden-hour light with long soft shadows, distance haze: a perspective camera, not a flat 2:1 grid.
+- **Conquerors 2, coastal capital.** A real screen (resource bar with VIP badge, a hero portrait overlaid, an event button column). A dense terraced palace complex with gold onion domes, blue-tiled roofs, walled gardens, a pier, palms. The castle takes about a third of the screen and the city reads as one integrated mass, not separate plots.
+- **Ottoman Empire, floating diorama on a giant hand.** Marketing staging, not play zoom. Three islands of different castle looks (a giant wolf statue over a pale fortress, domed palaces, a ringed tower); the tiers are not shown as one building growing.
+
+What this adds to the decision, provisionally:
+1. **All of them are high-detail 3D renders with an oblique perspective camera. None is a flat painted 2:1 sprite.** Husoon's free pipeline cannot match that finish. A deliberately simpler painted look is the honest choice, and its risk is looking cheap beside these frames. The defence is coherence: one scale, one light, one value structure, a real ground and a real shadow.
+2. **The palette convergence is confirmed on screen:** cream and sand stone, teal tile, gold domes, green lawns and palms. The fortress direction (heavy limestone, basalt banding, terracotta, one accent) is the way to look different, and even their wall piece shows how little a fortress is allowed to look like a fortress there.
+3. **The silhouette of their skyline is domes and minarets.** Husoon's would be towers and crenellations.
+4. **The castle is one growing complex** in both Conquerors titles, with fields and water around it. Husoon's castle sprite is the biggest piece on a 512x256 footprint, which keeps that role.
+5. **Life comes from many tiny workers, fire and scaffolding effects.** Husoon's sprites carry no people; if life is wanted it comes from code-drawn figures and effects, not from the sprite.
+6. **Cast shadows are strong and long in their stills.** Husoon draws its own shadow in code (a decision already in the direction).
+7. Not answered by these six: phone-size legibility on a real phone, how a city looks at the early levels (every frame shows a built-up late-game city), and any tier change.
+
 ## What this research could NOT establish (decide from first principles, not from the games)
 - How any of the seven shows tier 1 versus tier 5 of one building.
 - Silhouette quality and how much detail survives at phone size.
