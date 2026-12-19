@@ -140,6 +140,7 @@ D.healShare = .30; D.healSecs = 2;                 // مؤقت
 D.key = (u, t) => u + t;
 D.parse = k => ({ u: k.slice(0, 3), t: +k.slice(3) });
 // العداد: قوة العدو في مضاعفات القرار 2
+D.SIEGE_FIELD = .45;                                                  // العجلات ضعيفة ضد الجنود (قوتها في هدم الأسوار) — مؤقت
 D.COUNTER = { 'inf>cav': 1.3, 'cav>arc': 1.3, 'arc>inf': 1.2, 'sie>wall': 1.3 };   // مؤقت (G7† يطبع ٢٠٪ و٣٠٪)
 
 /* ---------- الغزو (قرارات 10-15) ---------- */
@@ -254,7 +255,7 @@ D.CITY_ATTEMPTS = 3;                                // محاولات الحمل
 D.TERR = {                                          // أثر الأرض: تعديل هجوم جنودك (att) ودفاع حاميتها (def)
   valley:     { n: 'وادٍ ونهر',        att: {},                        def: {} },
   hill:       { n: 'قلعة على تل',      att: { cav: -.12 },             def: { arc: .12 } },
-  delta:      { n: 'دلتا وساحل',       att: { cav: -.08 },             def: {} },
+  delta:      { n: 'دلتا وساحل',       att: { cav: -.08, sie: -.35 },             def: {} },
   rock:       { n: 'صخر وخندق ماء',    att: { cav: -.10, sie: -.10 },  def: {} },
   peninsula:  { n: 'شبه جزيرة وميناء', att: { cav: -.05 },             def: {} },
   mountain:   { n: 'حرف جبل',          att: { cav: -.20, sie: -.20 },  def: { arc: .10 } },
@@ -264,20 +265,28 @@ D.TERR = {                                          // أثر الأرض: تعد
 /* id, الاسم، السنة، مستوى القلعة المطلوب، نسبة قوة الحامية إلى جيش مرجعي (r)، التركيبة، شكل التحصين، قائد الحامية */
 D.CITIES = [
   { id: 'qurtuba',  n: 'قرطبة',        yr: '١٣٨هـ / ٧٥٦م',           lv: 8,  r: .50, mix: { inf: .6, arc: .3, cav: .1 },  walls: 1, towers: 3,  gates: 1, moat: 0, terr: 'valley',     cmd: { n: 'عبد الرحمن الداخل', cls: 'cav' },
+    brk: { sie: 1 }, full: .20, dvol: 0,   key: 'العجلات تكسر السور؛ المشاة والرماة تكفي لحاميته',
     t: 'سور لبن على أساس سور روماني قديم، وبوابة واحدة عند القنطرة.' },
   { id: 'manzikert',n: 'ملاذكرد',      yr: '٤٦٣هـ / ١٠٧١م',          lv: 8,  r: .46, mix: { arc: .55, cav: .25, inf: .2 }, walls: 0, towers: 2,  gates: 1, moat: 0, terr: 'hill',       cmd: { n: 'ألب أرسلان', cls: 'arc' },
+    brk: {}, full: 1, dvol: .9,        key: 'رماة التل يمطرون الفرسان في مرحلة الرمي: ارفع المشاة والرماة واحذر الفرسان',
     t: 'قلعة على تل بلا سور مدينة، ورماة على مرتفع فوق السهل.' },
   { id: 'damietta', n: 'دمياط',        yr: '٦١٥ إلى ٦١٨هـ / ١٢١٨ إلى ١٢٢١م', lv: 8, r: .55, mix: { inf: .5, arc: .3, cav: .2 }, walls: 1, towers: 3,  gates: 2, moat: 0, terr: 'delta',      cmd: { n: 'الكامل محمد', cls: 'inf' },
+    brk: { sie: 1 }, full: .20, dvol: 0,  key: 'طين الدلتا يعطّل العجلات، فاعتمد على المشاة والرماة والفرسان',
     t: 'سور ساحلي وسلسلة بين برجين في النيل.' },
   { id: 'edessa',   n: 'الرها',        yr: '٥٣٩هـ / ١١٤٤م',          lv: 13, r: .50, mix: { inf: .4, arc: .35, cav: .25 }, walls: 1, towers: 6,  gates: 2, moat: 1, terr: 'rock',       cmd: { n: 'عماد الدين زنكي', cls: 'cav' },
+    brk: { inf: 1 }, full: .45, dvol: .3,  key: 'النقب تحت البرج عمل المشاة: العجلات لا تصل عبر الخندق',
     t: 'سور عالٍ وخندق ماء وقلعتان داخليتان. العجلات هنا أضعف أثراً على السور.' },
   { id: 'acre',     n: 'عكا',          yr: '٦٩٠هـ / ١٢٩١م',          lv: 15, r: .52, mix: { inf: .4, cav: .35, arc: .25 }, walls: 2, towers: 12, gates: 1, moat: 1, terr: 'peninsula',  cmd: { n: 'الأشرف خليل', cls: 'sie' },
+    brk: { sie: .6, inf: .4 }, full: .40, dvol: .4, key: 'سوران وخندق: يلزم جيش مركّب من عجلات ومشاة معاً',
     t: 'سوران مزدوجان وخندق واثنا عشر برجاً وميناء.' },
   { id: 'marqab',   n: 'المرقب',       yr: '٦٨٤هـ / ١٢٨٥م',          lv: 17, r: .50, mix: { arc: .45, inf: .35, cav: .2 }, walls: 1, towers: 5,  gates: 1, moat: 0, terr: 'mountain',   cmd: { n: 'سيف الدين قلاوون', cls: 'sie' },
+    brk: { arc: 1 }, full: .40, dvol: .4, key: 'الممر الوحيد يُفتح بإسكات من على الحرف: الرماة والمشاة، لا الفرسان ولا العجلات',
     t: 'حصن على حرف صخرة بمدخل منحدر واحد: الفرسان والعجلات تتعطل.' },
   { id: 'antioch',  n: 'أنطاكية',      yr: '٦٦٦هـ / ١٢٦٨م',          lv: 20, r: .52, mix: { inf: .45, arc: .3, cav: .25 }, walls: 1, towers: 8,  gates: 2, moat: 0, terr: 'openvalley', cmd: { n: 'الظاهر بيبرس', cls: 'cav' },
+    brk: { cav: 1 }, full: .35, dvol: 0, key: 'سور طويل وحامية قليلة: الفرسان يضربون قبل أن يجتمعوا',
     t: 'سور طويل على نهر العاصي وحامية قليلة، والسهل مفتوح للفرسان.' },
   { id: 'constantinople', n: 'القسطنطينية', yr: '٨٥٧هـ / ١٤٥٣م',    lv: 25, r: .50, mix: { arc: .4, inf: .35, cav: .25 }, walls: 3, towers: 10, gates: 3, moat: 1, terr: 'peninsula2', cmd: { n: 'محمد الفاتح', cls: 'sie' },
+    brk: { sie: 1 }, full: .35, dvol: .5, key: 'ثلاثة أسوار: عجلات كثيرة ومعها رماة وفرسان، ولا يكفي صنف واحد',
     t: 'ثلاثة أسوار وخندق وسلسلة تغلق القرن الذهبي. العجلات هي المفتاح.' },
 ];
 D.CITY = Object.fromEntries(D.CITIES.map((c, i) => (c.i = i, c.tg = D.CITY_BASE + i + 1, [c.id, c])));
@@ -288,7 +297,9 @@ D.CMD_BONUS = .15;                                                    // قائ�
 D.cityFort = c => Math.min(.6, .08 * c.walls + .015 * c.towers + (c.moat ? .06 : 0) + .02 * (3 - c.gates));
 /* العجلات تحيّد جزءاً من أثر الأسوار: حصة قوتها في الجيش ٢٠٪ تكفي لأقصى أثر، والخندق يخفّضه (مؤقت) */
 D.SIEGE_FULL_SHARE = .2;
-D.siegeNeutral = (c, share) => Math.min(1, share / D.SIEGE_FULL_SHARE) * (c.moat ? .5 : .8);
+/* كل مدينة لها «كاسر الأسوار» الخاص بها (c.brk): الوزن × حصة القوة، وحصة c.full تكفي لأقصى أثر */
+D.breakShare = (c, shares) => Object.entries(c.brk).reduce((a, [u, w]) => a + w * (shares[u] || 0), 0);
+D.siegeNeutral = (c, bs) => Math.min(1, bs / c.full) * (c.moat ? .5 : .8);
 /* جيش مرجعي: سعة الغزو الكاملة بأعلى مرتبة متاحة وتركيبة ٤٠/٣٠/٣٠ بلا قادة ولا بحوث */
 D.refPower = cl => { let t = 1; for (let i = 1; i <= D.TIERS; i++) if (cl >= D.TIER_NEED[i]) t = i;
   const cap = D.marchCap(cl) + D.heroCap(cl), mix = { inf: .4, arc: .3, cav: .3 };

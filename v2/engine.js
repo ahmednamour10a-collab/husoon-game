@@ -227,7 +227,7 @@ const E = (() => {
           const pri = (g.u === 'cav' && ph >= 2) ? PRI_REAR : PRI_FRONT; let tg = null;
           for (const pu of pri) { tg = foes.find(f => alive(f) && f.u === pu); if (tg) break; }
           if (!tg) continue;
-          const atk = g.s.atk * mul, raw = cnt(g) * atk * (atk / (atk + tg.s.def)) * mulCounter(g.u, tg.u) * K_LETHAL * (ph === 1 ? (g.s.vol || 1) : 1);
+          const atk = g.s.atk * mul * (g.u === 'sie' ? D.SIEGE_FIELD : 1), raw = cnt(g) * atk * (atk / (atk + tg.s.def)) * mulCounter(g.u, tg.u) * K_LETHAL * (ph === 1 ? (g.s.vol || 1) : 1);
           dmg.set(tg, (dmg.get(tg) || 0) + raw);
         } };
       act(0, A, Dg); act(1, Dg, A);
@@ -245,10 +245,10 @@ const E = (() => {
   /* ---------- الغزو ---------- */
   /* ---------- حملة المدن ---------- */
   function cityBonus(c, army) {                                    // أثر التحصين والأرض والقائد على الحامية، وأثر الأرض على المهاجم
-    const tot = armyPower(army), sie = Object.entries(army).reduce((a, [k, n]) => D.parse(k).u === 'sie' ? a + n * D.stat('sie', D.parse(k).t).pow : a, 0),
-      share = tot ? sie / tot : 0, neu = D.siegeNeutral(c, share), fort = D.cityFort(c) * (1 - neu), T = D.TERR[c.terr];
+    const tot = armyPower(army), shares = {}; for (const [k, n] of Object.entries(army)) { const { u, t } = D.parse(k); shares[u] = (shares[u] || 0) + (tot ? n * D.stat(u, t).pow / tot : 0); }
+    const share = D.breakShare(c, shares), neu = D.cityFort(c) ? D.siegeNeutral(c, share) : 0, fort = D.cityFort(c) * (1 - neu), T = D.TERR[c.terr];
     const def = { atk: {}, def: {}, hp: {}, volley: {}, loot: 0, saved: 0 };
-    for (const u of D.UTYPES) { def.atk[u] = 0; def.def[u] = fort + ((T.def || {})[u] || 0); def.hp[u] = fort; }
+    for (const u of D.UTYPES) { def.atk[u] = 0; def.def[u] = fort + ((T.def || {})[u] || 0); def.hp[u] = fort; def.volley[u] = u === 'arc' ? c.dvol : 0; }
     def.atk[c.cmd.cls] += D.CMD_BONUS; def.def[c.cmd.cls] += D.CMD_BONUS;
     return { def, fort, neu, share, att: T.att || {} };
   }

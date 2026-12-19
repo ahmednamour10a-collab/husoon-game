@@ -6,7 +6,7 @@ ok(D.CITIES.map(c=>c.n).join()==='قرطبة,ملاذكرد,دمياط,الره�
 // locked below level
 S.b.castle.lv=7;ok(!E.cityInfo(0).open,'locked at 7');S.b.castle.lv=8;ok(E.cityInfo(0).open&&E.cityInfo(2).open&&!E.cityInfo(3).open,'open at 8');
 // siege neutralises walls, moat halves it
-const acre=D.CITY.acre,none=E.cityBonus(acre,{inf4:100}),sie=E.cityBonus(acre,{inf4:50,sie4:50});
+const acre=D.CITY.acre,none=E.cityBonus(acre,{arc4:100}),sie=E.cityBonus(acre,{inf4:50,sie4:50});
 ok(sie.fort<none.fort,'siege reduces fort');ok(Math.abs(none.fort-D.cityFort(acre))<1e-9,'no siege full fort');
 const ed=D.CITY.edessa,qu=D.CITY.qurtuba;ok(D.siegeNeutral(ed,1)<D.siegeNeutral(qu,1),'moat limits siege');
 // terrain: mountain penalises cav
