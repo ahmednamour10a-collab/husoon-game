@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Key a sprite generated on flat magenta (#FF00FF) into a transparent 512x512 PNG.
 
-  python3 v2/tools/art-key.py IN.png OUT.png [--fit-foot W] [--size 512]
+  python3 v2/tools/art-key.py IN.png OUT.png [--fit-foot W | --fit-top Y] [--size 512]
 
 Without --fit-foot the whole image is scaled to --size, because the prompt files
 already ask for the composition in percentages (footprint bottom corner about 12
@@ -12,6 +12,10 @@ px and placed with its lowest opaque point on y = 448, centred on x = 256.
 It prints what it measured so a bad composition is visible, not silently fixed:
 bounding box, top of the sprite (y), bottom (y), and leftover magenta.
 Needs Pillow and numpy only.
+
+Measured on castle t1 attempts A and B: the generator draws the tower much taller than the spec (width:height about
+1.2, spec about 1.7), so --fit-foot 512 puts the top at y=20 (A) and y=0 (B), against the spec's y=150. For tiered
+buildings use --fit-top Y: the bottom corner stays at y=448 and the foot comes out narrower.
 """
 import sys, argparse
 import numpy as np
@@ -61,6 +65,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('src'); ap.add_argument('dst')
     ap.add_argument('--fit-foot', type=float, default=None, help='opaque width in px after fitting (384 or 512)')
+    ap.add_argument('--fit-top', type=float, default=None, help='instead of a width: scale so the top of the sprite lands on this y (bottom stays at 448)')
     ap.add_argument('--size', type=int, default=512)
     a = ap.parse_args(argv)
 
@@ -70,14 +75,16 @@ def main(argv=None):
     rgba = np.dstack([np.clip(rgb2, 0, 255), np.clip(alpha * 255, 0, 255)]).astype(np.uint8)
     out = Image.fromarray(rgba, 'RGBA')
 
-    if a.fit_foot:
+    if a.fit_foot or a.fit_top:
         arr = np.asarray(out)
         opq = arr[..., 3] > 8
         ys, xs = np.where(opq)
         if len(ys) == 0:
             sys.exit('nothing opaque after keying: is the background really #FF00FF?')
         crop = out.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
-        s = a.fit_foot / crop.width
+        s = a.fit_foot / crop.width if a.fit_foot else (CANVAS_BOTTOM - a.fit_top) / crop.height
+        if crop.width * s > a.size + 0.5:
+            sys.exit('fitted width %d exceeds the canvas; use a lower --fit-top' % round(crop.width * s))
         crop = crop.resize((max(1, round(crop.width * s)), max(1, round(crop.height * s))), Image.LANCZOS)
         canvas = Image.new('RGBA', (a.size, a.size), (0, 0, 0, 0))
         x = a.size // 2 - crop.width // 2

@@ -223,3 +223,10 @@ Do the numbered files in order. Stop at the gates and wait for approval before c
 - `ground_water.png` (256x256 seamless): reserved for the later map.
 - `heroes/full_<id>.png` (1024x1365 cut-out portraits for the 16 heroes): specified in `assets/README.md`, the loader does not read them yet.
 - Cosmetic shop skins and castle skins: need rendering hooks first.
+
+
+## Known generator constraint (measured on castle t1, attempts A and B)
+
+- The generator draws a tower taller than the spec: sprite width:height is about 1.2 against the spec's 1.7, and it crowds the tower tip toward the top edge of the frame (top margin 12 to 16 percent). Fitting by width (`--fit-foot 512`) lands the top at y=20 (A) and y=0 (B), where the spec says about y=150 for castle t1. That leaves no headroom for t2 to t5.
+- Rule from now on: tiered buildings are fitted by height with `art-key.py --fit-top Y` (castle t1 Y=150; other buildings per section 5). The bottom corner stays at (256,448); the foot comes out narrower than the footprint (castle t1: 357 px of 512 for A, 339 for B). That is accepted: a tier-1 fort standing inside its plot is the intended growth story. Do not re-prompt to fix proportions.
+- Prompt files may keep asking for the tower to sit low in the frame, but the pipeline does not depend on it.
