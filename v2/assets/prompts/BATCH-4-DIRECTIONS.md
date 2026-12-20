@@ -6,3 +6,5 @@ One fresh Gemini chat per file, no reference, send once, save unedited. Order is
 - `bld_castle_d4_gates_water.md` -> `bld_castle_d4_gates_water`
 - `bld_castle_d5_mountain_fort.md` -> `bld_castle_d5_mountain_fort`
 - `bld_castle_d6_crown_citadel.md` -> `bld_castle_d6_crown_citadel`
+
+Materials (v2, one per direction, none repeated): D1 burnt red clay, D2 white-ivory limestone, D3 dark basalt, D4 pale pink-violet sandstone, D5 light grey granite, D6 slate blue-grey. Every file bans beige explicitly. Shapes unchanged from v1.
