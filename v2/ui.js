@@ -63,26 +63,25 @@ const ART = (() => {
   const dir = 'assets/';
   const SP = { w: 512, h: 512, ax: 256, ay: 448 };           /* مقاس الصورة ونقطة الارتكاز: الزاوية السفلى للمعين */
   const FOOT = { castle: 512, wall: 512 };                   /* عرض أساس المبنى داخل الصورة (الافتراضي 384) */
-  const WORLD_W = { castle: 250, wall: 300 };                /* عرضه في عالم اللعبة (الافتراضي 150) */
+  const WORLD_W = { wall: 300 };                              /* عرض البوابة في العالم؛ بقية المباني بعرض قطعتها في LOTS */
   function get(path) {
     if (off || !files.has(path)) return null;
     let im = imgs[path]; if (!im) { im = imgs[path] = new Image(); im.onerror = () => { im.bad = true; }; im.onload = () => { if (/^city\/ground_/.test(path)) groundCv = null; }; im.src = dir + path; }
     return im.complete && im.naturalWidth && !im.bad ? im : null;
   }
-  const tier = lv => Math.max(1, Math.min(5, Math.ceil(lv / 6)));
-  /* أقرب طبقة موجودة: إن غابت t3 نستعمل t2 ثم t1 */
-  function building(type, lv) { for (let t = tier(lv); t >= 1; t--) { const im = get(`city/bld_${type}_t${t}.png`); if (im) return im; } return null; }
+  /* صورة واحدة لكل مبنى من المستوى ١ إلى ٣٠ (قاعدة الشكل الثابت): city/bld_<النوع>.png */
+  function building(type) { return get(`city/bld_${type}.png`); }
   const footCache = new WeakMap();
   /* عرض أعرض صف شبه معتم في الصورة (مرة واحدة لكل صورة) */
   function footPx(im) { let v = footCache.get(im); if (v) return v; const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const k = c.getContext('2d'); k.drawImage(im, 0, 0); const dta = k.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, x1 = 0;
     for (let yy = 0; yy < c.height; yy++) for (let xx = 0; xx < c.width; xx++) if (dta[(yy * c.width + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; }
     v = Math.max(64, x1 - x0 + 1); footCache.set(im, v); return v; }
   function drawSprite(im, x, y, d, type) {
-    const sc = (WORLD_W[type] || 150) / (FOOT[type] || 384), foot = type === 'wall' ? 0 : d / 2;
+    const sc = (WORLD_W[type] || 2 * d) / (FOOT[type] || 384), foot = type === 'wall' ? 0 : d / 2;
     const ay = type === 'wall' ? 224 : SP.ay;
     if (type !== 'wall') { const bw = footPx(im) * sc, cy = y + foot - (type === 'castle' ? 128 : 96) * sc; ell(x + bw * .03, cy + bw * .08, bw * .44, bw * .17, 'rgba(0,0,0,.26)'); }   /* ظل في الكود: الصور بلا ظل مخبوز */
     g.drawImage(im, x - im.naturalWidth / 2 * sc, y + foot - ay * sc, im.naturalWidth * sc, im.naturalHeight * sc); return true; }
-  return { get, tier, building, drawSprite, has: p => !off && files.has(p), SP, FOOT, WORLD_W };
+  return { get, building, drawSprite, has: p => !off && files.has(p), SP, FOOT, WORLD_W };
 })();
 
 const LOOK = () => 1;   /* شكل واحد للمبنى من المستوى ١ إلى ٣٠: لا فن يتغير مع المستوى */
