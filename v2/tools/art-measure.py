@@ -30,6 +30,7 @@ const {chromium}=require('playwright');
 const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:+w,height:+h},deviceScaleFactor:2});
 const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()=='error')errs.push(m.text())});
 await p.goto(url);await p.waitForTimeout(1200);
+await p.evaluate(id=>{if(!(E.S&&E.S.b&&E.S.b[id]&&E.S.b[id].lv>0)){E.startBuild(id);}const [x,y]=pos(D.PLOT[id]);camY=y-VH/scale*.55;clampCam();},plot);await p.waitForTimeout(2500);
 const info=await p.evaluate(id=>{const pl=D.PLOT[id],[x,y]=pos(pl),lw=LOTS[id][2],K=1.5;
   const d=groundCv.getContext('2d').getImageData(Math.round((x-lw*.35)*K),Math.round((y-lw*.12)*K),Math.round(lw*.7*K),Math.round(lw*.24*K)).data;let r=0,g=0,bb=0,n=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];bb+=d[i+2];n++}
   const xy=plotXY(id);return {xy,lotW:lw,ground:[r/n,g/n,bb/n],scale:document.querySelector('canvas').getBoundingClientRect().width/1000}},plot);
@@ -66,13 +67,13 @@ def main():
     try:
         for f in os.listdir(os.path.join(dst, 'assets', 'city')): os.remove(os.path.join(dst, 'assets', 'city', f))   # only the sprite under test
         subprocess.check_call([sys.executable, os.path.join(dst, 'tools', 'art-manifest.py')], stdout=subprocess.DEVNULL)
-        base = run_shot(port, 'debug=1&fresh=1&art=0', os.path.join(out, 'baseline_codedrawn'), a.width, a.height, a.plot)
+        base = run_shot(port, 'debug=1&fresh=1&speed=500&art=0', os.path.join(out, 'baseline_codedrawn'), a.width, a.height, a.plot)
         g = np.array(base['ground']); print('ground under the lot (from the game): rgb %s; lot width %d world px = %.0f CSS px' % (np.round(g).astype(int).tolist(), base['lotW'], base['lotW'] * base['scale']))
         for it in a.items:
             label, path = it.split('=', 1)
             shutil.copy(path, os.path.join(dst, 'assets', 'city', slot))
             subprocess.check_call([sys.executable, os.path.join(dst, 'tools', 'art-manifest.py')], stdout=subprocess.DEVNULL)
-            info = run_shot(port, 'debug=1&fresh=1', os.path.join(out, label), a.width, a.height, a.plot)
+            info = run_shot(port, 'debug=1&fresh=1&speed=500', os.path.join(out, label), a.width, a.height, a.plot)
             st = stats(path, g)
             print('\n[%s] console errors: %s' % (label, info['errs'] or 'none'))
             print('  sprite opaque box %dx%d of 512' % (st['bbox_w'], st['bbox_h']))
