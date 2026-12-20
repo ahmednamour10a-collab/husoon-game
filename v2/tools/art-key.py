@@ -46,6 +46,15 @@ def key_magenta(rgb):
     b2 = np.where(sel, g + (b - g) * 0.1, b)
     r2 = np.where(sel & (r > g), g + (r - g) * 0.75, r)  # a little red too, spill tints red
     out = np.stack([r2, g, b2], axis=-1)
+    # Edge colour: the outer two pixels of every silhouette take the colour of the nearest solid interior pixel.
+    # Anti-aliased edge pixels against magenta are pink however much is despilled; this removes the pink rim.
+    from scipy import ndimage as ndi
+    interior = ndi.binary_erosion(alpha > 0.98, iterations=2)
+    if interior.any():
+        idx = ndi.distance_transform_edt(~interior, return_distances=False, return_indices=True)
+        near = out[idx[0], idx[1]]
+        ring = ~interior & (alpha > 0.0)
+        out = np.where(ring[..., None], near, out)
     return out, alpha
 
 
@@ -61,11 +70,25 @@ def measure(rgba):
                 width=int(xs.max() - xs.min() + 1), opaque_px=int(a.sum()), magenta_left=left_mag)
 
 
+def clip_diamond(rgba, width, margin=6, cx=256, bottom=448):
+    """Remove everything below the lower edges of the footprint diamond (bottom corner at (cx,bottom), given width).
+    Used to cut a ground rim the generator painted outside a building's walls. The upper half is never touched."""
+    hw, hh = width / 2.0, width / 4.0
+    cy = bottom - hh
+    ys, xs = np.mgrid[0:rgba.shape[0], 0:rgba.shape[1]]
+    limit = hh * (1 - np.abs(xs - cx) / hw) + margin
+    outside = (ys > cy) & ((ys - cy) > limit)
+    out = rgba.copy(); out[outside, 3] = 0
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('src'); ap.add_argument('dst')
     ap.add_argument('--fit-foot', type=float, default=None, help='opaque width in px after fitting (384 or 512)')
     ap.add_argument('--fit-top', type=float, default=None, help='instead of a width: scale so the top of the sprite lands on this y (bottom stays at 448)')
+    ap.add_argument('--clip-diamond', type=float, default=None, help='after fitting: cut everything below the footprint diamond of this width (px), to remove a baked ground rim')
+    ap.add_argument('--clip-margin', type=float, default=6)
     ap.add_argument('--size', type=int, default=512)
     a = ap.parse_args(argv)
 
@@ -107,6 +130,8 @@ def main(argv=None):
             col = np.stack([np.clip(c / div, 0, 255) for c in cs], axis=-1)
             out = Image.fromarray(np.dstack([col, al_c]).astype(np.uint8), 'RGBA')
 
+    if a.clip_diamond:
+        out = Image.fromarray(clip_diamond(np.asarray(out), a.clip_diamond, a.clip_margin), 'RGBA')
     out.save(a.dst)
     mt = measure(np.asarray(out))
     print('keyed ->', a.dst)

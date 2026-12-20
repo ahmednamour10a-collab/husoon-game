@@ -44,6 +44,12 @@ check(mt['magenta_left'] < 60, 'key: leftover magenta fringe under 60 px (%d)' %
 fit = os.path.join(tmp, 'fit.png'); mf = key.main([src, fit, '--fit-foot', '512'])
 check(mf['y_bottom'] in range(446, 451), 'key --fit-foot: lowest point on y=448 (%d)' % mf['y_bottom'])
 check(abs(mf['width'] - 512) <= 3, 'key --fit-foot: opaque width 512 (%d)' % mf['width'])
+# ---- clip-diamond (cuts a baked ground rim, never touches the upper half)
+full = np.zeros((512, 512, 4), np.uint8); full[..., :] = 255
+cl = key.clip_diamond(full, 400, 6)
+check(cl[440, 256, 3] == 255, 'clip-diamond: centre of the footprint stays')
+check(cl[440, 60, 3] == 0 and cl[440, 450, 3] == 0, 'clip-diamond: ground rim outside the lower edges is removed')
+check((cl[:348, :, 3] == 255).all(), 'clip-diamond: the upper half is never touched')
 # ---- paint
 res = {}
 for st in ('light', 'medium', 'strong'):
