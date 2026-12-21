@@ -244,7 +244,7 @@ const E = (() => {
     if (!pool.length) { p.shards += D.BOX_DUP_SHARDS; return { dup: true, shards: D.BOX_DUP_SHARDS }; }
     const [slot, type] = pool[Math.floor(Math.random() * pool.length)]; p.gear[gearKey(slot, type)] = { lv: startLv || 1 }; if (!p.eq[slot]) p.eq[slot] = type; return { slot, type, lv: startLv || 1 }; }
   function gearLoot(campLv) { const p = P(); p.wins++; const L = { steel: D.GEAR_DROP.steel(campLv), shards: D.GEAR_DROP.shards(campLv), box: p.wins % D.GEAR_DROP.boxEvery === 0 ? 1 : 0 };
-    p.steel += L.steel; p.shards += L.shards; p.boxes += L.box; if (p.wins % D.HG.dropEvery === 0) L.hg = hgDrop(1); return L; }
+    p.steel += L.steel; p.shards += L.shards; p.boxes += L.box; L.hg = hgDrop(D.HG.campTier(campLv)); return L; }
   const acadLv = () => lvOf('academy');
   function techInfo(id) { const t = D.TECH[id], cur = techLv(id), to = cur + 1, info = { id, cur, to, req: [], ok: false, err: '', cost: null, secs: 0 };
     if (t.res && castleLv() < D.RES_UNLOCK[t.res]) { info.err = 'locked'; info.unlockAt = D.RES_UNLOCK[t.res]; return info; }
@@ -281,13 +281,17 @@ const E = (() => {
   function vipSync() { const v = VP(); if (v.day !== dayIdx()) { v.day = dayIdx(); v.prog = {}; v.done = {}; } }
   function vipProg(id, n) { vipSync(); const v = VP(), t = D.VIP.tasks.find(x => x.id === id); if (!t || v.done[id]) return false; v.prog[id] = Math.min(t.goal, (v.prog[id] || 0) + n);
     if (v.prog[id] >= t.goal) { const b = vipLv(); v.done[id] = true; v.pts += t.pts; emit('viptask', { id, pts: t.pts }); if (vipLv() > b) emit('viplv', { lv: vipLv() }); } return true; }
-  const vipCheckin = () => vipProg('login', 1);
+  function vipGiftDay() { const v = VP(), d = dayIdx(); return v.streakDay === d ? v.streak : (v.streakDay === d - 1 ? v.streak % D.VIP.streak + 1 : 1); }
+  function vipCheckin() { vipSync(); const v = VP(); if (v.done.login) return null; const day = vipGiftDay(), g = D.VIP.gift(day), cl = castleLv(), h = D.outPerHour(1, Math.max(1, cl)) * g.hours, res = { food: Math.round(h), wood: Math.round(h) };
+    if (cl >= D.RES_UNLOCK.stone) res.stone = Math.round(h * .5); if (cl >= D.RES_UNLOCK.iron) res.iron = Math.round(h * .3);
+    vipProg('login', 1); v.streak = day; v.streakDay = dayIdx(); give(res); P().steel += g.steel; P().shards += g.shards; emit('vipgift', { day, res, ...g }); return { day, res, ...g }; }
   function vipBoxInfo() { vipSync(); const lv = vipLv(), v = VP(); return { lv, ok: lv >= 1 && v.box !== dayIdx(), got: v.box === dayIdx(), rw: D.VIP.box(lv) }; }
   function vipBoxOpen() { const i = vipBoxInfo(); if (!i.ok) return null; const cl = castleLv(), h = D.outPerHour(1, Math.max(1, cl)) * i.rw.hours, res = { food: Math.round(h), wood: Math.round(h) };
     if (cl >= D.RES_UNLOCK.stone) res.stone = Math.round(h * .5); if (cl >= D.RES_UNLOCK.iron) res.iron = Math.round(h * .3);
     give(res); P().steel += i.rw.steel; P().shards += i.rw.shards; VP().box = dayIdx(); return { res, steel: i.rw.steel, shards: i.rw.shards }; }
   function vipInfo() { vipSync(); const v = VP(), lv = vipLv(), nx = lv < D.VIP.max ? D.vipNeed(lv + 1) : null;
-    return { lv, pts: v.pts, from: lv ? D.vipNeed(lv) : 0, next: nx, speed: vipB(), march: D.vipMarch(lv), marchAt: D.VIP.marchAt, box: vipBoxInfo(),
+    const gd = vipGiftDay();
+    return { streak: gd, gift: D.VIP.gift(gd), lv, pts: v.pts, from: lv ? D.vipNeed(lv) : 0, next: nx, speed: vipB(), march: D.vipMarch(lv), marchAt: D.VIP.marchAt, box: vipBoxInfo(),
       tasks: D.VIP.tasks.map(t => ({ ...t, prog: v.prog[t.id] || 0, done: !!v.done[t.id] })) }; }
   /* ---------- عتاد الأبطال ---------- */
   const HG = () => S.hgear || (S.hgear = { inv: {}, on: {} });

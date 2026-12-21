@@ -126,7 +126,7 @@ D.WATCH_TIERS = [['١', 'موعد الغارة القادمة'], ['٢', 'قوة 
 D.WATCH_SOON = 30 * 60e3;
 /* ---------- عتاد الأبطال (الخطوة ٤) — مؤقت ---------- */
 D.HG = { kinds: [{ id: 'sword', n: 'السيف', ic: '🗡️' }, { id: 'shield', n: 'الترس', ic: '🛡️' }, { id: 'helm', n: 'الخوذة', ic: '⛑️' }, { id: 'horse', n: 'الجواد', ic: '🐎' }],
-  maxTier: 5, merge: 3, mult: [1, 1.25, 1.5, 1.8, 2.2], pointsPerColour: 4, dropEvery: 3, eventTier: 2, eventPieces: 2 };
+  maxTier: 5, merge: 3, mult: [1, 1.25, 1.5, 1.8, 2.2], pointsPerColour: 4, campTier: lv => Math.max(1, Math.min(5, 1 + Math.floor((lv - 1) / 8))), eventTier: 2, eventPieces: 2 };
 D.hgColour = pts => Math.min(4, Math.floor(pts / D.HG.pointsPerColour));       // ٢٠ نقطة كحد أقصى = اللون الخامس
 
 /* ---------- الأمير والعتاد (الخطوة ٢) — كل الأرقام «مؤقت» ---------- */
@@ -149,7 +149,7 @@ D.GEAR_DROP = { steel: lv => 10 + 3 * lv, shards: lv => lv >= 5 ? 1 + Math.floor
 D.BOX_DUP_SHARDS = 5;
 
 /* ---------- VIP (الخطوة ٥) — منفصل عن كل شيء؛ النقاط من المهام اليومية فقط، ولا مصدر شراء. كل الأرقام مؤقت ---------- */
-D.VIP = { max: 20, step: 100, speed: .02, marchAt: [3, 6, 10, 14, 18],
+D.VIP = { max: 20, step: 45, streak: 7, gift: d => ({ hours: d, steel: d === 7 ? 20 : 0, shards: d === 7 ? 2 : 0 }), speed: .02, marchAt: [3, 6, 10, 14, 18],
   tasks: [{ id: 'login', n: 'سجّل حضورك', goal: 1, pts: 10 }, { id: 'build', n: 'أنهِ بناءين', goal: 2, pts: 20 }, { id: 'collect', n: 'اجمع الموارد ٥ مرات', goal: 5, pts: 10 },
     { id: 'train', n: 'درّب ٣٠ جندياً', goal: 30, pts: 20 }, { id: 'tech', n: 'أنهِ بحثاً', goal: 1, pts: 20 }, { id: 'camp', n: 'افز في غزوة', goal: 1, pts: 20 }],
   box: lv => ({ hours: 2 + .5 * lv, steel: 5 * lv, shards: Math.floor(lv / 5) }) };
