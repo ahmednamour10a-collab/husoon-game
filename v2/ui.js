@@ -67,7 +67,7 @@ const ART = (() => {
   const files = new Set(window.ART_FILES || []), imgs = {}, qs = new URLSearchParams(location.search), off = qs.get('art') === '0';
   const dir = 'assets/';
   const SP = { w: 512, h: 512, ax: 256, ay: 448 };           /* مقاس الصورة ونقطة الارتكاز: الزاوية السفلى للمعين */
-  const FOOT = { castle: 512, gate: 512 };                   /* عرض أساس المبنى داخل الصورة (الافتراضي 384) */
+  const FOOT = { castle: 512, gate: 500 };                   /* عرض أساس المبنى داخل الصورة (الافتراضي 384) */
   const WORLD_W = { gate: 300 };                              /* عرض البوابة في العالم؛ بقية المباني بعرض قطعتها في LOTS */
   function get(path) {
     if (off || !files.has(path)) return null;
