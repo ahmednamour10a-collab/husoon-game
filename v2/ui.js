@@ -79,6 +79,9 @@ const ART = (() => {
   /* قاعدة موحّدة لكل المباني: نقيس المستطيل المعتم للصورة كما هي (بلا قص ولا حشو في الملف)، ونضعه بحيث
      منتصف قاعدته عند ركن القطعة الأمامي، وعرضه = ART_W[النوع] × مقياس القطعة. الهوامش الشفافة غير المتساوية لا تؤثر. */
   const ART_W = { castle: 442, gate: 500, arrow: 185, farm: 401 };   /* عرض المستطيل المعتم بوحدات 512 القديمة؛ الافتراضي 384 */
+  /* x,y,w,h نسب من الصورة؛ ax,ay نقطة التكبير داخل المنطقة (0..1)؛ k معامل التكبير */
+  const ART_ZOOM = { hospital: [ { x: 636 / 1254, y: 606 / 1254, w: 106 / 1254, h: 110 / 1254, ax: .5, ay: .5, k: 3.2 },    /* لوحة الهلال الأحمر فوق القوس */
+                                 { x: 738 / 1254, y: 336 / 1254, w: 126 / 1254, h: 90 / 1254, ax: 0, ay: .45, k: 2 } ] };      /* العلم، يبقى متصلاً بالسارية */
   const bbCache = new WeakMap();
   function bbox(im) { let v = bbCache.get(im); if (v) return v;
     const W = im.naturalWidth, H = im.naturalHeight, k = Math.min(1, 640 / Math.max(W, H)), cw = Math.max(1, Math.round(W * k)), ch = Math.max(1, Math.round(H * k));
@@ -90,7 +93,12 @@ const ART = (() => {
     const K = (WORLD_W[type] || 2 * d) / (FOOT[type] || 384), bb = bbox(im), drawW = (ART_W[type] || 384) * K, s = drawW / bb.w;
     const bottom = type === 'gate' ? y + 224 * K : y + d / 2;
     if (type !== 'gate') { const cy = bottom - (type === 'castle' ? 128 : 96) * K; ell(x + drawW * .03, cy + drawW * .08, drawW * .44, drawW * .17, 'rgba(0,0,0,.26)'); }   /* ظل في الكود: الصور بلا ظل مخبوز */
-    g.drawImage(im, x - bb.cx * s, bottom - bb.y1 * s, im.naturalWidth * s, im.naturalHeight * s); return true; }
+    const ox = x - bb.cx * s, oy = bottom - bb.y1 * s, iw = im.naturalWidth, ih = im.naturalHeight;
+    g.drawImage(im, ox, oy, iw * s, ih * s);
+    for (const z of ART_ZOOM[type] || []) {   /* مناطق صغيرة مهمة (شعار الهلال الأحمر) تُكبَّر في الرسم فقط؛ الصورة الأصلية لا تُلمس */
+      const sx = z.x * iw, sy = z.y * ih, sw = z.w * iw, sh = z.h * ih, ax = (z.x + z.w * z.ax) * iw, ay = (z.y + z.h * z.ay) * ih;
+      g.drawImage(im, sx, sy, sw, sh, ox + ax * s - (ax - sx) * s * z.k, oy + ay * s - (ay - sy) * s * z.k, sw * s * z.k, sh * s * z.k); }
+    return true; }
   return { get, building, drawSprite, has: p => !off && files.has(p), SP, FOOT, WORLD_W };
 })();
 
