@@ -284,7 +284,7 @@ function tapCity(cx, cy) { const r = cv.getBoundingClientRect(), wx = (cx - r.le
 function renderTop() { const S = E.S, cl = E.castleLv(), rt = E.rates(); const up = E.upkeepPerHour();
   const chips = D.RES.map(r => { const on = cl >= D.RES_UNLOCK[r], net = rt[r] - (r === 'food' ? up : 0), prot = Math.floor(S.res[r] * E.protectShare());
     return `<div class="chip ${on ? '' : 'off'} ${r === 'food' && S.starving ? 'warn' : ''}"><div class="r1">${ico(r)}<span>${fmtN(S.res[r])}</span></div><small>${on ? (net >= 0 ? '+' : '') + fmtN(net) + '/س' : 'قلعة ' + D.RES_UNLOCK[r]}</small></div>`; }).join('');
-  const html = chips + `<div class="cbadge"><small>القلعة</small><b>${cl}</b></div>`; if ($('#top').dataset.h !== html) { $('#top').innerHTML = html; $('#top').dataset.h = html; } }
+  const html = chips + `<div class="cbadge"><small>القلعة</small><b>${cl}</b></div><div class="vipchip"><small>VIP</small><b>${E.vipLv()}</b></div>`; if ($('#top').dataset.h !== html) { $('#top').innerHTML = html; $('#top').dataset.h = html; } }
 function renderObj() { const S = E.S, el = $('#obj'); if (S.obj >= D.OBJ.length) { el.hidden = true; return; } const o = D.OBJ[S.obj]; el.hidden = false;
   const html = `<span>المهمة ${S.obj + 1}/${D.OBJ.length}:</span> <b>${o.t}</b><span class="rw">${Object.entries(o.rw).map(([r, v]) => fmtN(v) + ' ' + D.RN[r]).join(' + ')}</span>`; if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; } }
 function renderBuilders() { const S = E.S, n = E.builders(), busy = E.busyBuilds(); let h = '';
@@ -292,7 +292,7 @@ function renderBuilders() { const S = E.S, n = E.builders(), busy = E.busyBuilds
       h += `<button class="bslot busy" data-open="${p.id}"><svg><use href="#i-hammer"/></svg><span class="t">${D.B[p.type].n} ← ${b.up.to}<small>${fmtT(left)}</small></span><span class="bar"><i style="width:${Math.min(100, f * 100).toFixed(1)}%"></i></span></button>`; }
     else h += `<div class="bslot"><svg><use href="#i-hammer"/></svg><span class="t">عامل فارغ<small>اضغط مبنى لتبدأ</small></span></div>`; }
   if ($('#builders').dataset.h !== h) { $('#builders').innerHTML = h; $('#builders').dataset.h = h; } }
-$('#top').addEventListener('click', e => { if (e.target.closest('.cbadge')) openSheet({ kind: 'prince' }); });
+$('#top').addEventListener('click', e => { if (e.target.closest('.cbadge')) openSheet({ kind: 'prince' }); else if (e.target.closest('.vipchip')) openSheet({ kind: 'vip' }); });
 $('#builders').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openSheet({ kind: 'plot', id: b.dataset.open }); });
 
 /* =====================================================================
@@ -350,6 +350,14 @@ function detailCards(id, p, T, lv) {
   if (p.type === 'castle') { const nxt = D.B; const unl = D.PLOTS.filter(x => x.unlock === lv + 1).map(x => D.B[x.type].n); h += `<div class="card"><h3>القلعة</h3><div class="row"><span class="k">سعة الجيش في الغزو</span><b>${D.marchCap(lv)}</b></div><div class="row"><span class="k">عدد عمّال البناء</span><b>${D.builders(lv)}</b></div><div class="row"><span class="k">غزوات متزامنة</span><b>${D.marchSlots(lv)}</b></div>${unl.length ? `<p>المستوى القادم يفتح: ${unl.join('، ')}</p>` : ''}</div>`; }
   return h;
 }
+function vipSheet() { const v = E.vipInfo(); $('#sheetTitle').textContent = 'VIP · مستوى ' + v.lv;
+  let h = `<div class="card"><h3>VIP ${v.lv} من ${D.VIP.max}</h3><p class="mut">نقاط VIP تأتي من المهام اليومية فقط، ولا تُشترى. كل الأرقام «مؤقت».</p>
+    <div class="row"><span class="k">النقاط</span><b>${ltr(fmtN(v.pts) + (v.next ? ' / ' + fmtN(v.next) : ''))}</b></div><div class="bar2"><i style="width:${v.next ? Math.round((v.pts - v.from) / (v.next - v.from) * 100) : 100}%"></i></div>
+    <div class="row"><span class="k">سرعة البناء والإنتاج والمسير</span><b>${ltr('+' + Math.round(v.speed * 100) + '%')}</b></div><div class="row"><span class="k">مسيرات إضافية</span><b>+${v.march}</b></div>
+    <p class="mut">مسير إضافي عند المستويات ${v.marchAt.join('، ')}. كل مستوى يعطي +٢٪ لكل سرعة من الثلاث.</p></div>`;
+  h += `<div class="card"><h3>صندوق اليوم</h3>${v.lv < 1 ? '<p>يُفتح عند VIP 1.</p>' : `<div class="row"><span class="k">يحتوي</span><b>${v.box.rw.hours} ساعات إنتاج · ${v.box.rw.steel} حديد صلب${v.box.rw.shards ? ' · ' + v.box.rw.shards + ' شظايا' : ''}</b></div><button class="btn" data-a="vbox" ${v.box.ok ? '' : 'disabled'}>${v.box.got ? 'أخذته اليوم' : 'افتح الصندوق'}</button>`}</div>`;
+  h += `<div class="card"><h3>مهام اليوم</h3>` + v.tasks.map(t => `<div class="row"><span class="k">${t.done ? '✓' : '○'} ${t.n} <span class="mut">${t.prog}/${t.goal}</span></span>${t.id === 'login' && !t.done ? '<button class="btn sm" data-a="vlogin">سجّل</button>' : `<b>+${t.pts}</b>`}</div>`).join('') + `</div>`;
+  return h; }
 function princeSheet() { const S = E.S, P = S.prince, lv = E.princeLv(), nx = D.princeNext(P.xp); $('#sheetTitle').textContent = 'الأمير · مستوى ' + lv;
   const sel = ui.st.pslot || 'weapon', cap = E.gearCap();
   let h = `<div class="card"><h3>الأمير</h3><p>الأمير حاكم المدينة. لا يخرج مع الجيش، وقوته في عتاده.</p>
@@ -547,7 +555,7 @@ function logSheet() { const S = E.S; $('#sheetTitle').textContent = 'السجل'
   h += S.log.length ? S.log.map(l => `<div class="row"><span>${l.kind === 'camp' ? (l.city ? 'غزو ' + l.city : 'غزو معسكر ' + l.lv) : l.held ? 'صددت غارة' : 'غارة نُهبت منها موارد'}</span><b style="color:${(l.kind === 'camp' ? l.win : l.held) ? 'var(--green)' : 'var(--red)'}">${(l.kind === 'camp' ? l.win : l.held) ? 'نجاح' : 'خسارة'}</b></div>`).join('') : '<p>لا أحداث بعد.</p>'; return h + '</div>'; }
 
 function renderSheet(force) { if (!ui.sheet) return; const s = ui.sheet; let h = '';
-  if (s.kind === 'plot') h = plotSheet(s.id); else if (s.kind === 'army') h = armySheet(); else if (s.kind === 'camp') h = campSheet(); else if (s.kind === 'heroes') h = heroesSheet(); else if (s.kind === 'events') h = eventsSheet(); else if (s.kind === 'shop') h = shopSheet(); else if (s.kind === 'alliance') h = allianceSheet(); else if (s.kind === 'log') h = logSheet(); else if (s.kind === 'prince') h = princeSheet();
+  if (s.kind === 'plot') h = plotSheet(s.id); else if (s.kind === 'army') h = armySheet(); else if (s.kind === 'camp') h = campSheet(); else if (s.kind === 'heroes') h = heroesSheet(); else if (s.kind === 'events') h = eventsSheet(); else if (s.kind === 'shop') h = shopSheet(); else if (s.kind === 'alliance') h = allianceSheet(); else if (s.kind === 'log') h = logSheet(); else if (s.kind === 'prince') h = princeSheet(); else if (s.kind === 'vip') h = vipSheet();
   if (document.activeElement && document.activeElement.tagName === 'SELECT' && !force) return;
   if (h !== ui.lastHtml) { const body = $('#sheetBody'), sc = body.scrollTop; body.innerHTML = h; body.scrollTop = sc; ui.lastHtml = h; } }
 
@@ -566,6 +574,8 @@ $('#sheetBody').addEventListener('click', e => {
   else if (a === 'pequip') E.equip(d.s, d.t);
   else if (a === 'pup') { if (E.gearUp(d.s, d.t)) toast('رُفع العتاد'); }
   else if (a === 'pbox') { const r = E.openBox(); if (r) toast(r.dup ? 'عتاد مكرر: ' + r.shards + ' شظايا' : 'حصلت على ' + D.GEAR_TYPES[r.type] + ' (' + D.SLOTS.find(x => x.id === r.slot).n + ')'); }
+  else if (a === 'vlogin') E.vipCheckin();
+  else if (a === 'vbox') { if (E.vipBoxOpen()) toast('فُتح صندوق VIP'); }
   else if (a === 'hge') { if (E.hgEquip(d.id, d.k, +d.t)) toast('لُبس العتاد'); }
   else if (a === 'hgm') { if (E.hgMerge(d.k, +d.t)) toast('دُمجت القطع'); }
   else if (a === 'moffer') { if (E.marketAccept(+d.i)) toast('تمت الصفقة'); }
@@ -629,6 +639,8 @@ function boot() {
     else if (t === 'hero') toast('انضمّ القائد ' + D.HERO[d.id].n);
     else if (t === 'heroup') toast(D.HERO[d.id].n + ' ارتقى إلى ' + d.lv);
     else if (t === 'techdone') toast('اكتمل البحث: ' + D.TECH[d.id].n + ' · ' + d.lv);
+    else if (t === 'viptask') toast('مهمة VIP أُنجزت +' + d.pts);
+    else if (t === 'viplv') toast('VIP ' + d.lv);
     else if (t === 'raidsoon') toast('تنبيه المراقبة: غارة قادمة خلال نصف ساعة');
     else if (t === 'evmile') toast('وصلت مكافأة الحدث ' + (d.i + 1) + ' من ' + D.EVT_TIERS.length + (d.rw.box ? ' · صندوق عتاد' : ''));
     else if (t === 'althrone') toast(d.short ? 'لم تبلغ نقاط العرش هذا الأسبوع' : 'العرش: مرتبة تحالفك ' + d.rank + ' وجائزتك وصلت');

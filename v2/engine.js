@@ -34,8 +34,8 @@ const E = (() => {
   const sumVals = o => Object.values(o).reduce((a, b) => a + b, 0);
 
   /* ---------- حسابات مشتقة ---------- */
-  const outOf = id => { const b = S.b[id]; if (!b || b.lv < 1) return 0; const t = D.B[plotType(id)]; return t.res ? Math.round(D.outPerHour(t.mult * D.PLOT[id].m, b.lv) * (1 + (S.tech ? techB(t.res) : 0))) : 0; };
-  const out2Of = id => { const b = S.b[id], t = D.B[plotType(id)]; if (!b || b.lv < 1 || !t.also) return 0; return Math.round(D.outPerHour(t.mult * D.PLOT[id].m * t.also.iron, b.lv)); };
+  const outOf = id => { const b = S.b[id]; if (!b || b.lv < 1) return 0; const t = D.B[plotType(id)]; return t.res ? Math.round(D.outPerHour(t.mult * D.PLOT[id].m, b.lv) * (1 + (S.tech ? techB(t.res) : 0)) * (1 + vipB())) : 0; };
+  const out2Of = id => { const b = S.b[id], t = D.B[plotType(id)]; if (!b || b.lv < 1 || !t.also) return 0; return Math.round(D.outPerHour(t.mult * D.PLOT[id].m * t.also.iron, b.lv) * (1 + vipB())); };
   const capOf = id => outOf(id) * D.STORE_HOURS, cap2Of = id => out2Of(id) * D.STORE_HOURS;
   function rates() { const r = { food: 0, wood: 0, stone: 0, iron: 0, gold: 0 };
     for (const p of D.PLOTS) { const t = D.B[p.type]; if (t.res) r[t.res] += outOf(p.id); if (t.also) r.iron += out2Of(p.id); } return r; }
@@ -73,7 +73,7 @@ const E = (() => {
       if (cur >= D.MAXL) { info.maxed = true; return info; }
       add('القلعة مستوى ' + to, cl >= to);
     }
-    info.cost = D.cost(t, to); info.secs = Math.max(D.buildSecs(t, to) <= 15 ? D.buildSecs(t, to) : 15, Math.round(D.buildSecs(t, to) * Math.max(.3, 1 - Math.min(.25, techB('build')) - gearB('build'))));
+    info.cost = D.cost(t, to); info.secs = Math.max(D.buildSecs(t, to) <= 15 ? D.buildSecs(t, to) : 15, Math.round(D.buildSecs(t, to) * Math.max(.3, 1 - Math.min(.25, techB('build')) - gearB('build')) / (1 + vipB())));
     add('الموارد كافية', can(info.cost));
     for (const [r, v] of Object.entries(info.cost)) if (S.res[r] < v && rates()[r] === 0) { const pr = Object.entries(D.B).find(([, x]) => x.res === r || (x.also && x.also[r])); if (pr) add('لا إنتاج من ' + D.RN[r] + ': ابنِ ' + pr[1].n, false); }
     add('عامل بناء فارغ', busyBuilds().length < builders());
@@ -135,7 +135,7 @@ const E = (() => {
     if (!S.mk || S.mk.day !== dayIdx()) S.mk = { day: dayIdx(), taken: [] }; S.mk.taken.push(i); return true; }
   function watchWarn() { if (lvOf('watch') >= 4 && !S.warned && castleLv() >= D.SHIELD_UNTIL_CASTLE && S.clock >= S.shieldUntil && S.nextRaid - S.clock <= D.WATCH_SOON && S.nextRaid > S.clock) { S.warned = true; emit('raidsoon', { inMs: S.nextRaid - S.clock }); } }
   function evSync() {
-    watchWarn();                                              // تدوير الأسبوع والحصار واليوم والحدث
+    watchWarn(); vipSync();                                              // تدوير الأسبوع والحصار واليوم والحدث
     const w = weekIdx(), v = S.ev, t = S.evt, inW = dayIdx() - w * D.EV_WEEK;
     if (t.day !== dayIdx()) { evSettle(); t.day = dayIdx(); t.pts = 0; t.got = 0; t.capRound = null; }
     if (v.week !== w) { if (v.week >= 0 && (t.wk || 0) >= 1) addDinar(D.DINAR_FREE.weekly); t.wk = 0; v.week = w; v.siege = null; v.sday = -1; }
@@ -176,7 +176,7 @@ const E = (() => {
   function alInfo() { if (!S.al) return { joined: false, castleOk: castleLv() >= D.AL.MIN_CASTLE, bots: D.AL_BOTS };
     const w = weekIdx(), st = alStandings(w, weekFrac()); return { joined: true, name: S.al.name, members: alMembers(), pts: Math.floor(S.al.pts), need: D.AL.MIN_PTS, standings: st, holder: st[0].n, rank: st.find(r => r.me).rank, daysLeft: D.EV_WEEK - (dayIdx() - w * D.EV_WEEK) }; }
   function finishBuild(id) {
-    const b = S.b[id]; b.lv = b.up.to; b.up = null; emit('built', { id, lv: b.lv }); evPts('build', D.EV_PTS.build); evScore('build', D.EVP.build(b.lv)); addXp(D.PXP.build(b.lv));
+    const b = S.b[id]; b.lv = b.up.to; b.up = null; emit('built', { id, lv: b.lv }); evPts('build', D.EV_PTS.build); evScore('build', D.EVP.build(b.lv)); vipProg('build', 1); addXp(D.PXP.build(b.lv));
     if (D.PLOT[id].type === 'castle') emit('castle', { lv: b.lv });
   }
   function freeFinishInfo(id) { const b = S.b[id]; if (!b || !b.up) return null;
@@ -188,7 +188,7 @@ const E = (() => {
 
   /* ---------- الجمع ---------- */
   function collect(id) { const b = S.b[id]; if (!b || !(b.store > 0 || b.store2 > 0)) return 0; const t = D.B[plotType(id)];
-    const n = Math.floor(b.store); S.res[t.res] += n; b.store -= n; if (t.also) { const n2 = Math.floor(b.store2 || 0); S.res.iron += n2; b.store2 = (b.store2 || 0) - n2; } evPts('eco', n / Math.max(1, D.outPerHour(1, castleLv())) * D.EV_PTS.ecoPerHour); return n; }
+    const n = Math.floor(b.store); S.res[t.res] += n; b.store -= n; vipProg('collect', 1); if (t.also) { const n2 = Math.floor(b.store2 || 0); S.res.iron += n2; b.store2 = (b.store2 || 0) - n2; } evPts('eco', n / Math.max(1, D.outPerHour(1, castleLv())) * D.EV_PTS.ecoPerHour); return n; }
   function collectAll() { let n = 0; for (const p of D.PLOTS) if (D.B[p.type].res) n += collect(p.id); return n; }
 
   /* ---------- التدريب ---------- */
@@ -256,7 +256,7 @@ const E = (() => {
     add('الموارد كافية', can(info.cost)); add('لا بحث جارٍ', !S.tech.cur);
     info.ok = info.req.every(r => r.ok); return info; }
   function techStart(id) { const i = techInfo(id); if (!i.ok) return false; pay(i.cost); S.tech.cur = { id, to: i.to, start: S.clock, end: S.clock + i.secs * 1000 }; emit('tech', { id }); return true; }
-  function techFinish() { const c = S.tech.cur; S.tech.lv[c.id] = c.to; S.tech.cur = null; evPts('build', D.EV_PTS.tech); evScore('research', D.EVP.research(c.to)); emit('techdone', { id: c.id, lv: c.to }); }
+  function techFinish() { const c = S.tech.cur; S.tech.lv[c.id] = c.to; S.tech.cur = null; evPts('build', D.EV_PTS.tech); evScore('research', D.EVP.research(c.to)); vipProg('tech', 1); emit('techdone', { id: c.id, lv: c.to }); }
 
   /* ---------- الأبطال ---------- */
   const H = () => S.heroes;
@@ -275,7 +275,21 @@ const E = (() => {
       if (k === 'loot' || k === 'saved') b[k] += v; else b[k][h.cls] = (b[k][h.cls] || 0) + v; }
     return b;
   }
-    /* ---------- عتاد الأبطال ---------- */
+    /* ---------- VIP: منفصل، نقاطه من المهام اليومية فقط ---------- */
+  const VP = () => S.vip || (S.vip = { pts: 0, day: -1, prog: {}, done: {}, box: -1 });
+  const vipLv = () => D.vipLv(VP().pts), vipB = () => D.VIP.speed * vipLv();
+  function vipSync() { const v = VP(); if (v.day !== dayIdx()) { v.day = dayIdx(); v.prog = {}; v.done = {}; } }
+  function vipProg(id, n) { vipSync(); const v = VP(), t = D.VIP.tasks.find(x => x.id === id); if (!t || v.done[id]) return false; v.prog[id] = Math.min(t.goal, (v.prog[id] || 0) + n);
+    if (v.prog[id] >= t.goal) { const b = vipLv(); v.done[id] = true; v.pts += t.pts; emit('viptask', { id, pts: t.pts }); if (vipLv() > b) emit('viplv', { lv: vipLv() }); } return true; }
+  const vipCheckin = () => vipProg('login', 1);
+  function vipBoxInfo() { vipSync(); const lv = vipLv(), v = VP(); return { lv, ok: lv >= 1 && v.box !== dayIdx(), got: v.box === dayIdx(), rw: D.VIP.box(lv) }; }
+  function vipBoxOpen() { const i = vipBoxInfo(); if (!i.ok) return null; const cl = castleLv(), h = D.outPerHour(1, Math.max(1, cl)) * i.rw.hours, res = { food: Math.round(h), wood: Math.round(h) };
+    if (cl >= D.RES_UNLOCK.stone) res.stone = Math.round(h * .5); if (cl >= D.RES_UNLOCK.iron) res.iron = Math.round(h * .3);
+    give(res); P().steel += i.rw.steel; P().shards += i.rw.shards; VP().box = dayIdx(); return { res, steel: i.rw.steel, shards: i.rw.shards }; }
+  function vipInfo() { vipSync(); const v = VP(), lv = vipLv(), nx = lv < D.VIP.max ? D.vipNeed(lv + 1) : null;
+    return { lv, pts: v.pts, from: lv ? D.vipNeed(lv) : 0, next: nx, speed: vipB(), march: D.vipMarch(lv), marchAt: D.VIP.marchAt, box: vipBoxInfo(),
+      tasks: D.VIP.tasks.map(t => ({ ...t, prog: v.prog[t.id] || 0, done: !!v.done[t.id] })) }; }
+  /* ---------- عتاد الأبطال ---------- */
   const HG = () => S.hgear || (S.hgear = { inv: {}, on: {} });
   const hgPoints = id => Object.values(HG().on[id] || {}).reduce((a, b) => a + b, 0);
   const hgColour = id => D.hgColour(hgPoints(id)), hgMult = id => D.HG.mult[hgColour(id)];
@@ -386,7 +400,7 @@ const E = (() => {
   function campInfo(lv) { if (D.isCity(lv)) { const c = D.cityOf(lv); return c ? cityInfo(c) : { lv, open: false, rec: 1, comp: {}, loot: {}, name: '—', power: 1 }; } const comp = D.campComp(lv); return { lv, comp, power: armyPower(comp), rec: D.campPower(lv), loot: D.campLoot(lv),
     open: lv <= clamp(S.camp.cleared + 1, 1, D.CAMP_MAX), cleared: S.camp.cleared >= lv }; }
   const marchSecs = army => { let sp = 9; for (const k of Object.keys(army)) if (army[k] > 0) sp = Math.min(sp, D.stat(D.parse(k).u, 1).spd);
-    return sp > 8 ? 0 : D.CAMP_DIST / sp; };
+    return sp > 8 ? 0 : D.CAMP_DIST / sp / (1 + vipB()); };
   function marchCheck(army, lv, heroes) {
     heroes = heroes || freeSquad();
     const a = Object.fromEntries(Object.entries(army).filter(([, n]) => n > 0)), n = sumVals(a), cap = capNow(heroes);
@@ -394,7 +408,7 @@ const E = (() => {
     if (n < 1) return { ok: false, err: 'empty' };
     for (const [k, v] of Object.entries(a)) if ((S.army[k] || 0) < v) return { ok: false, err: 'lack' };
     if (n > cap) return { ok: false, err: 'cap', cap };
-    if (S.marches.length >= D.marchSlots(castleLv())) return { ok: false, err: 'slots' };
+    if (S.marches.length >= D.marchSlots(castleLv()) + D.vipMarch(vipLv())) return { ok: false, err: 'slots' };
     if ((lv > D.SIEGE_BASE ? S.ev.sleft : D.isCity(lv) ? S.camp.cleft : S.camp.left) < 1) return { ok: false, err: 'attempts' };
     if (!campInfo(lv).open) return { ok: false, err: 'locked' };
     return { ok: true, a, n, secs: marchSecs(a), cap, heroes };
@@ -425,7 +439,7 @@ const E = (() => {
     S.stats[rep.win ? 'wins' : 'losses']++;
     if (rep.win && city && first) addDinar(city.ev ? D.DINAR_FREE.siege : D.DINAR_FREE.city);
     if (rep.win && !city) S.camp.cleared = Math.max(S.camp.cleared, m.lv);
-    m.gear = null; if (rep.win) { addXp(city ? D.PXP.city : D.PXP.camp(m.lv)); if (!city) m.gear = gearLoot(m.lv); }
+    m.gear = null; if (rep.win) { vipProg('camp', 1); addXp(city ? D.PXP.city : D.PXP.camp(m.lv)); if (!city) m.gear = gearLoot(m.lv); }
     if (rep.win) evPts('war', city ? (city.ev ? D.EV_PTS.siege : D.EV_PTS.city) : D.EV_PTS.camp);
     m.state = 'back'; m.back = S.clock + (m.arrive - m.start);
     S.log.unshift({ t: S.clock, kind: 'camp', win: rep.win, lv: m.lv, city: city ? city.n : null }); S.log.length = Math.min(S.log.length, 30);
@@ -490,7 +504,7 @@ const E = (() => {
     const up = upkeepPerHour() * h; S.res.food -= up; S.starving = false; if (S.res.food < 0) { S.res.food = 0; S.starving = up > 0; }
     for (const p of D.PLOTS) { const b = S.b[p.id]; if (b && b.up && S.clock >= b.up.end) finishBuild(p.id); }
     for (const bt of Object.keys(S.train)) { const t = S.train[bt]; if (S.clock >= t.end) { S.army[t.key] = (S.army[t.key] || 0) + t.n;
-      S.stats.trained += t.n; evPts('train', Math.max(1, Math.floor(t.n / 10)) * D.EV_PTS.trainPer10); evScore('train', t.n * D.EVP.train); evScore(D.parse(t.key).u, t.n * D.EVP.cls); delete S.train[bt]; emit('trained', t); } }
+      S.stats.trained += t.n; evPts('train', Math.max(1, Math.floor(t.n / 10)) * D.EV_PTS.trainPer10); evScore('train', t.n * D.EVP.train); vipProg('train', t.n); evScore(D.parse(t.key).u, t.n * D.EVP.cls); delete S.train[bt]; emit('trained', t); } }
     if (S.tech.cur && S.clock >= S.tech.cur.end) techFinish();
     if (S.heal && S.clock >= S.heal.end) { for (const [k, v] of Object.entries(S.heal.items)) S.army[k] = (S.army[k] || 0) + v; emit('healed', S.heal); S.heal = null; }
     for (const m of [...S.marches]) { if (m.state === 'out' && S.clock >= m.arrive) resolveArrival(m); if (m.state === 'back' && S.clock >= m.back) resolveReturn(m); }
@@ -519,6 +533,7 @@ const E = (() => {
     return { loaded, away };
   }
   function migrate() {
+    if (!S.vip) S.vip = { pts: 0, day: -1, prog: {}, done: {}, box: -1 };
     if (!S.hgear) S.hgear = { inv: {}, on: {} };
     if (!S.evt) S.evt = { day: -1, pts: 0, got: 0, capRound: null, wk: 0, last: null }; if (!S.mk) S.mk = { day: -1, taken: [] };
     if (!S.prince) S.prince = { xp: 0, steel: 0, shards: 0, boxes: 0, gear: {}, eq: {}, wins: 0 };
@@ -533,6 +548,6 @@ const E = (() => {
     can, buildInfo, startBuild, finishFree, freeFinishInfo, collect, collectAll, trainInfo, train, healInfo, heal, convert,
     heroInfo, drawInfo, draw, heroUp, squadToggle, heroBonus, heroCapOf, freeSquad, slots, hallLv, heroUnlocks, addMedals,
     techInfo, techStart, techLv, techB, acadLv, capNow,
-    hgEquip, hgMerge, hgPoints, hgColour, hgMult, hgAdd, HG, evInfo, evScore, evRank, evCur, grantGear, marketOffers, marketAccept, princeLv, gearB, gearInfo, gearUp, gearCap, equip, openBox, addXp, slotOpen, gearKey, trapInfo, trapBuy, garrisonSet, garCap, garN, trapCap, defParts, defPower, watchInfo, shipInfo, shipTrade, tentSpeed, out2Of, sumLv, simulate, campInfo, cityInfo, cityBonus, cityForecast, evInfo, evPts, alJoin, alCreate, alLeave, alHelp, alInfo, shopBuy, shopEquip, shopPrice, shopDay, eqItem, addDinar, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
+    vipInfo, vipProg, vipCheckin, vipBoxOpen, vipLv, hgEquip, hgMerge, hgPoints, hgColour, hgMult, hgAdd, HG, evInfo, evScore, evRank, evCur, grantGear, marketOffers, marketAccept, princeLv, gearB, gearInfo, gearUp, gearCap, equip, openBox, addXp, slotOpen, gearKey, trapInfo, trapBuy, garrisonSet, garCap, garN, trapCap, defParts, defPower, watchInfo, shipInfo, shipTrade, tentSpeed, out2Of, sumLv, simulate, campInfo, cityInfo, cityBonus, cityForecast, evInfo, evPts, alJoin, alCreate, alLeave, alHelp, alInfo, shopBuy, shopEquip, shopPrice, shopDay, eqItem, addDinar, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
   return api;
 })();

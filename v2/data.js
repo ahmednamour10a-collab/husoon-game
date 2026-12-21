@@ -148,6 +148,15 @@ D.SMITH_STEP = 10;                                                     // سقف
 D.GEAR_DROP = { steel: lv => 10 + 3 * lv, shards: lv => lv >= 5 ? 1 + Math.floor(lv / 10) : 0, boxEvery: 4 };   // غنيمة معسكرات الخريطة
 D.BOX_DUP_SHARDS = 5;
 
+/* ---------- VIP (الخطوة ٥) — منفصل عن كل شيء؛ النقاط من المهام اليومية فقط، ولا مصدر شراء. كل الأرقام مؤقت ---------- */
+D.VIP = { max: 20, step: 100, speed: .02, marchAt: [3, 6, 10, 14, 18],
+  tasks: [{ id: 'login', n: 'سجّل حضورك', goal: 1, pts: 10 }, { id: 'build', n: 'أنهِ بناءين', goal: 2, pts: 20 }, { id: 'collect', n: 'اجمع الموارد ٥ مرات', goal: 5, pts: 10 },
+    { id: 'train', n: 'درّب ٣٠ جندياً', goal: 30, pts: 20 }, { id: 'tech', n: 'أنهِ بحثاً', goal: 1, pts: 20 }, { id: 'camp', n: 'افز في غزوة', goal: 1, pts: 20 }],
+  box: lv => ({ hours: 2 + .5 * lv, steel: 5 * lv, shards: Math.floor(lv / 5) }) };
+D.vipNeed = l => D.VIP.step * l * (l + 1) / 2;                           // نقاط بلوغ المستوى l (تراكمي)
+D.vipLv = pts => { let l = 0; while (l < D.VIP.max && pts >= D.vipNeed(l + 1)) l++; return l; };
+D.vipMarch = lv => D.VIP.marchAt.filter(x => lv >= x).length;
+
 /* ---------- الجنود (قرارات 4-6) ---------- */
 D.TIERS = 5;
 D.TIER_F = Math.pow(8, 1 / 8);                  // قوة ×٨ على خمس مراتب (قرار 5: G4 يطبع ١ ← ٨٫٢)
