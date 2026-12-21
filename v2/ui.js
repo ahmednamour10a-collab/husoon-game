@@ -292,6 +292,7 @@ function renderBuilders() { const S = E.S, n = E.builders(), busy = E.busyBuilds
       h += `<button class="bslot busy" data-open="${p.id}"><svg><use href="#i-hammer"/></svg><span class="t">${D.B[p.type].n} ← ${b.up.to}<small>${fmtT(left)}</small></span><span class="bar"><i style="width:${Math.min(100, f * 100).toFixed(1)}%"></i></span></button>`; }
     else h += `<div class="bslot"><svg><use href="#i-hammer"/></svg><span class="t">عامل فارغ<small>اضغط مبنى لتبدأ</small></span></div>`; }
   if ($('#builders').dataset.h !== h) { $('#builders').innerHTML = h; $('#builders').dataset.h = h; } }
+$('#top').addEventListener('click', e => { if (e.target.closest('.cbadge')) openSheet({ kind: 'prince' }); });
 $('#builders').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openSheet({ kind: 'plot', id: b.dataset.open }); });
 
 /* =====================================================================
@@ -349,6 +350,26 @@ function detailCards(id, p, T, lv) {
   if (p.type === 'castle') { const nxt = D.B; const unl = D.PLOTS.filter(x => x.unlock === lv + 1).map(x => D.B[x.type].n); h += `<div class="card"><h3>القلعة</h3><div class="row"><span class="k">سعة الجيش في الغزو</span><b>${D.marchCap(lv)}</b></div><div class="row"><span class="k">عدد عمّال البناء</span><b>${D.builders(lv)}</b></div><div class="row"><span class="k">غزوات متزامنة</span><b>${D.marchSlots(lv)}</b></div>${unl.length ? `<p>المستوى القادم يفتح: ${unl.join('، ')}</p>` : ''}</div>`; }
   return h;
 }
+function princeSheet() { const S = E.S, P = S.prince, lv = E.princeLv(), nx = D.princeNext(P.xp); $('#sheetTitle').textContent = 'الأمير · مستوى ' + lv;
+  const sel = ui.st.pslot || 'weapon', cap = E.gearCap();
+  let h = `<div class="card"><h3>الأمير</h3><p>الأمير حاكم المدينة. لا يخرج مع الجيش، وقوته في عتاده.</p>
+    <div class="row"><span class="k">الخبرة</span><b>${nx ? ltr(fmtN(P.xp) + ' / ' + fmtN(nx.need)) : 'المستوى الأعلى'}</b></div>
+    <div class="bar"><i style="width:${nx ? Math.round((P.xp - nx.from) / (nx.need - nx.from) * 100) : 100}%"></i></div>
+    <div class="row"><span class="k">حديد الصلب</span><b>${fmtN(P.steel)}</b></div><div class="row"><span class="k">الشظايا</span><b>${fmtN(P.shards)}</b></div>
+    <div class="row"><span class="k">سقف العتاد (الحدّاد)</span><b>${cap || 'ابنِ الحدّاد'}</b></div>
+    <div class="row"><span class="k">صناديق العتاد</span><b>${P.boxes}</b></div><button class="btn" data-a="pbox" ${P.boxes ? '' : 'disabled'}>افتح صندوقاً</button><p>الصناديق وحديد الصلب والشظايا من غنائم المعسكرات.</p></div>`;
+  h += `<div class="card"><h3>الخانات</h3>`;
+  for (const sl of D.SLOTS) { const open = E.slotOpen(sl.id), t = P.eq[sl.id], g = t && P.gear[E.gearKey(sl.id, t)], col = g ? D.gearCol(g.lv) : null;
+    h += `<div class="row ${sel === sl.id ? 'selrow' : ''}" ${open ? `data-a="pslot" data-s="${sl.id}"` : ''}><span>${sl.n}${open ? '' : ` <span class="mut">يُفتح بمستوى ${sl.at}</span>`}</span><span>${g ? `<b style="color:${col.c}">${D.GEAR_TYPES[t]} · ${g.lv}</b>` : (open ? '<span class="mut">فارغة</span>' : '🔒')}</span></div>`; }
+  h += `</div>`;
+  if (E.slotOpen(sel)) { h += `<div class="card"><h3>${D.SLOTS.find(x => x.id === sel).n}</h3>`;
+    for (const t of Object.keys(D.GEAR_TYPES)) { const g = P.gear[E.gearKey(sel, t)], on = P.eq[sel] === t, col = g ? D.gearCol(g.lv) : null, gi = g ? E.gearInfo(sel, t) : null;
+      h += `<div class="row"><span>${D.GEAR_TYPES[t]} ${g ? `<b style="color:${col.c}">${col.n} ${g.lv}</b> <span class="mut">+${(D.gearEff(g.lv) * 100).toFixed(2)}%</span>` : '<span class="mut">لم تحصل عليها</span>'}</span><span>`;
+      if (g) { h += on ? '<b>مجهّزة</b> ' : `<button class="btn sm alt" data-a="pequip" data-s="${sel}" data-t="${t}">جهّز</button> `;
+        h += gi.err ? '' : `<button class="btn sm" data-a="pup" data-s="${sel}" data-t="${t}" ${gi.ok ? '' : 'disabled'}>ارفع · ${fmtN(gi.cost.steel)}${gi.cost.shards ? ' + ' + gi.cost.shards + ' شظية' : ''}</button>`; }
+      h += `</span></div>`; }
+    h += `</div>`; }
+  return h; }
 function gateCard(lv) { const S = E.S, G = S.garrison || {}, cap = E.garCap(), parts = E.defParts();
   let h = `<div class="card"><h3>الحامية</h3><div class="row"><span class="k">المرابطون / السعة</span><b>${ltr(E.garN() + ' / ' + cap)}</b></div><p>جنود الحامية يدافعون ×${D.GATE.mul} ولا يخرجون في الغزو.</p>`;
   for (const k of Object.keys(S.army)) h += `<div class="row"><span>${uName(k)} <span class="mut">${S.army[k]}</span></span><span><button class="btn sm" data-a="gar" data-k="${k}" data-n="10">+١٠</button></span></div>`;
@@ -504,7 +525,7 @@ function logSheet() { const S = E.S; $('#sheetTitle').textContent = 'السجل'
   h += S.log.length ? S.log.map(l => `<div class="row"><span>${l.kind === 'camp' ? (l.city ? 'غزو ' + l.city : 'غزو معسكر ' + l.lv) : l.held ? 'صددت غارة' : 'غارة نُهبت منها موارد'}</span><b style="color:${(l.kind === 'camp' ? l.win : l.held) ? 'var(--green)' : 'var(--red)'}">${(l.kind === 'camp' ? l.win : l.held) ? 'نجاح' : 'خسارة'}</b></div>`).join('') : '<p>لا أحداث بعد.</p>'; return h + '</div>'; }
 
 function renderSheet(force) { if (!ui.sheet) return; const s = ui.sheet; let h = '';
-  if (s.kind === 'plot') h = plotSheet(s.id); else if (s.kind === 'army') h = armySheet(); else if (s.kind === 'camp') h = campSheet(); else if (s.kind === 'heroes') h = heroesSheet(); else if (s.kind === 'events') h = eventsSheet(); else if (s.kind === 'shop') h = shopSheet(); else if (s.kind === 'alliance') h = allianceSheet(); else if (s.kind === 'log') h = logSheet();
+  if (s.kind === 'plot') h = plotSheet(s.id); else if (s.kind === 'army') h = armySheet(); else if (s.kind === 'camp') h = campSheet(); else if (s.kind === 'heroes') h = heroesSheet(); else if (s.kind === 'events') h = eventsSheet(); else if (s.kind === 'shop') h = shopSheet(); else if (s.kind === 'alliance') h = allianceSheet(); else if (s.kind === 'log') h = logSheet(); else if (s.kind === 'prince') h = princeSheet();
   if (document.activeElement && document.activeElement.tagName === 'SELECT' && !force) return;
   if (h !== ui.lastHtml) { const body = $('#sheetBody'), sc = body.scrollTop; body.innerHTML = h; body.scrollTop = sc; ui.lastHtml = h; } }
 
@@ -519,6 +540,10 @@ $('#sheetBody').addEventListener('click', e => {
   else if (a === 'qmax') ui.st.qty[d.bt] = Math.max(1, E.trainInfo(D.B[d.bt].unit, ui.st.tier[d.bt] || 1).max);
   else if (a === 'train') { const r = E.train(D.B[d.bt].unit, +d.t, ui.st.qty[d.bt] || 1); if (r.ok) toast('بدأ التدريب'); }
   else if (a === 'heal') E.heal();
+  else if (a === 'pslot') ui.st.pslot = d.s;
+  else if (a === 'pequip') E.equip(d.s, d.t);
+  else if (a === 'pup') { if (E.gearUp(d.s, d.t)) toast('رُفع العتاد'); }
+  else if (a === 'pbox') { const r = E.openBox(); if (r) toast(r.dup ? 'عتاد مكرر: ' + r.shards + ' شظايا' : 'حصلت على ' + D.GEAR_TYPES[r.type] + ' (' + D.SLOTS.find(x => x.id === r.slot).n + ')'); }
   else if (a === 'trap') { if (E.trapBuy(+d.n)) toast('نُصبت الفخاخ'); }
   else if (a === 'gar') E.garrisonSet(d.k, +d.n);
   else if (a === 'shipn') ui.st.shipN = Math.max(500, (ui.st.shipN || 1000) + (+d.d));

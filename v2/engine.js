@@ -19,6 +19,7 @@ const E = (() => {
       army: {}, wounded: {}, train: {}, heal: null, marches: [], nextId: 1,
       camp: { cleared: 0, left: D.CAMP_ATTEMPTS, day: 0, cc: {}, cleft: D.CITY_ATTEMPTS }, ev: { week: -1, pts: 0, got: 0, siege: null, sleft: D.SIEGE_ATTEMPTS, sday: -1 }, dinar: D.DINAR_START, cos: { own: {}, eq: {} }, al: null,
       shieldUntil: 0, nextRaid: 6 * 3600e3, log: [], obj: 0, tokenDay: -1, starving: false,
+      prince: { xp: 0, steel: 0, shards: 0, boxes: 0, gear: {}, eq: {}, wins: 0 },
       stats: { trained: 0, wins: 0, losses: 0, raids: 0 },
       heroes: { own: {}, squad: [], draw: { left: D.DRAWS_PER_DAY, day: 0, pity: 0, n: 0 } }, tech: { lv: {}, cur: null },
     };
@@ -72,7 +73,7 @@ const E = (() => {
       if (cur >= D.MAXL) { info.maxed = true; return info; }
       add('القلعة مستوى ' + to, cl >= to);
     }
-    info.cost = D.cost(t, to); info.secs = Math.max(D.buildSecs(t, to) <= 15 ? D.buildSecs(t, to) : 15, Math.round(D.buildSecs(t, to) * (1 - Math.min(.25, techB('build')))));
+    info.cost = D.cost(t, to); info.secs = Math.max(D.buildSecs(t, to) <= 15 ? D.buildSecs(t, to) : 15, Math.round(D.buildSecs(t, to) * Math.max(.3, 1 - Math.min(.25, techB('build')) - gearB('build'))));
     add('الموارد كافية', can(info.cost));
     for (const [r, v] of Object.entries(info.cost)) if (S.res[r] < v && rates()[r] === 0) { const pr = Object.entries(D.B).find(([, x]) => x.res === r || (x.also && x.also[r])); if (pr) add('لا إنتاج من ' + D.RN[r] + ': ابنِ ' + pr[1].n, false); }
     add('عامل بناء فارغ', busyBuilds().length < builders());
@@ -133,7 +134,7 @@ const E = (() => {
     return { week: w, theme: th, daysLeft: D.EV_WEEK - inW, pts: Math.floor(v.pts), got: v.got, miles: D.EV_MILES.map((at, i) => ({ at, done: i < v.got, rw: D.evReward(i, castleLv()) })),
       siege: D.EVC ? { city: D.EVC, left: v.sleft, days: D.SIEGE_DAYS - inW, cleared: !!S.camp.cc[D.EVC.id] } : null }; }
   function finishBuild(id) {
-    const b = S.b[id]; b.lv = b.up.to; b.up = null; emit('built', { id, lv: b.lv }); evPts('build', D.EV_PTS.build);
+    const b = S.b[id]; b.lv = b.up.to; b.up = null; emit('built', { id, lv: b.lv }); evPts('build', D.EV_PTS.build); addXp(D.PXP.build(b.lv));
     if (D.PLOT[id].type === 'castle') emit('castle', { lv: b.lv });
   }
   function freeFinishInfo(id) { const b = S.b[id]; if (!b || !b.up) return null;
@@ -165,7 +166,7 @@ const E = (() => {
     const inf = trainInfo(u, t); n = Math.floor(n);
     if (!inf.ok || n < 1 || n > inf.max) return { ok: false, err: inf.err || 'qty' };
     const pc = D.unitCost(u, t), tot = {}; for (const r in pc) tot[r] = pc[r] * n; pay(tot);
-    S.train[inf.bt] = { key: D.key(u, t), n, start: S.clock, end: S.clock + n * D.unitSecs(u, t, inf.bl) / (1 + techB('train') + tentSpeed()) * 1000 };
+    S.train[inf.bt] = { key: D.key(u, t), n, start: S.clock, end: S.clock + n * D.unitSecs(u, t, inf.bl) / (1 + techB('train') + tentSpeed() + gearB('train')) * 1000 };
     emit('train', { u, t, n }); return { ok: true };
   }
   function healInfo() { const w = S.wounded, cost = {}; let n = 0;
@@ -180,12 +181,34 @@ const E = (() => {
   /* ---------- البحوث ---------- */
   const techLv = id => (S.tech.lv[id] || 0);
   const techB = id => techLv(id) * D.TECH[id].per;
+  /* ---------- الأمير والعتاد ---------- */
+  const P = () => S.prince || (S.prince = { xp: 0, steel: 0, shards: 0, boxes: 0, gear: {}, eq: {}, wins: 0 });
+  const princeLv = () => D.princeLv(P().xp);
+  const slotOpen = id => princeLv() >= D.SLOTS.find(s => s.id === id).at;
+  const gearKey = (slot, type) => slot + ':' + type;
+  const gearCap = () => Math.min(D.GEAR_MAX, D.SMITH_STEP * lvOf('smith'));
+  function gearB(type) { let v = 0; const p = P(); for (const [slot, t] of Object.entries(p.eq)) { if (t !== type || !slotOpen(slot)) continue; const g = p.gear[gearKey(slot, t)]; if (g) v += D.gearEff(g.lv); } return v; }
+  function addXp(n) { const p = P(), before = princeLv(); p.xp = Math.min(p.xp + n, D.PRINCE.xp.reduce((a, b) => a + b, 0)); if (princeLv() > before) emit('princeup', { lv: princeLv() }); }
+  function gearInfo(slot, type) { const g = P().gear[gearKey(slot, type)]; if (!g) return { own: false };
+    const to = g.lv + 1, info = { own: true, lv: g.lv, to, cap: gearCap(), req: [], ok: false };
+    if (g.lv >= D.GEAR_MAX) { info.err = 'max'; return info; }
+    info.cost = { steel: D.gearSteel(g.lv), shards: D.gearShards(to) };
+    info.req.push({ txt: 'الحدّاد يسمح بمستوى ' + to, ok: to <= info.cap }); info.req.push({ txt: 'حديد الصلب والشظايا كافية', ok: P().steel >= info.cost.steel && P().shards >= info.cost.shards });
+    info.ok = info.req.every(r => r.ok); return info; }
+  function gearUp(slot, type) { const i = gearInfo(slot, type); if (!i.ok) return false; const p = P(); p.steel -= i.cost.steel; p.shards -= i.cost.shards; p.gear[gearKey(slot, type)].lv = i.to; return true; }
+  function equip(slot, type) { const p = P(); if (!slotOpen(slot)) return false; if (type === null) { delete p.eq[slot]; return true; } if (!p.gear[gearKey(slot, type)]) return false; p.eq[slot] = type; return true; }
+  function openBox(startLv) { const p = P(); if (p.boxes < 1) return null; p.boxes--;
+    const pool = []; for (const s of D.SLOTS) if (slotOpen(s.id)) for (const t of Object.keys(D.GEAR_TYPES)) if (!p.gear[gearKey(s.id, t)]) pool.push([s.id, t]);
+    if (!pool.length) { p.shards += D.BOX_DUP_SHARDS; return { dup: true, shards: D.BOX_DUP_SHARDS }; }
+    const [slot, type] = pool[Math.floor(Math.random() * pool.length)]; p.gear[gearKey(slot, type)] = { lv: startLv || 1 }; if (!p.eq[slot]) p.eq[slot] = type; return { slot, type, lv: startLv || 1 }; }
+  function gearLoot(campLv) { const p = P(); p.wins++; const L = { steel: D.GEAR_DROP.steel(campLv), shards: D.GEAR_DROP.shards(campLv), box: p.wins % D.GEAR_DROP.boxEvery === 0 ? 1 : 0 };
+    p.steel += L.steel; p.shards += L.shards; p.boxes += L.box; return L; }
   const acadLv = () => lvOf('academy');
   function techInfo(id) { const t = D.TECH[id], cur = techLv(id), to = cur + 1, info = { id, cur, to, req: [], ok: false, err: '', cost: null, secs: 0 };
     if (t.res && castleLv() < D.RES_UNLOCK[t.res]) { info.err = 'locked'; info.unlockAt = D.RES_UNLOCK[t.res]; return info; }
     if (cur >= D.TECH_MAX) { info.err = 'max'; return info; }
     if (S.tech.cur && S.tech.cur.id === id) { info.err = 'doing'; return info; }
-    info.cost = D.techCost(id, to); info.secs = D.techSecs(to);
+    info.cost = D.techCost(id, to); info.secs = Math.round(D.techSecs(to) / (1 + gearB('research')));
     const add = (txt, v) => { info.req.push({ txt, ok: v }); };
     add('دار العلوم مستوى ' + to * D.TECH_ACAD_PER, acadLv() >= to * D.TECH_ACAD_PER);
     add('الموارد كافية', can(info.cost)); add('لا بحث جارٍ', !S.tech.cur);
@@ -202,9 +225,9 @@ const E = (() => {
   const freeSquad = () => { const b = busyHeroes(); return H().squad.filter(id => !b.has(id)); };
   function heroBonus(ids) {
     const b = { atk: {}, def: {}, hp: {}, volley: {}, loot: 0, saved: 0 };
-    for (const u of D.UTYPES) { b.atk[u] = techB('atk'); b.def[u] = techB('def'); b.hp[u] = techB('hp'); }
+    for (const u of D.UTYPES) { const g = gearB(u); b.atk[u] = techB('atk') + g; b.def[u] = techB('def') + g; b.hp[u] = techB('hp'); }
     for (const id of ids) { const h = D.HERO[id], lv = heroLv(id); if (!h || !lv) continue;
-      const lvb = D.heroLvBonus(lv);
+      const lvb = D.heroLvBonus(lv) * (1 + gearB('heroes'));
       for (const k of ['atk', 'def', 'hp']) b[k][h.cls] = (b[k][h.cls] || 0) + lvb;
       const v = D.skillVal(h, lv), k = h.sk.k;
       if (k === 'loot' || k === 'saved') b[k] += v; else b[k][h.cls] = (b[k][h.cls] || 0) + v; }
@@ -351,6 +374,7 @@ const E = (() => {
     S.stats[rep.win ? 'wins' : 'losses']++;
     if (rep.win && city && first) addDinar(city.ev ? D.DINAR_FREE.siege : D.DINAR_FREE.city);
     if (rep.win && !city) S.camp.cleared = Math.max(S.camp.cleared, m.lv);
+    m.gear = null; if (rep.win) { addXp(city ? D.PXP.city : D.PXP.camp(m.lv)); if (!city) m.gear = gearLoot(m.lv); }
     if (rep.win) evPts('war', city ? (city.ev ? D.EV_PTS.siege : D.EV_PTS.city) : D.EV_PTS.camp);
     m.state = 'back'; m.back = S.clock + (m.arrive - m.start);
     S.log.unshift({ t: S.clock, kind: 'camp', win: rep.win, lv: m.lv, city: city ? city.n : null }); S.log.length = Math.min(S.log.length, 30);
@@ -440,6 +464,7 @@ const E = (() => {
     return { loaded, away };
   }
   function migrate() {
+    if (!S.prince) S.prince = { xp: 0, steel: 0, shards: 0, boxes: 0, gear: {}, eq: {}, wins: 0 };
     if (S.v < 2) { const nb = {}; for (const [id, b] of Object.entries(S.b)) { if (/^(houses|mint)/.test(id)) continue; nb[id === 'hospital' ? 'hospital1' : id] = b; } S.b = nb; S.v = 2; }
     if (S.res.iron === undefined) S.res.iron = 0; if (S.traps === undefined) S.traps = 0; if (!S.garrison) S.garrison = {}; if (!S.ship) S.ship = { day: -1, used: 0 };
     for (const id of Object.keys(S.b)) if (!D.PLOT[id]) delete S.b[id];
@@ -451,6 +476,6 @@ const E = (() => {
     can, buildInfo, startBuild, finishFree, freeFinishInfo, collect, collectAll, trainInfo, train, healInfo, heal, convert,
     heroInfo, drawInfo, draw, heroUp, squadToggle, heroBonus, heroCapOf, freeSquad, slots, hallLv, heroUnlocks, addMedals,
     techInfo, techStart, techLv, techB, acadLv, capNow,
-    trapInfo, trapBuy, garrisonSet, garCap, garN, trapCap, defParts, defPower, watchInfo, shipInfo, shipTrade, tentSpeed, out2Of, sumLv, simulate, campInfo, cityInfo, cityBonus, cityForecast, evInfo, evPts, alJoin, alCreate, alLeave, alHelp, alInfo, shopBuy, shopEquip, shopPrice, shopDay, eqItem, addDinar, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
+    princeLv, gearB, gearInfo, gearUp, gearCap, equip, openBox, addXp, slotOpen, gearKey, trapInfo, trapBuy, garrisonSet, garCap, garN, trapCap, defParts, defPower, watchInfo, shipInfo, shipTrade, tentSpeed, out2Of, sumLv, simulate, campInfo, cityInfo, cityBonus, cityForecast, evInfo, evPts, alJoin, alCreate, alLeave, alHelp, alInfo, shopBuy, shopEquip, shopPrice, shopDay, eqItem, addDinar, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
   return api;
 })();

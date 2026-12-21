@@ -123,6 +123,25 @@ D.shipPrice = (res, day) => { const x = Math.sin((day + 1) * 12.9898 + res.lengt
 D.SMITH_CAP = 10;                                                      // +١٠ مستويات عتاد لكل مستوى حدّاد (الصناعة لاحقاً)
 D.WATCH_COMP = 5;                                                       // من هذا المستوى يظهر تشكيل الغارة
 
+/* ---------- الأمير والعتاد (الخطوة ٢) — كل الأرقام «مؤقت» ---------- */
+D.PRINCE = { maxLv: 10, xp: [300, 600, 900, 1200, 2000, 3000, 4500, 6500, 9000] };   // عتبات الترقية، مجموعها ٢٨٬٠٠٠
+D.princeLv = xp => { let l = 1, a = 0; for (const t of D.PRINCE.xp) { a += t; if (xp >= a) l++; else break; } return l; };
+D.princeNext = xp => { let a = 0; for (const t of D.PRINCE.xp) { a += t; if (xp < a) return { need: a, from: a - t }; } return null; };
+D.PXP = { build: to => 4 * to, camp: lv => 40 + 6 * lv, city: 100 };          // خبرة الأمير: إنهاء بناء، فوز بمعسكر، فوز بمدينة
+D.SLOTS = [{ id: 'weapon', n: 'السلاح', at: 1 }, { id: 'armor', n: 'الدرع', at: 1 }, { id: 'helmet', n: 'الخوذة', at: 2 },
+  { id: 'belt', n: 'الحزام', at: 3 }, { id: 'ring', n: 'الخاتم', at: 4 }, { id: 'boots', n: 'الحذاء', at: 5 }];
+D.GEAR_TYPES = { build: 'البناء', train: 'التدريب', heroes: 'الأبطال', cav: 'الفرسان', arc: 'الرماة', inf: 'المشاة', sie: 'العجلات', research: 'البحث' };
+D.GEAR_MAX = 100;
+D.GCOL = [{ n: 'فضي', c: '#c4cbd3' }, { n: 'أخضر', c: '#5fb060' }, { n: 'أزرق', c: '#4a8fd8' }, { n: 'بنفسجي', c: '#9b66d6' }, { n: 'ذهبي', c: '#e0ac3c' }];
+D.gearCol = lv => D.GCOL[Math.min(4, Math.floor((Math.max(1, lv) - 1) / 20))];
+D.gearEff = lv => lv * .0005;                                          // ٠٫٠٥٪ لكل مستوى
+D.gearSteel = lv => 10 * lv;                                           // ثمن الانتقال من lv إلى lv+1 (حديد الصلب)
+D.GEAR_SHARDS = { 20: 10, 40: 20, 60: 40, 80: 80, 100: 150 };            // الشظايا عند إكمال كل لون: المجموع ٣٠٠ للقطعة
+D.gearShards = to => D.GEAR_SHARDS[to] || 0;
+D.SMITH_STEP = 10;                                                     // سقف المستوى = ١٠ × مستوى الحدّاد
+D.GEAR_DROP = { steel: lv => 10 + 3 * lv, shards: lv => lv >= 5 ? 1 + Math.floor(lv / 10) : 0, boxEvery: 4 };   // غنيمة معسكرات الخريطة
+D.BOX_DUP_SHARDS = 5;
+
 /* ---------- الجنود (قرارات 4-6) ---------- */
 D.TIERS = 5;
 D.TIER_F = Math.pow(8, 1 / 8);                  // قوة ×٨ على خمس مراتب (قرار 5: G4 يطبع ١ ← ٨٫٢)
