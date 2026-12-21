@@ -1,0 +1,16 @@
+# bld_gate.png
+
+City gate in the Basalt Night family (Ahmed's order: gate first). One finished design for levels 1 to 30 (fixed-shape law). Special-cased type: drawn at 300 world px wide, always visible, even at level 0. Generator: ChatGPT (same chat as the castle and farm if possible), ATTACH the official basalt castle image as STYLE reference only. Send once, save unedited as `bld_gate`. Back to Claude for keying (`art-key.py --fit-foot`), screenshot on the city map, tests, publish.
+
+## PROMPT
+```
+Use the attached image (the basalt castle) as the style reference ONLY: same painter, same isometric 2:1 projection with the camera about 30 degrees above the horizon from the south-east, same light from the top-left, same flat hand-painted gouache with three clear value steps (lit left faces, mid front faces, dark right faces), thin dark-brown lines, matte, no gloss, same level of fine detail and the same saturated rich finish. Do NOT copy the castle's shape: draw a different building, the city gate.
+
+Draw the main gate of a medieval Levantine fortress city for a mobile strategy game, built of the same dark stone as the castle: near-black basalt, lit faces #5A6272, mid faces #343A47, shadow faces #161A22 with cool blue shadows, a pale silver-grey #B4BAC4 geometric tile band under the battlements and around the arch, turquoise glazed tile #1E8F8A on small trim only, small gold #D6AE45 studs on the door only, one crimson #9A2B2B banner hanging above the arch.
+
+SUBJECT: a gatehouse set into a stretch of city wall, seen from the front-right so that the wall runs from the lower-left to the upper-right of the picture along the isometric axis. In the centre a massive square gatehouse with a deep pointed arch, a heavy dark timber double door with iron bands and gold studs, standing slightly open on a dark stone threshold, and a raised iron portcullis visible inside the arch. Two round flanking towers, one on each side of the arch, with arrow-slit windows and crenellated tops. A short stretch of plain crenellated basalt wall continues from each tower to the left and right edge of the footprint, at the same height as the gatehouse shoulders, so it can join the city wall. A wide flat stone ramp in front of the door. No dome, no minaret, no crescent, no religious symbol, no palace ornament. Grim, solid, chunky. SILHOUETTE TEST: filled black it must read as a wide low wall with a taller central block and two round towers, nothing else sticking up.
+
+The gate stands directly on a plain flat pure magenta #FF00FF background like a cut-out sticker: NO ground, NO dirt, NO grass, NO cast shadow, NO sky, NO text, NO letters, NO numbers, NO calligraphy, NO people, NO animals, NO smoke, NO glow, NO beige or sand-coloured stone. Every wall must be clearly darker than a light sand ground (#B5A375): dark basalt with strong shadow steps. One complete gate group only, nothing cropped.
+
+COMPOSITION: square image. The gate group is wide: it fills about 92 percent of the image width, left wall end to right wall end, and stands on an isometric diamond footprint twice as wide as it is tall; the lowest corner of its base sits about 14 percent above the bottom edge; the tops of the two towers reach about 30 percent below the top edge. At least 4 percent of empty magenta on the left and on the right.
+```
