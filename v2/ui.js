@@ -76,16 +76,21 @@ const ART = (() => {
   }
   /* صورة واحدة لكل مبنى من المستوى ١ إلى ٣٠ (قاعدة الشكل الثابت): city/bld_<النوع>.png */
   function building(type) { return get(`city/bld_${type}.png`); }
-  const footCache = new WeakMap();
-  /* عرض أعرض صف شبه معتم في الصورة (مرة واحدة لكل صورة) */
-  function footPx(im) { let v = footCache.get(im); if (v) return v; const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const k = c.getContext('2d'); k.drawImage(im, 0, 0); const dta = k.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, x1 = 0;
-    for (let yy = 0; yy < c.height; yy++) for (let xx = 0; xx < c.width; xx++) if (dta[(yy * c.width + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; }
-    v = Math.max(64, x1 - x0 + 1); footCache.set(im, v); return v; }
+  /* قاعدة موحّدة لكل المباني: نقيس المستطيل المعتم للصورة كما هي (بلا قص ولا حشو في الملف)، ونضعه بحيث
+     منتصف قاعدته عند ركن القطعة الأمامي، وعرضه = ART_W[النوع] × مقياس القطعة. الهوامش الشفافة غير المتساوية لا تؤثر. */
+  const ART_W = { castle: 442, gate: 500, arrow: 185, farm: 401 };   /* عرض المستطيل المعتم بوحدات 512 القديمة؛ الافتراضي 384 */
+  const bbCache = new WeakMap();
+  function bbox(im) { let v = bbCache.get(im); if (v) return v;
+    const W = im.naturalWidth, H = im.naturalHeight, k = Math.min(1, 640 / Math.max(W, H)), cw = Math.max(1, Math.round(W * k)), ch = Math.max(1, Math.round(H * k));
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch; const cx = c.getContext('2d'); cx.drawImage(im, 0, 0, cw, ch);
+    const dta = cx.getImageData(0, 0, cw, ch).data; let x0 = cw, x1 = -1, y1 = -1;
+    for (let yy = 0; yy < ch; yy++) for (let xx = 0; xx < cw; xx++) if (dta[(yy * cw + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy > y1) y1 = yy; }
+    v = x1 < 0 ? { cx: W / 2, w: W, y1: H } : { cx: (x0 + x1 + 1) / 2 / k, w: (x1 - x0 + 1) / k, y1: (y1 + 1) / k }; bbCache.set(im, v); return v; }
   function drawSprite(im, x, y, d, type) {
-    const sc = (WORLD_W[type] || 2 * d) / (FOOT[type] || 384), foot = type === 'gate' ? 0 : d / 2;
-    const ay = type === 'gate' ? 224 : SP.ay;
-    if (type !== 'gate') { const bw = footPx(im) * sc, cy = y + foot - (type === 'castle' ? 128 : 96) * sc; ell(x + bw * .03, cy + bw * .08, bw * .44, bw * .17, 'rgba(0,0,0,.26)'); }   /* ظل في الكود: الصور بلا ظل مخبوز */
-    g.drawImage(im, x - im.naturalWidth / 2 * sc, y + foot - ay * sc, im.naturalWidth * sc, im.naturalHeight * sc); return true; }
+    const K = (WORLD_W[type] || 2 * d) / (FOOT[type] || 384), bb = bbox(im), drawW = (ART_W[type] || 384) * K, s = drawW / bb.w;
+    const bottom = type === 'gate' ? y + 224 * K : y + d / 2;
+    if (type !== 'gate') { const cy = bottom - (type === 'castle' ? 128 : 96) * K; ell(x + drawW * .03, cy + drawW * .08, drawW * .44, drawW * .17, 'rgba(0,0,0,.26)'); }   /* ظل في الكود: الصور بلا ظل مخبوز */
+    g.drawImage(im, x - bb.cx * s, bottom - bb.y1 * s, im.naturalWidth * s, im.naturalHeight * s); return true; }
   return { get, building, drawSprite, has: p => !off && files.has(p), SP, FOOT, WORLD_W };
 })();
 
