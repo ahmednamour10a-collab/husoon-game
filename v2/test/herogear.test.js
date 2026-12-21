@@ -13,8 +13,9 @@ ok(E.heroCapOf(['qutuz'])===E.heroInfo('qutuz').capBonus,'march capacity uses th
 E.hgEquip('qutuz','sword',5);E.hgAdd('sword',4);E.HG().on.qutuz.sword=3;ok(E.hgEquip('qutuz','sword',4)&&E.HG().inv['sword:3']===1,'replaced piece returns to inventory');
 // drops
 E.reset();S=E.S;S.nextRaid=1e18;const inv0=Object.keys(E.HG().inv).length;S.prince.wins=2;const L=E.hg||0;
-ok([1,8].every(l=>D.HG.campTier(l)===1)&&D.HG.campTier(9)===2&&D.HG.campTier(25)===4&&D.HG.campTier(33)===5&&D.HG.campTier(99)===5,'camp level sets the piece tier 1..5');
-S.b.campaign={lv:1,store:0,up:null};S.army={inf1:60};S.res.food=1e8;E.march({inf1:60},1,[]);E.advance(36e5*3);const dr=Object.keys(E.HG().inv);ok(dr.length===1&&dr[0].endsWith(':1'),'every camp win drops a piece (tier 1 at camp 1): '+dr);
+ok(D.HG.shardsFor(1)===2&&D.HG.shardsFor(9)===4&&D.HG.shardsFor(20)===7&&D.HG.shardsFor(30)===11&&D.HG.shardsFor(40)===16,'shards by camp level');
+S.b.campaign={lv:1,store:0,up:null};S.army={inf1:60};S.res.food=1e8;E.march({inf1:60},1,[]);E.advance(36e5*3);ok(Object.keys(E.HG().inv).length===0&&E.HG().shards===2,'a camp win gives shards, never a full piece');
+ok(!E.hgCraft('sword'),'not enough shards to craft');E.HG().shards=30;ok(E.hgCraft('sword')&&E.HG().inv['sword:1']===1&&E.HG().shards===0,'30 shards craft a tier-1 piece');
 // event heroes box
 S.heroes.own={qutuz:{lv:1,medals:0}};while(E.evCur().id!=='heroes')E.advance(D.DAY_MS);E.evScore('heroes',1e6);const n=Object.values(E.HG().inv).reduce((a,b)=>a+b,0);ok(n===D.HG.eventPieces+1,'heroes event gives hero gear pieces ('+n+')');
 // watchtower tiers

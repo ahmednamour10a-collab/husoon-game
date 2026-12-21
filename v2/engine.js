@@ -244,7 +244,7 @@ const E = (() => {
     if (!pool.length) { p.shards += D.BOX_DUP_SHARDS; return { dup: true, shards: D.BOX_DUP_SHARDS }; }
     const [slot, type] = pool[Math.floor(Math.random() * pool.length)]; p.gear[gearKey(slot, type)] = { lv: startLv || 1 }; if (!p.eq[slot]) p.eq[slot] = type; return { slot, type, lv: startLv || 1 }; }
   function gearLoot(campLv) { const p = P(); p.wins++; const L = { steel: D.GEAR_DROP.steel(campLv), shards: D.GEAR_DROP.shards(campLv), box: p.wins % D.GEAR_DROP.boxEvery === 0 ? 1 : 0 };
-    p.steel += L.steel; p.shards += L.shards; p.boxes += L.box; L.hg = hgDrop(D.HG.campTier(campLv)); return L; }
+    p.steel += L.steel; p.shards += L.shards; p.boxes += L.box; L.hgShards = D.HG.shardsFor(campLv); HG().shards = (HG().shards || 0) + L.hgShards; return L; }
   const acadLv = () => lvOf('academy');
   function techInfo(id) { const t = D.TECH[id], cur = techLv(id), to = cur + 1, info = { id, cur, to, req: [], ok: false, err: '', cost: null, secs: 0 };
     if (t.res && castleLv() < D.RES_UNLOCK[t.res]) { info.err = 'locked'; info.unlockAt = D.RES_UNLOCK[t.res]; return info; }
@@ -301,6 +301,7 @@ const E = (() => {
   function hgEquip(id, kind, tier) { const g = HG(), o = g.on[id] || (g.on[id] = {}), k = kind + ':' + tier; if (!H().own[id] || !(g.inv[k] > 0) || tier <= (o[kind] || 0)) return false;
     g.inv[k]--; if (!g.inv[k]) delete g.inv[k]; if (o[kind]) hgAdd(kind, o[kind]); o[kind] = tier; return true; }
   function hgMerge(kind, tier) { const g = HG(), k = kind + ':' + tier; if (tier >= D.HG.maxTier || (g.inv[k] || 0) < D.HG.merge) return false; g.inv[k] -= D.HG.merge; if (!g.inv[k]) delete g.inv[k]; hgAdd(kind, tier + 1); return true; }
+  function hgCraft(kind) { const g = HG(); if (!D.HG.kinds.some(k => k.id === kind) || (g.shards || 0) < D.HG.craft) return false; g.shards -= D.HG.craft; hgAdd(kind, 1); return true; }
   const hgDrop = tier => { const ks = D.HG.kinds, kind = ks[Math.floor(Math.random() * ks.length)].id; hgAdd(kind, tier); return { kind, tier }; };
   const heroCapOf = ids => ids.reduce((a, id) => a + Math.round(D.heroCap(heroLv(id)) * hgMult(id)), 0);
   const capNow = ids => Math.round((D.marchCap(castleLv()) + heroCapOf(ids)) * (1 + techB('cap')));
@@ -552,6 +553,6 @@ const E = (() => {
     can, buildInfo, startBuild, finishFree, freeFinishInfo, collect, collectAll, trainInfo, train, healInfo, heal, convert,
     heroInfo, drawInfo, draw, heroUp, squadToggle, heroBonus, heroCapOf, freeSquad, slots, hallLv, heroUnlocks, addMedals,
     techInfo, techStart, techLv, techB, acadLv, capNow,
-    vipInfo, vipProg, vipCheckin, vipBoxOpen, vipLv, hgEquip, hgMerge, hgPoints, hgColour, hgMult, hgAdd, HG, evInfo, evScore, evRank, evCur, grantGear, marketOffers, marketAccept, princeLv, gearB, gearInfo, gearUp, gearCap, equip, openBox, addXp, slotOpen, gearKey, trapInfo, trapBuy, garrisonSet, garCap, garN, trapCap, defParts, defPower, watchInfo, shipInfo, shipTrade, tentSpeed, out2Of, sumLv, simulate, campInfo, cityInfo, cityBonus, cityForecast, evInfo, evPts, alJoin, alCreate, alLeave, alHelp, alInfo, shopBuy, shopEquip, shopPrice, shopDay, eqItem, addDinar, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
+    vipInfo, vipProg, vipCheckin, vipBoxOpen, vipLv, hgCraft, hgEquip, hgMerge, hgPoints, hgColour, hgMult, hgAdd, HG, evInfo, evScore, evRank, evCur, grantGear, marketOffers, marketAccept, princeLv, gearB, gearInfo, gearUp, gearCap, equip, openBox, addXp, slotOpen, gearKey, trapInfo, trapBuy, garrisonSet, garCap, garN, trapCap, defParts, defPower, watchInfo, shipInfo, shipTrade, tentSpeed, out2Of, sumLv, simulate, campInfo, cityInfo, cityBonus, cityForecast, evInfo, evPts, alJoin, alCreate, alLeave, alHelp, alInfo, shopBuy, shopEquip, shopPrice, shopDay, eqItem, addDinar, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
   return api;
 })();

@@ -356,7 +356,7 @@ function vipSheet() { const v = E.vipInfo(); $('#sheetTitle').textContent = 'VIP
     <div class="row"><span class="k">سرعة البناء والإنتاج والمسير</span><b>${ltr('+' + Math.round(v.speed * 100) + '%')}</b></div><div class="row"><span class="k">مسيرات إضافية</span><b>+${v.march}</b></div>
     <p class="mut">مسير إضافي عند المستويات ${v.marchAt.join('، ')}. كل مستوى يعطي +٢٪ لكل سرعة من الثلاث.</p></div>`;
   h += `<div class="card"><h3>صندوق اليوم</h3>${v.lv < 1 ? '<p>يُفتح عند VIP 1.</p>' : `<div class="row"><span class="k">يحتوي</span><b>${v.box.rw.hours} ساعات إنتاج · ${v.box.rw.steel} حديد صلب${v.box.rw.shards ? ' · ' + v.box.rw.shards + ' شظايا' : ''}</b></div><button class="btn" data-a="vbox" ${v.box.ok ? '' : 'disabled'}>${v.box.got ? 'أخذته اليوم' : 'افتح الصندوق'}</button>`}</div>`;
-  h += `<div class="card"><h3>مهام اليوم</h3>` + v.tasks.map(t => `<div class="row"><span class="k">${t.done ? '✓' : '○'} ${t.n} <span class="mut">${t.prog}/${t.goal}</span></span>${t.id === 'login' && !t.done ? '<button class="btn sm" data-a="vlogin">سجّل</button>' : `<b>+${t.pts}</b>`}</div>`).join('') + `</div>`;
+  h += `<div class="card"><h3>مهام اليوم</h3>` + v.tasks.map(t => `<div class="row"><span class="k">${t.done ? '✓' : '○'} ${t.n} <span class="mut">${t.prog}/${t.goal}</span></span>${t.id === 'login' && !t.done ? `<button class="btn sm" data-a="vlogin">سجّل · هدية اليوم ${v.streak}: ${v.gift.hours} س${v.gift.steel ? ' + صلب' : ''}</button>` : `<b>+${t.pts}</b>`}</div>`).join('') + `</div>`;
   return h; }
 function princeSheet() { const S = E.S, P = S.prince, lv = E.princeLv(), nx = D.princeNext(P.xp); $('#sheetTitle').textContent = 'الأمير · مستوى ' + lv;
   const sel = ui.st.pslot || 'weapon', cap = E.gearCap();
@@ -542,6 +542,7 @@ function heroCard(h) {
 function heroesSheet() { const S = E.S; $('#sheetTitle').textContent = 'القادة التاريخيون' + (E.eqItem('title') ? ' · ' + E.eqItem('title').text : '');
   let h = `<button class="btn alt sm" data-a="army">← الجيش</button><div class="card" style="margin-top:10px"><div class="row"><span class="k">خانات الفرقة</span><b>${ltr(S.heroes.squad.length + ' / ' + E.slots())}</b></div><div class="row"><span class="k">أقصى مستوى للبطل (دار الأبطال)</span><b>${E.hallLv() || '—'}</b></div>
     <p>القادة يُفتحون بمستوى القلعة، أو ينضمّون مبكراً بالسحب المجاني. لا شيء يُباع بمال. الميداليات من الغزوات الفائزة والسحب. الفرقة تقود كل غزوة: ترفع سعة الجيش وتقوّي جنود فئاتها.</p></div>`;
+  { const hs = E.HG().shards || 0; h += `<div class="card"><h3>شظايا العتاد</h3><div class="row"><span class="k">شظاياك</span><b>${ltr(hs + ' / ' + D.HG.craft)}</b></div><p class="mut">كل فوز بمعسكر يعطي شظايا حسب مستواه، ولا قطع كاملة. ${D.HG.craft} شظية تصنع قطعة من المستوى ١.</p><div class="btns">${D.HG.kinds.map(k => `<button class="btn sm alt" data-a="hgc" data-k="${k.id}" ${hs >= D.HG.craft ? '' : 'disabled'}>اصنع ${k.n}</button>`).join('')}</div></div>`; }
   const di = E.drawInfo();
   h += `<div class="card"><h3>السحب اليومي المجاني</h3><div class="row"><span class="k">سحبات اليوم</span><b>${ltr(di.left + ' / ' + di.max)}</b></div><p>كل سحبة تعطي ميداليات لأحد قادتك، وبفرصة ${Math.round(D.DRAW_ODDS.recruit * 100)}% ينضم قائد يُفتح خلال ${D.DRAW_AHEAD} مستويات قلعة قادمة${di.pool.length ? '' : ' (لا قائد مؤهل الآن)'}. لا تتراكم السحبات، ولا تُشترى بمال ولا بموارد.</p>
     <p class="mut">ضمان الانضمام بعد ${D.DRAW_PITY} سحبة بلا انضمام. القائد الذي انضمّ مبكراً تتحوّل نسخته المكرّرة إلى ${D.DUP_MEDALS} ميدالية له عند بلوغ مستوى قلعته.</p>
@@ -574,7 +575,8 @@ $('#sheetBody').addEventListener('click', e => {
   else if (a === 'pequip') E.equip(d.s, d.t);
   else if (a === 'pup') { if (E.gearUp(d.s, d.t)) toast('رُفع العتاد'); }
   else if (a === 'pbox') { const r = E.openBox(); if (r) toast(r.dup ? 'عتاد مكرر: ' + r.shards + ' شظايا' : 'حصلت على ' + D.GEAR_TYPES[r.type] + ' (' + D.SLOTS.find(x => x.id === r.slot).n + ')'); }
-  else if (a === 'vlogin') E.vipCheckin();
+  else if (a === 'vlogin') { const g = E.vipCheckin(); if (g) toast('هدية اليوم ' + g.day + ': ' + g.hours + ' ساعات إنتاج' + (g.steel ? ' + ' + g.steel + ' حديد صلب + ' + g.shards + ' شظايا' : '')); }
+  else if (a === 'hgc') { if (E.hgCraft(d.k)) toast('صُنعت القطعة'); }
   else if (a === 'vbox') { if (E.vipBoxOpen()) toast('فُتح صندوق VIP'); }
   else if (a === 'hge') { if (E.hgEquip(d.id, d.k, +d.t)) toast('لُبس العتاد'); }
   else if (a === 'hgm') { if (E.hgMerge(d.k, +d.t)) toast('دُمجت القطع'); }
