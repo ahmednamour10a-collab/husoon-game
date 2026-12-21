@@ -1,6 +1,6 @@
 # bld_heroes.png
 
-Heroes hall (type `heroes`, display name "قاعة الأبطال"), the main civic building after the castle. Fourth in Ahmed's order. One finished design for levels 1 to 30 (fixed-shape law); one lot, 190 px wide, inside the wall at the top-left of the city. Generator: ChatGPT (same chat as the castle, farm, tower, gate and barracks), ATTACH the official basalt castle image as STYLE reference only. Send once, save unedited as `bld_heroes`. Back to Claude for keying (`art-key.py --fit-foot 384` unless the shape says otherwise), screenshot on the city map, tests, publish.
+Heroes hall (type `heroes`, display name "دار الأبطال"), the main civic building after the castle. Fourth in Ahmed's order. One finished design for levels 1 to 30 (fixed-shape law); one lot, 190 px wide, inside the wall at the top-left of the city. Generator: ChatGPT (same chat as the castle, farm, tower, gate and barracks), ATTACH the official basalt castle image as STYLE reference only. Send once, save unedited as `bld_heroes`. Back to Claude for keying (`art-key.py --fit-foot 384` unless the shape says otherwise), screenshot on the city map, tests, publish.
 
 Lessons built in from the earlier rounds: stone median = castle (RGB 89,83,83); turquoise and gold stated as requirements; contrast against sand >= 3; side margin >= 6 percent; no figure of any named hero and no religious figures (statues are abstract plinths and armour stands only).
 
