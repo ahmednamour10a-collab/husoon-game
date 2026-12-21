@@ -240,12 +240,14 @@ function drawCity(now) {
   const order = [...D.PLOTS].sort((a, b) => pos(a)[1] - pos(b)[1]);
   for (const p of order) {
     const [x, y] = pos(p), [w, d] = SZ(p), sc = DSC(p), b = S.b[p.id], lv = b ? b.lv : 0, open = cl >= p.unlock, building = lv > 0 || p.id === 'gate';
-    if (p.id === 'gate') { const im = lv ? ART.building('gate', lv) : null; if (im) ART.drawSprite(im, x, y, d, 'gate'); else { g.save(); g.translate(x, y); g.scale(sc, sc); DRAW.gate(0, 0, lv || 1, t); g.restore(); } if (b && b.up) drawSite(x, y - 6, t, 0, d); }
-    else if (!open) lotLocked(x, y, w, d);
-    else if (lv === 0 && !(b && b.up)) lotEmpty(x, y, w, d, t, p.c);
+    const art = ART.building(p.type);   /* قاعدة أحمد: إن وُجد ملف الصورة فهي تُرسم دائماً، فارغة القطعة أو مبنية أو مقفلة؛ رسم الكود احتياطي فقط حين لا ملف */
+    const putArt = () => { if (art) ART.drawSprite(art, x, y, d, p.type); else if (DRAW[p.type]) { g.save(); g.translate(x, y); g.scale(sc, sc); DRAW[p.type](0, 0, lv || 1, t); g.restore(); } };
+    if (p.id === 'gate') { putArt(); if (b && b.up) drawSite(x, y - 6, t, 0, d); }
+    else if (!open) { if (art) { g.save(); g.globalAlpha = .5; putArt(); g.restore(); } else lotLocked(x, y, w, d); }
+    else if (lv === 0 && !(b && b.up)) { if (art) { putArt(); pill(x, y + 4 + Math.sin(t * 3 + p.c) * 2, 'ابنِ', 'rgba(23,32,42,.88)', '#f0c878', 46); } else lotEmpty(x, y, w, d, t, p.c); }
     else {
-      if (lv > 0) { const im = ART.building(p.type, lv); if (im) ART.drawSprite(im, x, y, d, p.type); else if (DRAW[p.type]) { g.save(); g.translate(x, y); g.scale(sc, sc); DRAW[p.type](0, 0, lv, t); g.restore(); } }
-      if (b && b.up) { if (lv === 0) drawSite(x, y, t, 0, d); else drawSite(x, y - 4, t, 0, d); }
+      if (lv > 0 || art) putArt();
+      if (b && b.up) { if (lv === 0 && !art) drawSite(x, y, t, 0, d); else drawSite(x, y - 4, t, 0, d); }
     }
     if (ui.sel === p.id) { poly(inDia(x, y, w + 16, d + 8), null, '#ffd34d'); g.strokeStyle = '#ffd34d'; g.lineWidth = 4; g.stroke(); }
     const showPlate = open && (lv > 0 || (b && b.up) || p.id === 'gate');
