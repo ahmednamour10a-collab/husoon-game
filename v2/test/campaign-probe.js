@@ -1,0 +1,4 @@
+const {E,D}=require('./load.js');E.init&&E.init({fresh:true});
+function go(c,a){const army={};for(const k in a)army[k]=a[k];const cb=E.cityBonus(c,army),bon=E.heroBonus([]);for(const u of D.UTYPES)bon.atk[u]=(bon.atk[u]||0)+(cb.att[u]||0);
+ const r=E.simulate(army,D.cityComp(c),{attBonus:bon,defBonus:cb.def});const lost=Object.values(r.attDead).reduce((x,y)=>x+y,0),n=Object.values(army).reduce((x,y)=>x+y,0);return (r.win?'WIN ':'LOSS')+' lost '+Math.round(100*lost/n)+'% fort '+cb.fort.toFixed(2)+' neu '+cb.neu.toFixed(2)}
+const T=5;for(const [nm,a] of [['120/80/60',{['inf'+T]:120,['arc'+T]:80,['cav'+T]:60}],['70/50/140sie',{['inf'+T]:70,['arc'+T]:50,['sie'+T]:140}],['100inf/100arc',{['inf'+T]:100,['arc'+T]:100}]]){console.log('==',nm);for(const c of D.CITIES)console.log(c.id.padEnd(15),'lv',String(c.lv).padEnd(3),go(c,a))}
