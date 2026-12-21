@@ -126,7 +126,7 @@ D.WATCH_TIERS = [['١', 'موعد الغارة القادمة'], ['٢', 'قوة 
 D.WATCH_SOON = 30 * 60e3;
 /* ---------- عتاد الأبطال (الخطوة ٤) — مؤقت ---------- */
 D.HG = { kinds: [{ id: 'sword', n: 'السيف', ic: '🗡️' }, { id: 'shield', n: 'الترس', ic: '🛡️' }, { id: 'helm', n: 'الخوذة', ic: '⛑️' }, { id: 'horse', n: 'الجواد', ic: '🐎' }],
-  maxTier: 5, merge: 3, mult: [1, 1.25, 1.5, 1.8, 2.2], pointsPerColour: 4, craft: 30, shardsFor: lv => lv <= 8 ? 2 : lv <= 16 ? 4 : lv <= 24 ? 7 : lv <= 32 ? 11 : 16, eventTier: 2, eventPieces: 2 };
+  maxTier: 5, merge: 3, mult: [1, 1.25, 1.5, 1.8, 2.2], pointsPerColour: 4, craft: 30, shardsFor: lv => lv <= 8 ? 2 : lv <= 16 ? 4 : lv <= 24 ? 7 : lv <= 32 ? 11 : 16, eventShards: 20 };
 D.hgColour = pts => Math.min(4, Math.floor(pts / D.HG.pointsPerColour));       // ٢٠ نقطة كحد أقصى = اللون الخامس
 
 /* ---------- الأمير والعتاد (الخطوة ٢) — كل الأرقام «مؤقت» ---------- */

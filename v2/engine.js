@@ -111,7 +111,7 @@ const E = (() => {
     out.res = { food: Math.round(h), wood: Math.round(h) }; if (cl >= D.RES_UNLOCK.stone) out.res.stone = Math.round(h * .5); if (cl >= D.RES_UNLOCK.iron) out.res.iron = Math.round(h * .3); if (cl >= D.RES_UNLOCK.gold) out.res.gold = Math.round(h * .15);
     give(out.res); p.steel += rw.steel; p.shards += rw.shards;
     if (rw.medals && cur.id === 'research') { out.medals = rw.medals * Math.ceil(cl / 6); for (const id of Object.keys(H().own)) addMedals(id, out.medals); }
-    if (rw.box && cur.id === 'heroes') { out.hg = []; for (let k = 0; k < D.HG.eventPieces; k++) out.hg.push(hgDrop(D.HG.eventTier)); }
+    if (rw.box && cur.id === 'heroes') { HG().shards = (HG().shards || 0) + D.HG.eventShards; out.hgShards = D.HG.eventShards; }
     if (rw.box) { out.box = grantGear(cur.box, D.EVT_BOX_LV); addDinar(D.DINAR_FREE.milestone6); }
     S.evt.wk = (S.evt.wk || 0) + 1; emit('evmile', { i, rw: out, ev: cur.id }); return out; }
   function evSettle() { const v = S.evt; if (v.day < 0) return; const done = v.pts >= evCap(); let res = null;

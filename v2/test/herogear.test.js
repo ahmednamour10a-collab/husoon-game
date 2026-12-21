@@ -17,7 +17,7 @@ ok(D.HG.shardsFor(1)===2&&D.HG.shardsFor(9)===4&&D.HG.shardsFor(20)===7&&D.HG.sh
 S.b.campaign={lv:1,store:0,up:null};S.army={inf1:60};S.res.food=1e8;E.march({inf1:60},1,[]);E.advance(36e5*3);ok(Object.keys(E.HG().inv).length===0&&E.HG().shards===2,'a camp win gives shards, never a full piece');
 ok(!E.hgCraft('sword'),'not enough shards to craft');E.HG().shards=30;ok(E.hgCraft('sword')&&E.HG().inv['sword:1']===1&&E.HG().shards===0,'30 shards craft a tier-1 piece');
 // event heroes box
-S.heroes.own={qutuz:{lv:1,medals:0}};while(E.evCur().id!=='heroes')E.advance(D.DAY_MS);E.evScore('heroes',1e6);const n=Object.values(E.HG().inv).reduce((a,b)=>a+b,0);ok(n===D.HG.eventPieces+1,'heroes event gives hero gear pieces ('+n+')');
+S.heroes.own={qutuz:{lv:1,medals:0}};while(E.evCur().id!=='heroes')E.advance(D.DAY_MS);E.evScore('heroes',1e6);const n=Object.values(E.HG().inv).reduce((a,b)=>a+b,0);ok(n===1&&E.HG().shards===D.HG.eventShards,'heroes event gives hero shards, no whole pieces');
 // watchtower tiers
 E.reset();S=E.S;S.nextRaid=1e18;S.b.castle.lv=12;S.shieldUntil=0;ok(E.watchInfo().lv===0,'no tower, no info');
 const t=l=>{S.b.watch={lv:l,store:0,up:null};return E.watchInfo()};
