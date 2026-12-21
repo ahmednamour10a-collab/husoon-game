@@ -18,3 +18,9 @@ The academy stands directly on a plain flat pure magenta #FF00FF background like
 
 COMPOSITION: square image. The building group fills about 82 percent of the image width and stands on an isometric diamond footprint twice as wide as it is tall; the lowest corner of its base sits about 14 percent above the bottom edge; the armillary sphere at the top of the tower reaches about 16 percent below the top edge. At least 6 percent of empty magenta on the left and on the right, and nothing touching the image edge.
 ```
+
+## Revision note (2026-12-21): first picture rejected, not installed
+Measured by the art side: stone median 95,92,92 (castle 89,83,83), stone-to-sand contrast 2.67 (below the rule of 3.0; the castle itself is 3.04, overall 3.25 passed). One of the two open books was missing. Regenerate from the PROMPT above with this note appended at the end of the STONE paragraph:
+```
+DARKER-STONE NOTE: the first attempt came out too light (stone median 95,92,92, contrast against the sand ground 2.67). Paint the stone darker than before: mid faces #4E4848, lit faces #625C5C, shadow faces #1E1A1A and #121010. Make the pale silver-grey trim lines thinner and use turquoise tile for the bands instead of light stone ones. Keep the two open books on the reading table (two, not one). Everything else stays as described.
+```
