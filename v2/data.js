@@ -6,11 +6,11 @@
 const D = {};
 
 /* ---------- الموارد (قرار 16، 25) ---------- */
-D.RES = ['food', 'wood', 'stone', 'gold'];
-D.RN = { food: 'طعام', wood: 'خشب', stone: 'حجر', gold: 'ذهب' };
-D.RI = { food: '🌾', wood: '🪵', stone: '🪨', gold: '🪙' };
-D.RES_UNLOCK = { food: 1, wood: 1, stone: 4, gold: 6 };      // مؤقت: الحجر عند القلعة ٤ والذهب عند ٦
-D.START = { food: 600, wood: 600, stone: 0, gold: 0 };         // مؤقت
+D.RES = ['food', 'wood', 'stone', 'iron', 'gold'];
+D.RN = { food: 'طعام', wood: 'خشب', stone: 'حجر', iron: 'حديد', gold: 'ذهب' };
+D.RI = { food: '🌾', wood: '🪵', stone: '🪨', iron: '⛓️', gold: '🪙' };
+D.RES_UNLOCK = { food: 1, wood: 1, stone: 4, iron: 4, gold: 6 };   // مؤقت: الحجر والحديد عند القلعة ٤ والذهب عند ٦
+D.START = { food: 600, wood: 600, stone: 0, iron: 0, gold: 0 };      // مؤقت
 D.MAXL = 30;                                                    // قرار 2
 
 /* ---------- الإنتاج (قرار 17) ----------
@@ -21,56 +21,52 @@ D.OUT_GROWTH = 6000 / 120;
 D.STORE_HOURS = 10;
 D.outPerHour = (mult, l) => Math.round(D.OUT_BASE * mult * Math.pow(D.OUT_GROWTH, (l - 1) / (D.MAXL - 1)));
 
-/* ---------- المباني الستة عشر (قرار 1) ---------- */
-// unlock = مستوى القلعة الذي يظهر عنده. res/mult للمنتِجات. w = أوزان التكلفة. t = معامل الزمن نسبة لزمن القلعة.
+/* ---------- المباني الاثنان والعشرون (الخطوة ١) ---------- */
+// unlock = مستوى القلعة الذي يظهر عنده. res/mult للمنتِجات. w = أوزان التكلفة (من عمود الموارد في ملف المباني). t = معامل الزمن.
+// كل الأرقام «مؤقت». المنجم ينتج حجراً وحديداً معاً (also).
 D.B = {
-  castle:   { n: 'القلعة',        ic: '🏰', unlock: 1,  t: 1.0,  w: { food: 1, wood: 1, stone: .5, gold: .3 }, d: 'مستواها سقف كل مبنى. كل ترقية تحتاج السور ومبنى محدداً.' },
-  wall:     { n: 'السور',         ic: '🧱', unlock: 1,  t: 0.35,   w: { wood: .5, stone: 1 },                    d: 'شرط لكل ترقية قلعة، ويقوّي الدفاع ضد الغارات.' },
-  farm:     { n: 'المزرعة',       ic: '🌾', unlock: 1,  t: 0.25,   w: { wood: .8, food: .2 }, res: 'food',  mult: 1,   d: 'تنتج الطعام: للتدريب وإطعام الجيش.' },
-  lumber:   { n: 'الحطّاب',       ic: '🪵', unlock: 1,  t: 0.25,   w: { food: .6, wood: .4 }, res: 'wood',  mult: 1,   d: 'ينتج الخشب: للبناء والتدريب.' },
-  quarry:   { n: 'المحجر',        ic: '🪨', unlock: 4,  t: 0.25,   w: { wood: .8, food: .2 }, res: 'stone', mult: .7,  d: 'ينتج الحجر: للقلعة والسور والعجلات.' },
-  mint:     { n: 'دار السكّة',    ic: '🪙', unlock: 6,  t: 0.25,   w: { wood: .6, stone: .6 }, res: 'gold',  mult: .4,  d: 'تنتج الذهب: للبحوث والمراتب العليا والعلاج.' },
-  houses:   { n: 'البيوت',        ic: '🏘️', unlock: 1,  t: 0.25,   w: { wood: .8, food: .2 },                    d: 'تزيد عدد الجنود الذين تستطيع إيواءهم.' },
-  barracks: { n: 'الثكنة',        ic: '⚔️', unlock: 2,  t: 0.3,   w: { food: .5, wood: .7 }, unit: 'inf',   d: 'تدريب المشاة.' },
-  range:    { n: 'ميدان الرماية', ic: '🏹', unlock: 6,  t: 0.3,   w: { wood: .8, food: .3 }, unit: 'arc',   d: 'تدريب الرماة.' },
-  stable:   { n: 'الإسطبل',       ic: '🐎', unlock: 9,  t: 0.3,   w: { food: .6, wood: .6 }, unit: 'cav',   d: 'تدريب الفرسان.' },
-  workshop: { n: 'ورشة العجلات',  ic: '🛞', unlock: 10, t: 0.3,   w: { wood: .9, stone: .6 }, unit: 'sie',   d: 'تدريب العجلات: تهدم الأسوار والأبراج.' },
-  hospital: { n: 'المستشفى',      ic: '➕', unlock: 5,  t: 0.3,   w: { food: .5, wood: .5, stone: .3 },         d: 'تستقبل الجرحى بحدود سعتها، والزائد يموت.' },
-  storehouse:{ n: 'المخزن',       ic: '📦', unlock: 3,  t: 0.3,   w: { wood: .9, stone: .2 },                    d: 'يحمي نسبة من مواردك من الغارات.' },
-  market:   { n: 'السوق',         ic: '⚖️', unlock: 7,  t: 0.3,   w: { wood: .6, food: .4, gold: .3 },          d: 'يحوّل مورداً إلى آخر برسم يقل مع مستواه.' },
-  academy:  { n: 'دار العلوم',    ic: '📜', unlock: 8,  t: 0.3,   w: { wood: .6, food: .4, gold: .4 },          d: 'البحوث: اثنا عشر بحثاً في الحرب والاقتصاد والمدينة.' },
-  heroes:   { n: 'دار الأبطال',   ic: '🛡️', unlock: 3,  t: 0.3,   w: { food: .5, wood: .5, gold: .2 },          d: 'القادة التاريخيون: سقف مستواهم وعدد خانات الفرقة.' },
+  castle:   { n: 'القلعة',        ic: '🏰', t: 1.0,  w: { food: 1, wood: 1, stone: .5, gold: .3 }, d: 'مستواها سقف كل مبنى. كل ترقية تحتاج السور ومبنى محدداً.' },
+  wall:     { n: 'السور',         ic: '🧱', t: 0.35, w: { stone: 1 },                  d: 'شرط لكل ترقية قلعة، ويقوّي الدفاع ضد الغارات ويحدد سقف الفخاخ.' },
+  gate:     { n: 'البوابة',       ic: '🚪', t: 0.35, w: { stone: 1, iron: .5 },         d: 'تُرابط فيها حامية تدافع عن المدينة، وتتسع لتعزيزات التحالف.' },
+  watch:    { n: 'برج المراقبة',  ic: '🔭', t: 0.3,  w: { wood: .6, stone: .6 },        d: 'ينذرك بالغارة قبل وقوعها، وفي المستويات العليا يكشف تشكيلها.' },
+  arrow:    { n: 'برج السهام',    ic: '🗼', t: 0.3,  w: { wood: .6, stone: .8 },        d: 'قوة دفاع دائمة في الغارات، لا تُستهلك.' },
+  farm:     { n: 'المزرعة',       ic: '🌾', t: 0.25, w: { wood: .8, food: .2 }, res: 'food',  mult: 1,   d: 'تنتج الطعام: للتدريب وإطعام الجيش.' },
+  lumber:   { n: 'المنشرة',       ic: '🪵', t: 0.25, w: { food: .6, wood: .4 }, res: 'wood',  mult: 1,   d: 'تنتج الخشب: للبناء والتدريب.' },
+  quarry:   { n: 'المنجم',        ic: '⛏️', t: 0.25, w: { wood: .8, food: .2 }, res: 'stone', mult: .7, also: { iron: .6 }, d: 'ينتج الحجر والحديد: الحجر للقلعة والسور، والحديد للأسلحة والتحصينات.' },
+  tent:     { n: 'الخيام',        ic: '⛺', t: 0.25, w: { wood: .8, food: .4 },        d: 'تزيد حجم دفعة التدريب وتسرّعه.' },
+  hospital: { n: 'المستشفى',      ic: '➕', t: 0.3,  w: { food: .5, wood: .5, stone: .3 }, d: 'تستقبل الجرحى بحدود سعتها، والزائد يموت.' },
+  storehouse:{ n: 'المخزن',       ic: '📦', t: 0.3,  w: { wood: .9, stone: .2 },        d: 'يحمي نسبة من مواردك من الغارات.' },
+  market:   { n: 'السوق',         ic: '⚖️', t: 0.3,  w: { wood: .6, food: .4, gold: .3 }, d: 'يحوّل مورداً إلى آخر برسم يقل مع مستواه.' },
+  ship:     { n: 'السفينة',       ic: '⛵', t: 0.3,  w: { wood: .6, stone: .4, iron: .3 }, d: 'تبيع وتشتري بالذهب بسعر يتغير كل يوم، بحدّ يومي يرتفع مع مستواها.' },
+  alliance: { n: 'مركز التحالف',  ic: '🤝', t: 0.3,  w: { gold: .3, wood: .6 },         d: 'شرط الانضمام إلى تحالف أو تأسيسه.' },
+  campaign: { n: 'قاعة الحملات',  ic: '🗺️', t: 0.3,  w: { food: .5, iron: .5 },         d: 'شرط إرسال الجيوش في الحملات.' },
+  smith:    { n: 'الحدّاد',       ic: '🔨', t: 0.3,  w: { iron: .8, stone: .4 },        d: 'تتّسع بها مستويات العتاد (+١٠ مستويات لكل مستوى). الصناعة تأتي في خطوة لاحقة.' },
+  academy:  { n: 'دار العلوم',    ic: '📜', t: 0.3,  w: { wood: .6, iron: .4, gold: .4 }, d: 'البحوث: اثنا عشر بحثاً في الحرب والاقتصاد والمدينة.' },
+  heroes:   { n: 'دار الأبطال',   ic: '🛡️', t: 0.3,  w: { food: .5, wood: .5, gold: .2 }, d: 'القادة التاريخيون: سقف مستواهم وعدد خانات الفرقة.' },
+  barracks: { n: 'ثكنة المشاة',   ic: '⚔️', t: 0.3,  w: { food: .5, wood: .7 }, unit: 'inf',   d: 'تدريب المشاة.' },
+  range:    { n: 'ثكنة الرماة',   ic: '🏹', t: 0.3,  w: { wood: .8, iron: .3 }, unit: 'arc',   d: 'تدريب الرماة.' },
+  stable:   { n: 'ثكنة الفرسان',  ic: '🐎', t: 0.3,  w: { food: .6, iron: .6 }, unit: 'cav',   d: 'تدريب الفرسان.' },
+  workshop: { n: 'ثكنة العجلات',  ic: '🛞', t: 0.3,  w: { iron: .9, stone: .6 }, unit: 'sie',   d: 'تدريب العجلات: تهدم الأسوار والأبراج.' },
 };
 
-/* ---------- القطع الثلاث والعشرون (قرار 27): شبكة ٥×٥ ---------- */
-// c = العمود، r = الصف. unlock = مستوى القلعة الذي تُفتح عنده القطعة. مؤقت.
-D.PLOTS = [
-  { id: 'castle',  type: 'castle',   c: 2, r: 0, unlock: 1 },
-  { id: 'farm1',   type: 'farm',     c: 0, r: 0, unlock: 1 },
-  { id: 'houses1', type: 'houses',   c: 1, r: 0, unlock: 1 },
-  { id: 'lumber1', type: 'lumber',   c: 3, r: 0, unlock: 1 },
-  { id: 'quarry1', type: 'quarry',   c: 4, r: 0, unlock: 4 },
-  { id: 'farm2',   type: 'farm',     c: 0, r: 1, unlock: 5 },
-  { id: 'barracks',type: 'barracks', c: 1, r: 1, unlock: 2 },
-  { id: 'market',  type: 'market',   c: 2, r: 1, unlock: 7 },
-  { id: 'range',   type: 'range',    c: 3, r: 1, unlock: 6 },
-  { id: 'lumber2', type: 'lumber',   c: 4, r: 1, unlock: 8 },
-  { id: 'houses2', type: 'houses',   c: 0, r: 2, unlock: 4 },
-  { id: 'storehouse',type:'storehouse',c: 1, r: 2, unlock: 3 },
-  { id: 'hospital',type: 'hospital', c: 2, r: 2, unlock: 5 },
-  { id: 'academy', type: 'academy',  c: 3, r: 2, unlock: 8 },
-  { id: 'quarry2', type: 'quarry',   c: 4, r: 2, unlock: 14 },
-  { id: 'farm3',   type: 'farm',     c: 0, r: 3, unlock: 12 },
-  { id: 'stable',  type: 'stable',   c: 1, r: 3, unlock: 9 },
-  { id: 'heroes',  type: 'heroes',   c: 2, r: 3, unlock: 3 },
-  { id: 'workshop',type: 'workshop', c: 3, r: 3, unlock: 10 },
-  { id: 'lumber3', type: 'lumber',   c: 4, r: 3, unlock: 16 },
-  { id: 'houses3', type: 'houses',   c: 0, r: 4, unlock: 10 },
-  { id: 'mint1',   type: 'mint',     c: 1, r: 4, unlock: 6 },
-  { id: 'mint2',   type: 'mint',     c: 3, r: 4, unlock: 18 },
-  { id: 'wall',    type: 'wall',     c: 2, r: 4, unlock: 1 },
-];
+/* ---------- القطع الاثنتان والخمسون ----------
+   ٣٠ خارج السور (٥ أنواع × ٦)، ٩ على السور، ١٣ داخله. unlock = مستوى القلعة. m = مضاعف إنتاج القطعة. كله مؤقت.
+   c/r تُستعمل في الواجهة كطور حركة. */
+D.PLOTS = [];
+const _lots = (type, n, unl, mul, r) => { for (let i = 0; i < n; i++) D.PLOTS.push({ id: type + (i + 1), type, c: i, r, unlock: unl[i], m: mul ? mul[i] : 1 }); };
+const _one = (id, type, unlock, c, r) => D.PLOTS.push({ id, type, c, r, unlock, m: 1 });
+_one('castle', 'castle', 1, 2, 0); _one('wall', 'wall', 1, 2, 4); _one('gate', 'gate', 2, 2, 5); _one('watch', 'watch', 3, 3, 5);
+_lots('arrow', 6, [3, 7, 11, 15, 19, 24], null, 6);
+_lots('farm', 6, [1, 3, 6, 10, 15, 20], [1, .7, .6, .5, .45, .4], 0);
+_lots('lumber', 6, [1, 4, 8, 12, 17, 22], [1, .7, .6, .5, .45, .4], 1);
+_lots('quarry', 6, [4, 7, 11, 16, 21, 26], [1, .7, .6, .5, .45, .4], 2);
+_lots('tent', 6, [2, 5, 9, 13, 18, 23], null, 3);
+_lots('hospital', 6, [5, 8, 12, 17, 22, 27], null, 4);
+_one('barracks', 'barracks', 2, 1, 1); _one('campaign', 'campaign', 2, 3, 1); _one('storehouse', 'storehouse', 3, 1, 2); _one('heroes', 'heroes', 3, 2, 3);
+_one('alliance', 'alliance', 5, 0, 2); _one('range', 'range', 6, 3, 2); _one('ship', 'ship', 6, 4, 2); _one('smith', 'smith', 6, 4, 3);
+_one('market', 'market', 7, 2, 1); _one('academy', 'academy', 8, 3, 3); _one('stable', 'stable', 9, 1, 3); _one('workshop', 'workshop', 10, 3, 4);
 D.PLOT = Object.fromEntries(D.PLOTS.map(p => [p.id, p]));
+D.unlockOf = type => Math.min(...D.PLOTS.filter(p => p.type === type).map(p => p.unlock));
 
 /* ---------- سلّم القلعة ٣٠ مستوى (قرارات 23، 24) ----------
    زمن كل مستوى بالساعات: عمود الزمن في G4 (قلعة ١٥ = ٣٤ ساعة) حتى م١٥، وبعده مضغوط ×٠٫٦٩ ليصير الإجمالي نحو ١٢٠ يوماً.
@@ -83,20 +79,21 @@ D.castleHours = l => D.G4H[l] * (l > 15 ? D.COMPRESS : 1);
 D.totalCastleDays = () => { let h = 0; for (let l = 2; l <= 30; l++) h += D.castleHours(l); return h / 24; };
 
 // مبنى مسمّى مطلوب بمستوى (ل−١) لكل ترقية قلعة (مؤقت: ترتيب دوري على المباني المتاحة عند ذلك المستوى)
-D.NEED = { 2:'farm',3:'lumber',4:'barracks',5:'storehouse',6:'quarry',7:'hospital',8:'range',9:'mint',10:'houses',
-  11:'academy',12:'barracks',13:'stable',14:'farm',15:'workshop',16:'lumber',17:'hospital',18:'market',19:'quarry',
-  20:'range',21:'storehouse',22:'mint',23:'stable',24:'academy',25:'heroes',26:'workshop',27:'barracks',28:'market',
-  29:'hospital',30:'houses' };
+D.NEED = { 2:'farm',3:'lumber',4:'barracks',5:'storehouse',6:'quarry',7:'hospital',8:'range',9:'ship',10:'tent',
+  11:'academy',12:'arrow',13:'stable',14:'smith',15:'workshop',16:'lumber',17:'hospital',18:'market',19:'quarry',
+  20:'range',21:'gate',22:'ship',23:'stable',24:'academy',25:'heroes',26:'workshop',27:'barracks',28:'market',
+  29:'hospital',30:'tent' };
 
 /* التكلفة: ساعات إنتاج مزرعة المستوى السابق × ٣ × ١٫١٧^ل (مؤقت). سقف النمو الأخير قريب ×١٠ من الأول بعد ضبط الأوزان. */
 D.baseCost = l => l <= 1 ? 100 : Math.round(D.outPerHour(1, l - 1) * 1.5 * Math.pow(1.15, l));
+D.GOLD_K = .12;                                                       // مؤقت: الذهب نادر (السفينة والحملات والأحداث فقط) فتُخفَّض حصته في التكاليف
 D.cost = (type, l) => {
   const b = D.B[type], H = D.baseCost(l), c = {};
   for (const [r, w] of Object.entries(b.w)) {
     let key = r;
-    if (r === 'stone' && l <= D.RES_UNLOCK.stone) key = 'wood';      // حتى المستوى الذي يفتح الحجر يُدفع خشباً (وإلا حلقة مغلقة)
+    if ((r === 'stone' || r === 'iron') && l <= D.RES_UNLOCK.stone) key = 'wood';      // حتى المستوى الذي يفتح الحجر يُدفع خشباً (وإلا حلقة مغلقة)
     if (r === 'gold' && l <= D.RES_UNLOCK.gold) key = 'food';        // والذهب كذلك حتى المستوى ٦
-    c[key] = (c[key] || 0) + Math.round(H * w);
+    c[key] = (c[key] || 0) + Math.round(H * w * (r === 'gold' ? D.GOLD_K : 1));
   }
   return c;
 };
@@ -111,9 +108,20 @@ D.TOKEN_SECS = 3600;                                                  // رمز 
 
 /* ---------- المخزن (قرار 18) ---------- */
 D.protect = l => l <= 0 ? 0 : .30 + .30 * (l - 1) / (D.MAXL - 1);    // ٣٠٪ عند م١ حتى ٦٠٪ عند م٣٠ (مؤقت)
-D.houseCap = lv => 100 + 60 * lv;                                      // مؤقت
-D.hospitalCap = l => l <= 0 ? 0 : 40 + 30 * (l - 1);                  // مؤقت
+D.popCap = (cl, milLv) => 100 + 50 * cl + 10 * milLv;               // مؤقت: لا بيوت؛ السعة من القلعة والمباني العسكرية
+D.hospitalCap = l => l <= 0 ? 0 : 40 + 30 * (l - 1);                  // سعة مستشفى كاملة؛ كل قطعة من الست تحمل ثلثها (مؤقت)
 D.marketFee = l => Math.max(.05, .30 - .25 * (l - 1) / (D.MAXL - 1)); // ٣٠٪ إلى ٥٪ (مؤقت)
+
+/* ---------- آليات الخطوة ١ (كلها مؤقت) ---------- */
+D.TENT = { batch: 2, speed: .005, speedMax: .5 };                      // لكل مستوى خيمة: +٢ في الدفعة، +٠٫٥٪ سرعة
+D.TRAP = { perWall: 5, pow: 12, cost: { wood: 30, iron: 15 } };         // سقف الفخاخ = ٥ × مستوى السور؛ قوة الفخ في الغارة؛ تُستهلك
+D.ARROW_POW = 25;                                                      // قوة برج السهام لكل مستوى، دائمة
+D.GATE = { cap: 50, mul: 1.25, reinfPer: 40 };                          // سعة الحامية لكل مستوى، مضاعف دفاعها، قوة كل خانة تعزيز × مستوى القلعة
+D.reinfSlots = gl => gl < 1 ? 0 : 1 + Math.floor(gl / 6);
+D.SHIP = { base: { food: .05, wood: .05, stone: .08, iron: .1 }, buy: 1.25, cap: 3000 };   // ذهب لكل وحدة؛ حدّ يومي = ٣٠٠٠ × مستوى
+D.shipPrice = (res, day) => { const x = Math.sin((day + 1) * 12.9898 + res.length * 78.233) * 43758.5453; return D.SHIP.base[res] * (.8 + .4 * (x - Math.floor(x))); };
+D.SMITH_CAP = 10;                                                      // +١٠ مستويات عتاد لكل مستوى حدّاد (الصناعة لاحقاً)
+D.WATCH_COMP = 5;                                                       // من هذا المستوى يظهر تشكيل الغارة
 
 /* ---------- الجنود (قرارات 4-6) ---------- */
 D.TIERS = 5;
@@ -175,6 +183,7 @@ D.OBJ = [
   { t: 'ابنِ حطّاباً', ok: s => s.lvOf('lumber') >= 1, rw: { food: 150, wood: 150 } },
   { t: 'ارفع القلعة إلى المستوى ٢', ok: s => s.lvOf('castle') >= 2, rw: { food: 300, wood: 300 } },
   { t: 'ابنِ الثكنة', ok: s => s.lvOf('barracks') >= 1, rw: { food: 200, wood: 200 } },
+  { t: 'ابنِ قاعة الحملات', ok: s => s.lvOf('campaign') >= 1, rw: { food: 200, wood: 200 } },
   { t: 'درّب ٦ مشاة على الأقل', ok: s => s.S.stats.trained >= 6, rw: { food: 200, wood: 200 } },
   { t: 'اهزم معسكر قطاع الطرق', ok: s => s.S.camp.cleared >= 1, rw: { food: 400, wood: 400 } },
 ];
@@ -227,7 +236,7 @@ D.TECHS = [
   { id: 'food',  br: 'eco',  n: 'الزراعة المتقدمة', ic: '🌾', per: .04, d: 'إنتاج الطعام', res: 'food' },
   { id: 'wood',  br: 'eco',  n: 'قطع الأخشاب',      ic: '🪵', per: .04, d: 'إنتاج الخشب', res: 'wood' },
   { id: 'stone', br: 'eco',  n: 'التعدين',          ic: '🪨', per: .04, d: 'إنتاج الحجر', res: 'stone' },
-  { id: 'gold',  br: 'eco',  n: 'ضبط السكّة',       ic: '🪙', per: .04, d: 'إنتاج الذهب', res: 'gold' },
+  { id: 'gold',  br: 'eco',  n: 'ضبط السكّة',       ic: '🪙', per: .04, d: 'سعر البيع في السفينة', res: 'gold' },
   { id: 'store', br: 'civ',  n: 'فنون الحفظ',       ic: '📦', per: .01, d: 'نسبة المحمي في المخزن (سقف ٨٠٪)' },
   { id: 'build', br: 'civ',  n: 'العمارة',          ic: '🏗️', per: .02, d: 'تقصير زمن البناء (سقف ٢٥٪)' },
   { id: 'train', br: 'civ',  n: 'التدريب السريع',   ic: '🥁', per: .03, d: 'تسريع تدريب الجنود' },
@@ -235,7 +244,7 @@ D.TECHS = [
 ];
 D.TECH = Object.fromEntries(D.TECHS.map(t => [t.id, t]));
 D.BRANCH = { war: 'الحرب', eco: 'الاقتصاد', civ: 'المدينة' };
-D.techCost = (id, l) => { const H = D.baseCost(Math.min(D.MAXL, l * D.TECH_ACAD_PER)); return { food: Math.round(H * .3), wood: Math.round(H * .3), gold: Math.round(H * .4) }; };
+D.techCost = (id, l) => { const H = D.baseCost(Math.min(D.MAXL, l * D.TECH_ACAD_PER)); return { food: Math.round(H * .3), wood: Math.round(H * .3), gold: Math.round(H * .4 * D.GOLD_K) }; };
 D.techSecs = l => Math.round(600 * Math.pow(1.6, l - 1));
 
 /* ---------- السحب اليومي المجاني (يعدّل «لا سحب» في القرار 37 فقط) ----------

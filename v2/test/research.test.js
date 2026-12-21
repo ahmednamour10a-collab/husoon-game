@@ -1,7 +1,7 @@
 const {E,D}=require('./load.js');let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
 E.init({fresh:true});let S=E.S;S.nextRaid=1e18;
 ok(D.TECHS.length===12&&D.TECHS.every(t=>t.per>0),'12 techs defined');
-S.b.castle.lv=8;S.b.academy={lv:3,store:0,up:null};S.res={food:9e6,wood:9e6,stone:9e6,gold:9e6};S.b.farm1={lv:5,store:0,up:null};S.b.houses1.lv=1;
+S.b.castle.lv=8;S.b.academy={lv:3,store:0,up:null};S.res={food:9e6,wood:9e6,stone:9e6,iron:9e6,gold:9e6};S.b.farm1={lv:5,store:0,up:null};
 let i=E.techInfo('atk');ok(i.ok&&i.to===1,'atk L1 researchable with academy 3');
 ok(E.techStart('atk')&&!E.techStart('def'),'one research at a time');
 const out0=E.outOf('farm1');E.techStart;S.tech.cur=null;E.techStart('food');ok(S.res.gold<9e6,'research costs resources');
@@ -14,7 +14,7 @@ const army={inf1:30},c=D.campComp(2),r0=E.simulate(army,c,{}),r1=E.simulate(army
 ok(E.capNow([])===Math.round(D.marchCap(8)*(1+E.techB('cap'))),'cap formula');
 S.tech.lv.store=10;S.b.storehouse={lv:1,store:0,up:null};ok(Math.abs(E.protectShare()-.4)<1e-9,'store tech: 30% + 10% = 40%');
 S.tech.lv.build=10;S.b.castle.lv=12;const bi=E.buildInfo('farm1');ok(Math.abs(bi.secs-Math.round(D.buildSecs('farm',bi.to)*.8))<=1,'build tech: -20% time ('+bi.secs+'s)');
-S.tech.lv.heal=10;S.b.hospital={lv:1,store:0,up:null};ok(E.hospCap()===Math.round(D.hospitalCap(1)*1.5),'heal tech +50% hospital cap');
+S.tech.lv.heal=10;S.b.hospital1={lv:1,store:0,up:null};ok(E.hospCap()===Math.round(D.hospitalCap(1)/3*1.5),'heal tech +50% hospital cap');
 S.castle=0;E.reset();S=E.S;S.b.castle.lv=3;ok(E.techInfo('stone').err==='locked'&&E.techInfo('stone').unlockAt===4,'stone tech locked before castle 4');
 E.save();ok(JSON.parse(localStorage.getItem('husoon_v2_save')).S.tech.lv!==undefined,'save keeps research');
 console.log(fails?'FAILURES: '+fails:'ALL PASS');process.exit(fails?1:0);

@@ -26,10 +26,15 @@ const cv = $('#city'), g = cv.getContext('2d');
 const WW = 1000, WH = 2500;
 let VW = 0, VH = 0, scale = 1, camY = 700, dpr = 1;   /* تبدأ الكاميرا عند القلعة والبوابة وأول قطع الأطراف */
 /* خريطة المدينة الثابتة: القطع الأربع والعشرون في أماكنها النهائية من أول دقيقة (x, y, العرض). لا شيء يتغير مع المستوى إلا الرقم. */
-const LOTS = { castle: [420, 1040, 240], heroes: [190, 440, 190], academy: [640, 440, 190], hospital: [415, 545, 170],
-  barracks: [150, 1100, 190], houses1: [680, 880, 120], houses2: [660, 1110, 120], houses3: [120, 900, 120],
-  range: [150, 1440, 190], stable: [400, 1500, 190], workshop: [630, 1400, 180], storehouse: [230, 1650, 170], market: [600, 1600, 180], wall: [470, 1770, 220] };
-[['farm1', 'lumber1', 'farm2', 'lumber2', 'farm3'], ['lumber3', 'quarry1', 'quarry2', 'mint1', 'mint2']].forEach((row, j) => row.forEach((id, i) => { LOTS[id] = [330 + 130 * i - 130 * j, 1960 + 65 * i + 65 * j, 150]; }));
+const LOTS = { castle: [420, 1040, 240], heroes: [190, 440, 190], academy: [640, 440, 190], smith: [415, 545, 160],
+  barracks: [150, 1100, 190], alliance: [120, 900, 130], ship: [690, 880, 140], campaign: [660, 1110, 130],
+  range: [150, 1440, 190], stable: [400, 1500, 190], workshop: [630, 1400, 180], storehouse: [230, 1650, 170], market: [600, 1600, 180],
+  /* على السور: البوابة في الفتحة، السور والمراقبة والأبراج الستة على المنعطفات */
+  gate: [470, 1770, 200], wall: [250, 1770, 120], watch: [610, 1762, 110],
+  arrow1: [330, 1770, 100], arrow2: [700, 1700, 100], arrow3: [165, 1770, 100], arrow4: [748, 1500, 100], arrow5: [60, 1770, 100], arrow6: [800, 1100, 100] };
+/* خارج السور: شبكة مائلة ٦ أعمدة × ٥ أنواع، كل نوع صفّ. القطع الثلاثون في أماكنها من أول دقيقة */
+['farm', 'lumber', 'quarry', 'tent', 'hospital'].forEach((tp, j) => { for (let i = 0; i < 6; i++) LOTS[tp + (i + 1)] = [470 + 92 * (i - j), 1985 + 46 * (i + j), 100]; });
+const OUTSIDE = /^(farm|lumber|quarry|tent|hospital)\d/;
 const pos = p => [LOTS[p.id][0], LOTS[p.id][1]];
 const SZ = p => [LOTS[p.id][2], LOTS[p.id][2] / 2];
 const DSC = p => p.id === 'castle' ? LOTS.castle[2] / 210 : LOTS[p.id][2] / 150;      /* مقياس رسم المبنى */
@@ -62,8 +67,8 @@ const ART = (() => {
   const files = new Set(window.ART_FILES || []), imgs = {}, qs = new URLSearchParams(location.search), off = qs.get('art') === '0';
   const dir = 'assets/';
   const SP = { w: 512, h: 512, ax: 256, ay: 448 };           /* مقاس الصورة ونقطة الارتكاز: الزاوية السفلى للمعين */
-  const FOOT = { castle: 512, wall: 512 };                   /* عرض أساس المبنى داخل الصورة (الافتراضي 384) */
-  const WORLD_W = { wall: 300 };                              /* عرض البوابة في العالم؛ بقية المباني بعرض قطعتها في LOTS */
+  const FOOT = { castle: 512, gate: 512 };                   /* عرض أساس المبنى داخل الصورة (الافتراضي 384) */
+  const WORLD_W = { gate: 300 };                              /* عرض البوابة في العالم؛ بقية المباني بعرض قطعتها في LOTS */
   function get(path) {
     if (off || !files.has(path)) return null;
     let im = imgs[path]; if (!im) { im = imgs[path] = new Image(); im.onerror = () => { im.bad = true; }; im.onload = () => { if (/^city\/ground_/.test(path)) groundCv = null; }; im.src = dir + path; }
@@ -77,9 +82,9 @@ const ART = (() => {
     for (let yy = 0; yy < c.height; yy++) for (let xx = 0; xx < c.width; xx++) if (dta[(yy * c.width + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; }
     v = Math.max(64, x1 - x0 + 1); footCache.set(im, v); return v; }
   function drawSprite(im, x, y, d, type) {
-    const sc = (WORLD_W[type] || 2 * d) / (FOOT[type] || 384), foot = type === 'wall' ? 0 : d / 2;
-    const ay = type === 'wall' ? 224 : SP.ay;
-    if (type !== 'wall') { const bw = footPx(im) * sc, cy = y + foot - (type === 'castle' ? 128 : 96) * sc; ell(x + bw * .03, cy + bw * .08, bw * .44, bw * .17, 'rgba(0,0,0,.26)'); }   /* ظل في الكود: الصور بلا ظل مخبوز */
+    const sc = (WORLD_W[type] || 2 * d) / (FOOT[type] || 384), foot = type === 'gate' ? 0 : d / 2;
+    const ay = type === 'gate' ? 224 : SP.ay;
+    if (type !== 'gate') { const bw = footPx(im) * sc, cy = y + foot - (type === 'castle' ? 128 : 96) * sc; ell(x + bw * .03, cy + bw * .08, bw * .44, bw * .17, 'rgba(0,0,0,.26)'); }   /* ظل في الكود: الصور بلا ظل مخبوز */
     g.drawImage(im, x - im.naturalWidth / 2 * sc, y + foot - ay * sc, im.naturalWidth * sc, im.naturalHeight * sc); return true; }
   return { get, building, drawSprite, has: p => !off && files.has(p), SP, FOOT, WORLD_W };
 })();
@@ -93,7 +98,7 @@ const DRAW = {
     box(x, y + 62, 44, 22, 100, wc); hip(x, y + 62, 44, 22, 100, 36, rc);
     poly([[x - 12, y + 58], [x + 12, y + 58], [x + 12, y + 44], [x, y + 36], [x - 12, y + 44]], '#2a1c12');
     flag(x, y - 8 - 128 - 52, 34, '#d9a24a', t); return 215; },
-  wall(x, y, lv, t) { shadowAt(x, y + 8, 120); const k = LOOK(lv), c = ['#7A5736', '#CDBB92', '#F0E4C6'][k], rf = ['#8E7B3C', '#B65A3C', '#B65A3C'][k];
+  gate(x, y, lv, t) { shadowAt(x, y + 8, 120); const k = LOOK(lv), c = ['#7A5736', '#CDBB92', '#F0E4C6'][k], rf = ['#8E7B3C', '#B65A3C', '#B65A3C'][k];
     box(x - 62, y, 50, 25, 70, c); box(x + 62, y, 50, 25, 70, c); box(x, y - 12, 90, 30, 40, shade(c, .95));
     poly([[x - 20, y + 8], [x + 20, y + 8], [x + 20, y - 18], [x, y - 28], [x - 20, y - 18]], '#241812');
     for (const dx of [-62, 62]) hip(x + dx, y, 50, 25, 70, 26, rf); return 110; },
@@ -109,10 +114,6 @@ const DRAW = {
     poly([[x - 60, y + 14], [x - 40, y - 24], [x - 8, y - 38], [x + 22, y - 22], [x + 40, y + 12], [x, y + 28]], '#8e979f', '#6b747c');
     poly([[x - 40, y - 24], [x - 8, y - 38], [x + 22, y - 22], [x - 8, y - 10]], '#b9c1c8'); poly([[x + 6, y - 6], [x + 38, y - 14], [x + 58, y + 10], [x + 30, y + 24]], '#7c868e', '#5d666d');
     box(x - 52, y + 22, 30, 15, 12, '#a8743f'); return 56; },
-  mint(x, y, lv, t) { shadowAt(x, y, 140); box(x, y, 100, 50, 54, '#d6c27a'); hip(x, y, 100, 50, 54, 30, '#b9852a'); ell(x, y - 54 - 40, 12, 12, '#f0c24a'); g.strokeStyle = '#8a5f10'; g.lineWidth = 2; g.stroke(); return 108; },
-  houses(x, y, lv, t) { shadowAt(x, y, 150); const k = LOOK(lv);
-    for (const [dx, dy, s] of [[-34, -8, 1], [38, -4, .92], [-2, 20, 1.05]]) { box(x + dx, y + dy, 52 * s, 26 * s, 28 * s, ['#9A6A44', '#9A6A44', '#F0E4C6'][k]); hip(x + dx, y + dy, 52 * s, 26 * s, 28 * s, 22 * s, ['#8E7B3C', '#B65A3C', '#B65A3C'][k]); }
-    return 56; },
   barracks(x, y, lv, t) { shadowAt(x, y, 150); box(x, y, 118, 59, 52, '#a86a4a'); hip(x, y, 118, 59, 52, 26, '#6b2f22'); flag(x + 36, y - 52 - 10, 40, '#b3342c', t);
     poly([[x - 14, y + 28], [x + 14, y + 28], [x + 14, y + 10], [x, y + 3], [x - 14, y + 10]], '#2a1c12'); return 96; },
   range(x, y, lv, t) { shadowAt(x, y, 150); poly([[x - 70, y + 6], [x, y + 40], [x + 70, y + 6], [x, y - 28]], '#9aa86a');
@@ -136,6 +137,17 @@ const DRAW = {
     g.strokeStyle = '#d9a24a'; g.lineWidth = 3; g.stroke(); box(x, y + 20, 38, 18, 10, '#d8d2c4'); return 90; },
   heroes(x, y, lv, t) { shadowAt(x, y, 150); box(x, y, 112, 56, 56, '#8a6a9c'); hip(x, y, 112, 56, 56, 26, '#4e2f66'); flag(x - 38, y - 56 - 8, 46, '#d9a24a', t); flag(x + 38, y - 56 - 8, 46, '#d9a24a', t + 1);
     box(x, y + 26, 26, 13, 20, '#d8d2c4'); return 100; },
+  wall(x, y, lv, t) { shadowAt(x, y, 130); box(x, y, 118, 40, 62, '#76686A'); for (let i = -2; i <= 2; i++) box(x + i * 22, y + 6 - i * 0, 11, 7, 10, '#CDBB92'); box(x, y - 8, 100, 28, 6, '#CDBB92'); return 76; },
+  watch(x, y, lv, t) { shadowAt(x, y, 130); box(x, y, 46, 23, 104, '#4a5a78'); box(x, y - 104 + 2, 62, 31, 12, '#7a8bb0'); hip(x, y - 6, 62, 31, 104, 34, '#2f4466'); ell(x, y - 104 + 6, 8, 8, '#f0cf6a'); flag(x, y - 104 - 34, 24, '#d9a24a', t); return 150; },
+  arrow(x, y, lv, t) { shadowAt(x, y, 110); box(x, y, 52, 26, 82, '#76686A'); box(x, y - 82 + 2, 66, 33, 10, '#CDBB92'); for (const dx of [-24, -8, 8, 24]) box(x + dx, y - 90, 9, 6, 8, '#CDBB92');
+    g.fillStyle = '#17120e'; g.fillRect(x - 3, y - 56, 6, 16); return 106; },
+  tent(x, y, lv, t) { shadowAt(x, y, 130); for (const [dx, dy, c] of [[-26, 4, '#B65A3C'], [26, 6, '#CDBB92'], [0, -14, '#B65A3C']]) { poly([[x + dx - 34, y + dy + 10], [x + dx, y + dy - 44], [x + dx + 34, y + dy + 10], [x + dx, y + dy + 22]], c, '#5F4128'); poly([[x + dx - 8, y + dy + 20], [x + dx, y + dy - 2], [x + dx + 8, y + dy + 20]], '#2a1c12'); } return 70; },
+  ship(x, y, lv, t) { shadowAt(x, y, 140); const bob = Math.sin(t * 2) * 2; poly([[x - 66, y - 6 + bob], [x + 66, y - 6 + bob], [x + 46, y + 22 + bob], [x - 46, y + 22 + bob]], '#8a5f36', '#4a3320'); g.strokeStyle = '#4a3320'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y - 6 + bob); g.lineTo(x, y - 90 + bob); g.stroke();
+    poly([[x + 3, y - 86 + bob], [x + 46, y - 30 + bob], [x + 3, y - 20 + bob]], '#f3ead7', '#b9a47a'); poly([[x - 3, y - 76 + bob], [x - 34, y - 30 + bob], [x - 3, y - 22 + bob]], '#d8c9a0'); flag(x, y - 90 + bob, 22, '#b3342c', t); return 100; },
+  alliance(x, y, lv, t) { shadowAt(x, y, 140); box(x, y, 104, 52, 46, '#3f9aa0'); hip(x, y, 104, 52, 46, 26, '#1f6a70'); flag(x - 30, y - 46 - 8, 40, '#d9a24a', t); flag(x + 30, y - 46 - 8, 40, '#b3342c', t + 1); box(x, y + 24, 30, 14, 20, '#d8d2c4'); return 90; },
+  campaign(x, y, lv, t) { shadowAt(x, y, 140); box(x, y, 100, 50, 42, '#3f9aa0'); hip(x, y, 100, 50, 42, 22, '#7a2a24'); poly([[x - 40, y + 4], [x + 40, y + 4], [x + 34, y + 22], [x - 34, y + 22]], '#e8dcb4', '#8a6a44'); g.strokeStyle = '#b3342c'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x - 24, y + 16); g.lineTo(x - 4, y + 8); g.lineTo(x + 22, y + 15); g.stroke(); return 80; },
+  smith(x, y, lv, t) { shadowAt(x, y, 140); box(x - 6, y - 4, 96, 48, 44, '#8a6a4a'); hip(x - 6, y - 4, 96, 48, 44, 24, '#3d2c22'); box(x + 40, y - 14, 18, 9, 62, '#76686A'); const f = .5 + .5 * Math.sin(t * 7); ell(x + 40, y - 14 - 62, 8, 4, 'rgba(255,' + Math.round(120 + 80 * f) + ',40,.9)');
+    poly([[x + 28, y + 24], [x + 58, y + 24], [x + 52, y + 34], [x + 34, y + 34]], '#2b2f36'); return 118; },
 };
 function drawSite(x, y, t, pr, d) { const sc = ART.get('city/fx_scaffold.png'); if (sc) { ART.drawSprite(sc, x, y, d || 75, 'scaffold'); return; } shadowAt(x, y, 130); poly([[x - 66, y], [x, y + 33], [x + 66, y], [x, y - 33]], '#7a5a38', '#4a3320');
   g.strokeStyle = '#a87a45'; g.lineWidth = 4; for (const [dx, dy] of [[-48, 2], [0, 28], [48, 2], [0, -26]]) { g.beginPath(); g.moveTo(x + dx, y + dy); g.lineTo(x + dx, y + dy - 52); g.stroke(); }
@@ -171,10 +183,10 @@ function buildGround() {
   k.lineCap = 'round'; k.lineJoin = 'round';
   const road = (pts, w) => { k.beginPath(); pts.forEach((p, i) => i ? k.lineTo(p[0], p[1]) : k.moveTo(p[0], p[1])); k.strokeStyle = '#A8976C'; k.lineWidth = w + 8; k.stroke(); k.strokeStyle = '#D2C9B8'; k.lineWidth = w; k.stroke(); };
   road([[445, 700], [445, 1800]], 40);
-  for (const id of Object.keys(LOTS)) { if (id === 'wall' || /^(farm|lumber|quarry|mint)/.test(id)) continue; const [x, y] = LOTS[id]; if (Math.abs(x - 445) > 40) road([[445, y + 6], [x, y + 6]], 20); }
+  for (const id of Object.keys(LOTS)) { if (/^(wall|gate|watch|arrow|farm|lumber|quarry|tent|hospital)/.test(id)) continue; const [x, y] = LOTS[id]; if (Math.abs(x - 445) > 40) road([[445, y + 6], [x, y + 6]], 20); }
   road([[445, 1800], [470, 1930]], 40);
   /* الأطراف: طريق قطري بين صفّي القطع */
-  road([[250, 1960], [640, 2190], [1000, 2400]], 22);
+  { const P = [[470, 1960], [870, 2160], [790, 2350], [470, 2370], [150, 2190]]; kp(P.map(p => [p[0], p[1]]), 'rgba(222,208,170,.55)', 'rgba(120,100,64,.35)', 3); }
   /* الدرج بين الشرفات */
   const stairs = (x, y, w, n, h) => { for (let i = 0; i < n; i++) { const yy = y + i * h / n; k.fillStyle = i % 2 ? '#F0E4C6' : '#CDBB92'; k.fillRect(x, yy, w, h / n + 1); k.fillStyle = 'rgba(70,52,30,.35)'; k.fillRect(x, yy + h / n - 2, w, 2); }
     k.fillStyle = '#76686A'; k.fillRect(x - 10, y - 6, 10, h + 14); k.fillRect(x + w, y - 6, 10, h + 14); k.fillStyle = '#A8976C'; k.fillRect(x - 10, y - 12, 10, 8); k.fillRect(x + w, y - 12, 10, 8); };
@@ -227,8 +239,8 @@ function drawCity(now) {
   const nextU = Math.min(...D.PLOTS.filter(p => p.unlock > cl).map(p => p.unlock), 1e9);
   const order = [...D.PLOTS].sort((a, b) => pos(a)[1] - pos(b)[1]);
   for (const p of order) {
-    const [x, y] = pos(p), [w, d] = SZ(p), sc = DSC(p), b = S.b[p.id], lv = b ? b.lv : 0, open = cl >= p.unlock, building = lv > 0 || p.id === 'wall';
-    if (p.id === 'wall') { const im = lv ? ART.building('wall', lv) : null; if (im) ART.drawSprite(im, x, y, d, 'wall'); else { g.save(); g.translate(x, y); g.scale(sc, sc); DRAW.wall(0, 0, lv || 1, t); g.restore(); } if (b && b.up) drawSite(x, y - 6, t, 0, d); }
+    const [x, y] = pos(p), [w, d] = SZ(p), sc = DSC(p), b = S.b[p.id], lv = b ? b.lv : 0, open = cl >= p.unlock, building = lv > 0 || p.id === 'gate';
+    if (p.id === 'gate') { const im = lv ? ART.building('gate', lv) : null; if (im) ART.drawSprite(im, x, y, d, 'gate'); else { g.save(); g.translate(x, y); g.scale(sc, sc); DRAW.gate(0, 0, lv || 1, t); g.restore(); } if (b && b.up) drawSite(x, y - 6, t, 0, d); }
     else if (!open) lotLocked(x, y, w, d);
     else if (lv === 0 && !(b && b.up)) lotEmpty(x, y, w, d, t, p.c);
     else {
@@ -236,8 +248,8 @@ function drawCity(now) {
       if (b && b.up) { if (lv === 0) drawSite(x, y, t, 0, d); else drawSite(x, y - 4, t, 0, d); }
     }
     if (ui.sel === p.id) { poly(inDia(x, y, w + 16, d + 8), null, '#ffd34d'); g.strokeStyle = '#ffd34d'; g.lineWidth = 4; g.stroke(); }
-    const showPlate = open && (lv > 0 || (b && b.up) || p.id === 'wall');
-    if (showPlate) plate(x, y + d / 2 + 18, bName(p.id), lv);
+    const showPlate = open && (lv > 0 || (b && b.up) || p.id === 'gate');
+    if (showPlate) { if (OUTSIDE.test(p.id) && ui.sel !== p.id) pill(x, y + d / 2 + 14, '' + lv, 'rgba(23,18,14,.82)', '#d9a24a', 26); else plate(x, y + d / 2 + 18, bName(p.id), lv); }
     else if (!open && (p.unlock === nextU || ui.sel === p.id)) pill(x, y + d / 2 + 18, 'قلعة ' + p.unlock, 'rgba(20,24,18,.75)', '#f3ead7');
     if (open && (lv > 0 || (b && b.up))) {
       const ty = y - BH(p) - 14;
@@ -311,23 +323,44 @@ function plotSheet(id) {
 }
 function detailCards(id, p, T, lv) {
   const S = E.S, b = S.b[id]; let h = '';
-  if (T.res) { const out = E.outOf(id), cap = E.capOf(id), nxt = lv < D.MAXL ? D.outPerHour(T.mult, lv + 1) : out;
+  if (T.res) { const out = E.outOf(id), cap = E.capOf(id), nxt = lv < D.MAXL ? Math.round(D.outPerHour(T.mult * p.m, lv + 1)) : out;
     h += `<div class="card"><h3>الإنتاج</h3><div class="row"><span class="k">${ico(T.res)} ${D.RN[T.res]} في الساعة</span><b>${ltr(fmtN(out) + (nxt > out ? ' → ' + fmtN(nxt) : ''))}</b></div>
       <div class="row"><span class="k">المخزون (حتى ${D.STORE_HOURS} ساعات)</span><b>${ltr(fmtN(b.store) + ' / ' + fmtN(cap))}</b></div><div class="bar2"><i style="width:${Math.min(100, b.store / cap * 100)}%"></i></div>
-      <button class="btn green" data-a="collect" data-id="${id}" ${b.store >= 1 ? '' : 'disabled'}>اجمع ${fmtN(b.store)}</button></div>`; }
-  if (p.type === 'houses') h += `<div class="card"><h3>السكن</h3><div class="row"><span class="k">سعة الجنود الكلية</span><b>${ltr(E.popNow() + ' / ' + E.popCap())}</b></div></div>`;
+      ${T.also ? `<div class="row"><span class="k">${ico('iron')} حديد في الساعة</span><b>${ltr(fmtN(E.out2Of(id)))}</b></div><div class="row"><span class="k">مخزون الحديد</span><b>${ltr(fmtN(b.store2 || 0))}</b></div>` : ''}
+      <button class="btn green" data-a="collect" data-id="${id}" ${b.store >= 1 || (b.store2 || 0) >= 1 ? '' : 'disabled'}>اجمع ${fmtN(b.store)}${T.also ? ' + ' + fmtN(b.store2 || 0) : ''}</button></div>`; }
   if (p.type === 'storehouse') { const sh = E.protectShare(); h += `<div class="card"><h3>الحماية من الغارات</h3><div class="row"><span class="k">نسبة المحمي من كل مورد</span><b>${ltr(Math.round(sh * 100) + '%' + (lv < D.MAXL ? ' → ' + Math.round(D.protect(lv + 1) * 100) + '%' : ''))}</b></div>
     ${D.RES.filter(r => E.castleLv() >= D.RES_UNLOCK[r]).map(r => `<div class="row"><span class="k">${ico(r)} ${D.RN[r]}</span><b>${fmtN(S.res[r] * sh)} محمي من ${fmtN(S.res[r])}</b></div>`).join('')}
     <p>المحمي لا يُنهَب ولا يظهر في تقارير الكشف ولا يأكله الجنود.</p></div>`; }
   if (D.B[p.type].unit) h += trainCard(p.type, lv);
   if (p.type === 'hospital') h += hospCard(lv);
   if (p.type === 'market') h += marketCard(lv);
-  if (p.type === 'wall') h += `<div class="card"><h3>الدفاع</h3><div class="row"><span class="k">قوة السور في الغارات</span><b>${lv * 30}</b></div><p>كل ترقية قلعة تحتاج السور بمستوى أقل بواحد.</p></div>`;
+  if (p.type === 'wall') { const ti = E.trapInfo(1), tn = Math.max(1, Math.min(10, ti.room)); h += `<div class="card"><h3>الدفاع</h3><div class="row"><span class="k">قوة السور في الغارات</span><b>${lv * 30}</b></div><p>كل ترقية قلعة تحتاج السور بمستوى أقل بواحد.</p></div>
+    <div class="card"><h3>الفخاخ</h3><div class="row"><span class="k">المخزون / السقف</span><b>${ltr(ti.have + ' / ' + ti.cap)}</b></div><div class="row"><span class="k">قوة كل فخ</span><b>${D.TRAP.pow}</b></div><p>تُستهلك كلها في أول غارة تصل.</p>${costHtml(E.trapInfo(tn).cost, true)}<button class="btn" data-a="trap" data-n="${tn}" ${E.trapInfo(tn).ok ? '' : 'disabled'}>انصب ${tn} فخاً</button></div>`; }
+  if (p.type === 'arrow') h += `<div class="card"><h3>برج السهام</h3><div class="row"><span class="k">قوة هذا البرج</span><b>${lv * D.ARROW_POW}</b></div><div class="row"><span class="k">كل الأبراج</span><b>${E.sumLv('arrow') * D.ARROW_POW}</b></div><p>قوة دائمة تُحسب في كل غارة ولا تُستهلك.</p></div>`;
+  if (p.type === 'tent') h += `<div class="card"><h3>الخيام</h3><div class="row"><span class="k">زيادة الدفعة (كل الخيام)</span><b>+${D.TENT.batch * E.sumLv('tent')}</b></div><div class="row"><span class="k">سرعة التدريب</span><b>+${(E.tentSpeed() * 100).toFixed(1)}%</b></div></div>`;
+  if (p.type === 'gate') h += gateCard(lv);
+  if (p.type === 'watch') h += watchCard();
+  if (p.type === 'ship') h += shipCard();
+  if (p.type === 'smith') h += `<div class="card"><h3>الحدّاد</h3><div class="row"><span class="k">سقف مستوى العتاد</span><b>${lv * D.SMITH_CAP}</b></div><p>الصناعة والترقية تأتي في خطوة لاحقة.</p></div>`;
+  if (p.type === 'campaign') h += `<div class="card"><h3>قاعة الحملات</h3><p>وجودها شرط لإرسال الجيوش. افتح تبويب الغزو.</p></div>`;
+  if (p.type === 'alliance') h += `<div class="card"><h3>مركز التحالف</h3><p>وجوده شرط للانضمام أو التأسيس.</p><button class="btn" data-a="alnav">افتح التحالف</button></div>`;
   if (p.type === 'academy') h += techCards(lv);
   if (p.type === 'heroes') h += `<div class="card"><h3>دار الأبطال</h3><div class="row"><span class="k">أقصى مستوى للبطل</span><b>${lv}</b></div><div class="row"><span class="k">خانات الفرقة</span><b>${ltr(E.S.heroes.squad.length + ' / ' + E.slots())}</b></div>${lv < D.MAXL ? `<p>الخانات: ${[6, 12, 18, 24].map(x => 'مستوى ' + x).join('، ')} تفتح خانة إضافية.</p>` : ''}<button class="btn" data-a="heroes">القادة التاريخيون</button></div>`;
   if (p.type === 'castle') { const nxt = D.B; const unl = D.PLOTS.filter(x => x.unlock === lv + 1).map(x => D.B[x.type].n); h += `<div class="card"><h3>القلعة</h3><div class="row"><span class="k">سعة الجيش في الغزو</span><b>${D.marchCap(lv)}</b></div><div class="row"><span class="k">عدد عمّال البناء</span><b>${D.builders(lv)}</b></div><div class="row"><span class="k">غزوات متزامنة</span><b>${D.marchSlots(lv)}</b></div>${unl.length ? `<p>المستوى القادم يفتح: ${unl.join('، ')}</p>` : ''}</div>`; }
   return h;
 }
+function gateCard(lv) { const S = E.S, G = S.garrison || {}, cap = E.garCap(), parts = E.defParts();
+  let h = `<div class="card"><h3>الحامية</h3><div class="row"><span class="k">المرابطون / السعة</span><b>${ltr(E.garN() + ' / ' + cap)}</b></div><p>جنود الحامية يدافعون ×${D.GATE.mul} ولا يخرجون في الغزو.</p>`;
+  for (const k of Object.keys(S.army)) h += `<div class="row"><span>${uName(k)} <span class="mut">${S.army[k]}</span></span><span><button class="btn sm" data-a="gar" data-k="${k}" data-n="10">+١٠</button></span></div>`;
+  for (const k of Object.keys(G)) h += `<div class="row"><span>${uName(k)} مرابط</span><span><b>${G[k]}</b> <button class="btn sm alt" data-a="gar" data-k="${k}" data-n="-10">−١٠</button></span></div>`;
+  h += `</div><div class="card"><h3>التعزيزات</h3><div class="row"><span class="k">خانات تعزيز التحالف</span><b>${D.reinfSlots(lv)}</b></div><div class="row"><span class="k">قوتها الآن</span><b>${Math.round(parts.reinf)}</b></div>${S.al ? '' : '<p>تعمل عند الانضمام إلى تحالف.</p>'}</div>`; return h; }
+function watchCard() { const w = E.watchInfo(); if (!w.lv) return ''; let h = `<div class="card"><h3>المراقبة</h3>`;
+  h += w.shielded ? `<p>أنت تحت الحماية الآن، لا غارة قريبة.</p>` : `<div class="row"><span class="k">الغارة القادمة بعد</span><b>${fmtT(w.inMs / 1000)}</b></div><div class="row"><span class="k">قوة المغيرين</span><b>${Math.round(w.power)}</b></div><div class="row"><span class="k">دفاعك الآن</span><b>${Math.round(w.def)}</b></div>`;
+  h += w.comp ? `<div class="row"><span class="k">التشكيل</span><b>${Object.entries(w.comp).map(([k, v]) => uName(k) + ' ' + Math.round(v * 100) + '%').join('، ')}</b></div>` : `<p>مستوى ${D.WATCH_COMP} يكشف تشكيل المغيرين.</p>`; return h + '</div>'; }
+function shipCard() { const i = E.shipInfo(); if (!i.lv) return ''; const open = Object.keys(i.prices).filter(r => E.castleLv() >= D.RES_UNLOCK[r]), n = ui.st.shipN || 1000;
+  let h = `<div class="card"><h3>التجارة اليومية</h3><div class="row"><span class="k">المتبقي اليوم</span><b>${ltr(fmtN(i.left) + ' / ' + fmtN(i.cap))}</b></div><div class="row"><span class="k">الكمية</span><b>${fmtN(n)} <button class="btn sm alt" data-a="shipn" data-d="-500">−</button> <button class="btn sm alt" data-a="shipn" data-d="500">+</button></b></div>`;
+  for (const r of open) h += `<div class="row"><span class="k">${ico(r)} ${D.RN[r]} · ${ltr((i.prices[r] * 100).toFixed(1))} ذهب/١٠٠</span><span><button class="btn sm green" data-a="ship" data-r="${r}" data-m="sell">بِع</button> <button class="btn sm" data-a="ship" data-r="${r}" data-m="buy">اشترِ</button></span></div>`;
+  return h + `<p>الأسعار تتغير كل يوم. الشراء أغلى ٢٥٪ من البيع.</p></div>`; }
 function trainCard(bt, bl) {
   const S = E.S, u = D.B[bt].unit, U = D.U[u], cur = S.train[bt]; let tier = ui.st.tier[bt] || 1; if (bl < D.TIER_NEED[tier]) tier = 1;
   let h = `<div class="card"><h3>تدريب ${U.n}</h3>`;
@@ -395,8 +428,8 @@ function shopSheet() { $('#sheetTitle').textContent = 'المتجر'; const S = 
   return h; }
 function allianceSheet() { $('#sheetTitle').textContent = 'التحالف'; const v = E.alInfo(); let h = '';
   const note = `<p class="mut">الانضمام والإنشاء مجانيان لكل لاعب، ولا يوجد شيء في التحالف يُشترى بمال. المساعدة والعرش يعطيان موارد وميداليات بطل فقط، ولا يؤثران في قوة جيشك في المعركة. التحالفات الأخرى في هذه النسخة محاكاة محلية حتى يُفعَّل الاتصال بالإنترنت.</p>`;
-  if (!v.joined) { h += `<div class="card"><h3>تحالف</h3>${note}${v.castleOk ? '' : `<p>يُفتح عند القلعة ${D.AL.MIN_CASTLE}.</p>`}</div>`;
-    if (v.castleOk) { for (const b of v.bots) h += `<div class="card"><h3>${b.n}</h3><div class="row"><span class="k">الأعضاء</span><b>${ltr(b.members + ' / ' + D.AL.MAX_MEMBERS)}</b></div><button class="btn" data-a="aljoin" data-id="${b.id}">انضم</button></div>`;
+  if (!v.joined) { h += `<div class="card"><h3>تحالف</h3>${note}${v.castleOk ? '' : `<p>يُفتح عند القلعة ${D.AL.MIN_CASTLE}.</p>`}${v.castleOk && !E.lvOf('alliance') ? '<p>ابنِ مركز التحالف أولاً.</p>' : ''}</div>`;
+    if (v.castleOk && E.lvOf('alliance')) { for (const b of v.bots) h += `<div class="card"><h3>${b.n}</h3><div class="row"><span class="k">الأعضاء</span><b>${ltr(b.members + ' / ' + D.AL.MAX_MEMBERS)}</b></div><button class="btn" data-a="aljoin" data-id="${b.id}">انضم</button></div>`;
       h += `<div class="card"><h3>أنشئ تحالفك</h3><input id="alName" maxlength="24" placeholder="اسم التحالف" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1116;color:var(--fg);margin:6px 0"><button class="btn alt" data-a="alcreate">أنشئ</button></div>`; } return h; }
   h += `<div class="card"><h3>${v.name}</h3><div class="row"><span class="k">الأعضاء</span><b>${ltr(v.members + ' / ' + D.AL.MAX_MEMBERS)}</b></div><div class="row"><span class="k">نقاطك هذا الأسبوع</span><b>${ltr(v.pts + ' / ' + v.need)}</b></div><p class="mut">نقاطك من لعبك العادي: بناء وتدريب وغزو. تحتاج ${v.need} نقطة لتستحق جائزة العرش. يُحسم العرش بعد ${v.daysLeft} أيام.</p>${note}</div><h3 style="margin:12px 0 8px;color:var(--gold2);font-size:14px">سباق العرش</h3>`;
   for (const r of v.standings) h += `<div class="card${r.me ? '' : ' dim'}"><div class="row"><span class="k">${ltr(r.rank)} · ${r.n}</span><b>${ltr(Math.round(r.score))}</b></div><p class="mut">${ltr(r.members + ' عضو')}</p></div>`;
@@ -424,7 +457,7 @@ function prepView(P) { const S = E.S, c = E.campInfo(P.lv), keys = Object.keys(S
   for (const k of keys) { const n = arm[k] || 0, have = S.army[k]; h += `<div class="row"><span>${uName(k)} <span class="mut">(${have})</span></span><div class="stepper"><button data-a="arm" data-k="${k}" data-d="-1">−</button><b>${n}</b><button data-a="arm" data-k="${k}" data-d="1">+</button><button data-a="armall" data-k="${k}" style="width:auto;padding:0 8px;font-size:12px">الكل</button></div></div>`; }
   h += `<hr><div class="row"><span class="k">العدد / السعة</span><b style="color:${tot > cap ? 'var(--red)' : 'inherit'}">${ltr(tot + ' / ' + cap)}</b></div><div class="row"><span class="k">قوة المسيّرة</span><b>${Math.round(pw)}</b></div>
     <div class="row"><span class="k">التقدير</span><span class="pill ${bd[2]}">${bd[1]}</span></div><div class="row"><span class="k">زمن الوصول</span><b>${mc.ok ? fmtT(mc.secs) : tot ? fmtT(E.marchSecs(Object.fromEntries(Object.entries(arm).filter(([, n]) => n > 0)))) : '—'}</b></div>`;
-  const errs = { empty: 'اختر جنوداً', lack: 'الجنود غير كافين', cap: 'تجاوزت سعة الجيش', slots: 'كل مسيّراتك مشغولة', attempts: 'انتهت محاولات اليوم', locked: 'مقفل' };
+  const errs = { empty: 'اختر جنوداً', lack: 'الجنود غير كافين', cap: 'تجاوزت سعة الجيش', slots: 'كل مسيّراتك مشغولة', nocamp: 'ابنِ قاعة الحملات أولاً', attempts: 'انتهت محاولات اليوم', locked: 'مقفل' };
   if (!mc.ok) h += `<div class="req no">✗ ${errs[mc.err]}</div>`;
   h += `<button class="btn" data-a="send" ${mc.ok ? '' : 'disabled'}>أرسل</button></div>`; return h; }
 
@@ -486,6 +519,11 @@ $('#sheetBody').addEventListener('click', e => {
   else if (a === 'qmax') ui.st.qty[d.bt] = Math.max(1, E.trainInfo(D.B[d.bt].unit, ui.st.tier[d.bt] || 1).max);
   else if (a === 'train') { const r = E.train(D.B[d.bt].unit, +d.t, ui.st.qty[d.bt] || 1); if (r.ok) toast('بدأ التدريب'); }
   else if (a === 'heal') E.heal();
+  else if (a === 'trap') { if (E.trapBuy(+d.n)) toast('نُصبت الفخاخ'); }
+  else if (a === 'gar') E.garrisonSet(d.k, +d.n);
+  else if (a === 'shipn') ui.st.shipN = Math.max(500, (ui.st.shipN || 1000) + (+d.d));
+  else if (a === 'ship') { const g = E.shipTrade(d.r, d.m, ui.st.shipN || 1000); toast(g ? (d.m === 'sell' ? 'ربحت ' : 'دفعت ') + g + ' ذهب' : 'لا تكفي الكمية أو الحدّ اليومي'); }
+  else if (a === 'alnav') openSheet({ kind: 'alliance' });
   else if (a === 'camt') ui.st.conv.amt = Math.max(100, ui.st.conv.amt + (+d.d));
   else if (a === 'convert') { const c = ui.st.conv, got = E.convert(c.from, c.to, c.amt); if (got) toast('حصلت على ' + got + ' ' + D.RN[c.to]); }
   else if (a === 'prep') { const army = {}; ui.st.prep = { lv: +d.lv, army }; }
@@ -548,7 +586,7 @@ function boot() {
     ui.lastHtml = '';
   });
   if (r.loaded && r.away > 120e3) toast('غبت ' + fmtT(r.away / 1000 / E.speed) + '. المباني والإنتاج تقدّموا.');
-  if (DEBUG) { window.E = E; window.D = D; window.ui = ui; window.openSheet = openSheet; window.plotXY = id => { const [x, y] = pos(D.PLOT[id]), r = cv.getBoundingClientRect(); return [r.left + x * scale, r.top + (y - camY) * scale]; }; }
+  if (DEBUG) { window.E = E; window.D = D; window.ui = ui; window.openSheet = openSheet; window.setCam = y => { camY = y; clampCam(); }; window.plotXY = id => { const [x, y] = pos(D.PLOT[id]), r = cv.getBoundingClientRect(); return [r.left + x * scale, r.top + (y - camY) * scale]; }; }
   const ca = document.createElement('button'); ca.id = 'collectAll'; ca.textContent = 'اجمع الكل'; ca.hidden = true;
   Object.assign(ca.style, { position: 'absolute', top: '10px', insetInlineStart: '10px', zIndex: 2, padding: '8px 14px', borderRadius: '10px', background: 'linear-gradient(#7fcf83,#4f9d55)', color: '#0b210d', fontWeight: 800, border: '1px solid #9bdca0' });
   ca.onclick = () => { const n = E.collectAll(); if (n) toast('جمعت ' + fmtN(n)); }; $('#cityWrap').appendChild(ca);

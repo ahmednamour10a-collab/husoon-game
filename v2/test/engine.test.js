@@ -7,7 +7,7 @@ E.startBuild('farm1');E.finishFree('farm1');ok(E.lvOf('farm')==1,'farm built via
 // builder slots
 S.res.food=5e5;S.res.wood=5e5;S.res.stone=5e5;S.res.gold=5e5;
 S.b.castle.lv=3;E.startBuild('lumber1');E.startBuild('farm1');
-ok(!E.buildInfo('houses1').ok&&E.buildInfo('houses1').req.some(r=>!r.ok&&/عامل/.test(r.txt)),'3rd build blocked: only 2 builders at castle 1');
+ok(!E.buildInfo('farm2').ok&&E.buildInfo('farm2').req.some(r=>!r.ok&&/عامل/.test(r.txt)),'3rd build blocked: only 2 builders at castle 1');
 E.advance(10*60e3);S.b.castle.lv=1;
 // production cap 10h
 const f=S.b.farm1;E.collect('farm1');E.advance(20*3600e3);ok(Math.abs(f.store-E.capOf('farm1'))<1,'farm store capped at 10h output ('+Math.round(f.store)+')');
@@ -26,7 +26,7 @@ const f0=S.res.food;E.advance(3600e3);ok(f0-S.res.food>=E.upkeepPerHour()*0.9-E.
 S.res.food=0;S.b.farm1.lv=1;S.b.farm1.store=0;S.army={inf1:3000};E.advance(3600e3);ok(S.starving,'starving flag set when upkeep > food');
 S.army={};
 // hospital + wounded
-S.b.hospital={lv:1,store:0,up:null};S.army={inf1:12};S.camp.left=3;S.res.food=1e5;S.res.wood=1e5;
+S.b.hospital1={lv:1,store:0,up:null};S.army={inf1:12};S.camp.left=3;S.res.food=1e5;S.res.wood=1e5;
 S.camp.cleared=0;const m=E.march({inf1:12},1);ok(m.ok,'march accepted');E.advance(400e3);
 const rep=S.log[0];ok(S.marches.length==0||true,'march done');console.log('   wounded',JSON.stringify(S.wounded),'army',JSON.stringify(S.army),'cap',E.hospCap());
 ok(Object.values(S.wounded).reduce((a,b)=>a+b,0)<=E.hospCap(),'wounded never exceed hospital capacity');
