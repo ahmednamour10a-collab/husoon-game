@@ -111,6 +111,7 @@ const E = (() => {
     out.res = { food: Math.round(h), wood: Math.round(h) }; if (cl >= D.RES_UNLOCK.stone) out.res.stone = Math.round(h * .5); if (cl >= D.RES_UNLOCK.iron) out.res.iron = Math.round(h * .3); if (cl >= D.RES_UNLOCK.gold) out.res.gold = Math.round(h * .15);
     give(out.res); p.steel += rw.steel; p.shards += rw.shards;
     if (rw.medals && cur.id === 'research') { out.medals = rw.medals * Math.ceil(cl / 6); for (const id of Object.keys(H().own)) addMedals(id, out.medals); }
+    if (rw.box && cur.id === 'heroes') { out.hg = []; for (let k = 0; k < D.HG.eventPieces; k++) out.hg.push(hgDrop(D.HG.eventTier)); }
     if (rw.box) { out.box = grantGear(cur.box, D.EVT_BOX_LV); addDinar(D.DINAR_FREE.milestone6); }
     S.evt.wk = (S.evt.wk || 0) + 1; emit('evmile', { i, rw: out, ev: cur.id }); return out; }
   function evSettle() { const v = S.evt; if (v.day < 0) return; const done = v.pts >= evCap(); let res = null;
@@ -132,7 +133,9 @@ const E = (() => {
     return out; }
   function marketAccept(i) { const o = marketOffers()[i]; if (!o || o.taken || S.res[o.want] < o.wAmt) return false; S.res[o.want] -= o.wAmt; S.res[o.give] += o.gAmt;
     if (!S.mk || S.mk.day !== dayIdx()) S.mk = { day: dayIdx(), taken: [] }; S.mk.taken.push(i); return true; }
-  function evSync() {                                              // تدوير الأسبوع والحصار واليوم والحدث
+  function watchWarn() { if (lvOf('watch') >= 4 && !S.warned && castleLv() >= D.SHIELD_UNTIL_CASTLE && S.clock >= S.shieldUntil && S.nextRaid - S.clock <= D.WATCH_SOON && S.nextRaid > S.clock) { S.warned = true; emit('raidsoon', { inMs: S.nextRaid - S.clock }); } }
+  function evSync() {
+    watchWarn();                                              // تدوير الأسبوع والحصار واليوم والحدث
     const w = weekIdx(), v = S.ev, t = S.evt, inW = dayIdx() - w * D.EV_WEEK;
     if (t.day !== dayIdx()) { evSettle(); t.day = dayIdx(); t.pts = 0; t.got = 0; t.capRound = null; }
     if (v.week !== w) { if (v.week >= 0 && (t.wk || 0) >= 1) addDinar(D.DINAR_FREE.weekly); t.wk = 0; v.week = w; v.siege = null; v.sday = -1; }
@@ -241,7 +244,7 @@ const E = (() => {
     if (!pool.length) { p.shards += D.BOX_DUP_SHARDS; return { dup: true, shards: D.BOX_DUP_SHARDS }; }
     const [slot, type] = pool[Math.floor(Math.random() * pool.length)]; p.gear[gearKey(slot, type)] = { lv: startLv || 1 }; if (!p.eq[slot]) p.eq[slot] = type; return { slot, type, lv: startLv || 1 }; }
   function gearLoot(campLv) { const p = P(); p.wins++; const L = { steel: D.GEAR_DROP.steel(campLv), shards: D.GEAR_DROP.shards(campLv), box: p.wins % D.GEAR_DROP.boxEvery === 0 ? 1 : 0 };
-    p.steel += L.steel; p.shards += L.shards; p.boxes += L.box; return L; }
+    p.steel += L.steel; p.shards += L.shards; p.boxes += L.box; if (p.wins % D.HG.dropEvery === 0) L.hg = hgDrop(1); return L; }
   const acadLv = () => lvOf('academy');
   function techInfo(id) { const t = D.TECH[id], cur = techLv(id), to = cur + 1, info = { id, cur, to, req: [], ok: false, err: '', cost: null, secs: 0 };
     if (t.res && castleLv() < D.RES_UNLOCK[t.res]) { info.err = 'locked'; info.unlockAt = D.RES_UNLOCK[t.res]; return info; }
@@ -272,7 +275,16 @@ const E = (() => {
       if (k === 'loot' || k === 'saved') b[k] += v; else b[k][h.cls] = (b[k][h.cls] || 0) + v; }
     return b;
   }
-  const heroCapOf = ids => ids.reduce((a, id) => a + D.heroCap(heroLv(id)), 0);
+    /* ---------- عتاد الأبطال ---------- */
+  const HG = () => S.hgear || (S.hgear = { inv: {}, on: {} });
+  const hgPoints = id => Object.values(HG().on[id] || {}).reduce((a, b) => a + b, 0);
+  const hgColour = id => D.hgColour(hgPoints(id)), hgMult = id => D.HG.mult[hgColour(id)];
+  const hgAdd = (kind, tier, n) => { const k = kind + ':' + tier, v = HG().inv; v[k] = (v[k] || 0) + (n || 1); };
+  function hgEquip(id, kind, tier) { const g = HG(), o = g.on[id] || (g.on[id] = {}), k = kind + ':' + tier; if (!H().own[id] || !(g.inv[k] > 0) || tier <= (o[kind] || 0)) return false;
+    g.inv[k]--; if (!g.inv[k]) delete g.inv[k]; if (o[kind]) hgAdd(kind, o[kind]); o[kind] = tier; return true; }
+  function hgMerge(kind, tier) { const g = HG(), k = kind + ':' + tier; if (tier >= D.HG.maxTier || (g.inv[k] || 0) < D.HG.merge) return false; g.inv[k] -= D.HG.merge; if (!g.inv[k]) delete g.inv[k]; hgAdd(kind, tier + 1); return true; }
+  const hgDrop = tier => { const ks = D.HG.kinds, kind = ks[Math.floor(Math.random() * ks.length)].id; hgAdd(kind, tier); return { kind, tier }; };
+  const heroCapOf = ids => ids.reduce((a, id) => a + Math.round(D.heroCap(heroLv(id)) * hgMult(id)), 0);
   const capNow = ids => Math.round((D.marchCap(castleLv()) + heroCapOf(ids)) * (1 + techB('cap')));
   function heroUnlocks() {
     for (const h of D.HEROES) { const o = H().own[h.id]; if (o && o.early && !o.conv && castleLv() >= h.unlock) { o.conv = true; o.medals += D.DUP_MEDALS; emit('dup', { id: h.id, n: D.DUP_MEDALS }); } }
@@ -300,7 +312,7 @@ const E = (() => {
   function heroInfo(id) { const h = D.HERO[id], o = H().own[id];
     if (!o) return { id, locked: true, unlock: h.unlock };
     const cap = hallLv(), up = D.heroUpCost(o.lv), info = { id, lv: o.lv, medals: o.medals, up, stars: D.heroStars(o.lv), cap, squad: H().squad.includes(id), busy: busyHeroes().has(id),
-      skill: D.skillVal(h, o.lv), capBonus: D.heroCap(o.lv), lvBonus: D.heroLvBonus(o.lv) };
+      skill: D.skillVal(h, o.lv), capBonus: Math.round(D.heroCap(o.lv) * hgMult(id)), hgPts: hgPoints(id), hgCol: hgColour(id), hgMult: hgMult(id), hgOn: { ...(HG().on[id] || {}) }, lvBonus: D.heroLvBonus(o.lv) };
     info.ok = o.lv < cap && o.lv < D.MAXL && o.medals >= up; info.err = o.lv >= D.MAXL ? 'max' : o.lv >= cap ? 'hall' : o.medals < up ? 'medals' : '';
     return info; }
   function heroUp(id) { const i = heroInfo(id); if (!i.ok) return false; H().own[id].medals -= i.up; H().own[id].lv++; evPts('train', D.EV_PTS.hero); evScore('heroes', D.EVP.hero(i.lv + 1)); emit('heroup', { id, lv: i.lv + 1 }); return true; }
@@ -440,10 +452,13 @@ const E = (() => {
   function garrisonSet(key, n) { const G = S.garrison || (S.garrison = {}); n = Math.floor(n); if (!n) return false;
     if (n > 0) { n = Math.min(n, S.army[key] || 0, garCap() - garN()); if (n < 1) return false; S.army[key] -= n; if (S.army[key] <= 0) delete S.army[key]; G[key] = (G[key] || 0) + n; return true; }
     n = Math.min(-n, G[key] || 0); if (n < 1) return false; G[key] -= n; if (G[key] <= 0) delete G[key]; S.army[key] = (S.army[key] || 0) + n; return true; }
-  function watchInfo() { const wl = lvOf('watch'); if (wl < 1) return { lv: 0 };
-    const inf = { lv: wl, inMs: Math.max(0, Math.max(S.nextRaid, S.shieldUntil) - S.clock), shielded: S.clock < S.shieldUntil || castleLv() < D.SHIELD_UNTIL_CASTLE, power: D.raidPower(castleLv()) };
-    if (wl >= D.WATCH_COMP) inf.comp = { inf: .5, cav: .3, arc: .2 };            // تشكيل المغيرين الثابت في النسخة الحالية (مؤقت)
-    inf.def = defPower(); return inf; }
+  function watchInfo() { const wl = Math.min(5, lvOf('watch')); if (wl < 1) return { lv: 0 };
+    const rp = D.raidPower(castleLv()), def = defPower(), shielded = S.clock < S.shieldUntil || castleLv() < D.SHIELD_UNTIL_CASTLE, inf = { lv: wl, shielded, tiers: D.WATCH_TIERS.map((t, i) => ({ n: t[1], on: wl >= i + 1, at: i + 1 })) };
+    if (wl >= 1) inf.inMs = Math.max(0, Math.max(S.nextRaid, S.shieldUntil) - S.clock);
+    if (wl >= 2) inf.power = rp;
+    if (wl >= 3) { inf.def = def; inf.verdict = def >= rp * 1.5 ? 'hold' : def >= rp ? 'strain' : 'loss'; }
+    if (wl >= 5) inf.comp = { inf: .5, cav: .3, arc: .2 };                      // التشكيل الثابت في النسخة الحالية (مؤقت)
+    return inf; }
   /* ---------- السفينة ---------- */
   function shipInfo() { const sl = lvOf('ship'), d = dayIdx(), sh = S.ship || (S.ship = { day: -1, used: 0 }); if (sh.day !== d) { sh.day = d; sh.used = 0; }
     const cap = D.SHIP.cap * sl, prices = {}; for (const r of Object.keys(D.SHIP.base)) prices[r] = D.shipPrice(r, d);
@@ -455,6 +470,7 @@ const E = (() => {
   /* ---------- الغارات (قرار 14) ---------- */
   function raidCheck() {
     if (castleLv() < D.SHIELD_UNTIL_CASTLE || S.clock < S.nextRaid || S.clock < S.shieldUntil) return;
+    S.warned = false;
     const [a, b] = D.RAID_EVERY; S.nextRaid = S.clock + a + (b - a) * ((S.clock / 977) % 1);   // موعد التالية (حتمي)
     const rp = D.raidPower(castleLv()), traps = S.traps || 0, def = defPower();
     const frac = clamp(1 - def / rp, .2, 1), prot = protectShare(), lost = {};
@@ -503,6 +519,7 @@ const E = (() => {
     return { loaded, away };
   }
   function migrate() {
+    if (!S.hgear) S.hgear = { inv: {}, on: {} };
     if (!S.evt) S.evt = { day: -1, pts: 0, got: 0, capRound: null, wk: 0, last: null }; if (!S.mk) S.mk = { day: -1, taken: [] };
     if (!S.prince) S.prince = { xp: 0, steel: 0, shards: 0, boxes: 0, gear: {}, eq: {}, wins: 0 };
     if (S.v < 2) { const nb = {}; for (const [id, b] of Object.entries(S.b)) { if (/^(houses|mint)/.test(id)) continue; nb[id === 'hospital' ? 'hospital1' : id] = b; } S.b = nb; S.v = 2; }
@@ -516,6 +533,6 @@ const E = (() => {
     can, buildInfo, startBuild, finishFree, freeFinishInfo, collect, collectAll, trainInfo, train, healInfo, heal, convert,
     heroInfo, drawInfo, draw, heroUp, squadToggle, heroBonus, heroCapOf, freeSquad, slots, hallLv, heroUnlocks, addMedals,
     techInfo, techStart, techLv, techB, acadLv, capNow,
-    evInfo, evScore, evRank, evCur, grantGear, marketOffers, marketAccept, princeLv, gearB, gearInfo, gearUp, gearCap, equip, openBox, addXp, slotOpen, gearKey, trapInfo, trapBuy, garrisonSet, garCap, garN, trapCap, defParts, defPower, watchInfo, shipInfo, shipTrade, tentSpeed, out2Of, sumLv, simulate, campInfo, cityInfo, cityBonus, cityForecast, evInfo, evPts, alJoin, alCreate, alLeave, alHelp, alInfo, shopBuy, shopEquip, shopPrice, shopDay, eqItem, addDinar, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
+    hgEquip, hgMerge, hgPoints, hgColour, hgMult, hgAdd, HG, evInfo, evScore, evRank, evCur, grantGear, marketOffers, marketAccept, princeLv, gearB, gearInfo, gearUp, gearCap, equip, openBox, addXp, slotOpen, gearKey, trapInfo, trapBuy, garrisonSet, garCap, garN, trapCap, defParts, defPower, watchInfo, shipInfo, shipTrade, tentSpeed, out2Of, sumLv, simulate, campInfo, cityInfo, cityBonus, cityForecast, evInfo, evPts, alJoin, alCreate, alLeave, alHelp, alInfo, shopBuy, shopEquip, shopPrice, shopDay, eqItem, addDinar, marchCheck, march, marchSecs, troopsAll, setSpeed: v => speed = v, get speed() { return speed; } };
   return api;
 })();

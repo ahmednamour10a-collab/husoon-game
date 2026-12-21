@@ -375,9 +375,14 @@ function gateCard(lv) { const S = E.S, G = S.garrison || {}, cap = E.garCap(), p
   for (const k of Object.keys(S.army)) h += `<div class="row"><span>${uName(k)} <span class="mut">${S.army[k]}</span></span><span><button class="btn sm" data-a="gar" data-k="${k}" data-n="10">+١٠</button></span></div>`;
   for (const k of Object.keys(G)) h += `<div class="row"><span>${uName(k)} مرابط</span><span><b>${G[k]}</b> <button class="btn sm alt" data-a="gar" data-k="${k}" data-n="-10">−١٠</button></span></div>`;
   h += `</div><div class="card"><h3>التعزيزات</h3><div class="row"><span class="k">خانات تعزيز التحالف</span><b>${D.reinfSlots(lv)}</b></div><div class="row"><span class="k">قوتها الآن</span><b>${Math.round(parts.reinf)}</b></div>${S.al ? '' : '<p>تعمل عند الانضمام إلى تحالف.</p>'}</div>`; return h; }
-function watchCard() { const w = E.watchInfo(); if (!w.lv) return ''; let h = `<div class="card"><h3>المراقبة</h3>`;
-  h += w.shielded ? `<p>أنت تحت الحماية الآن، لا غارة قريبة.</p>` : `<div class="row"><span class="k">الغارة القادمة بعد</span><b>${fmtT(w.inMs / 1000)}</b></div><div class="row"><span class="k">قوة المغيرين</span><b>${Math.round(w.power)}</b></div><div class="row"><span class="k">دفاعك الآن</span><b>${Math.round(w.def)}</b></div>`;
-  h += w.comp ? `<div class="row"><span class="k">التشكيل</span><b>${Object.entries(w.comp).map(([k, v]) => uName(k) + ' ' + Math.round(v * 100) + '%').join('، ')}</b></div>` : `<p>مستوى ${D.WATCH_COMP} يكشف تشكيل المغيرين.</p>`; return h + '</div>'; }
+function watchCard() { const w = E.watchInfo(); if (!w.lv) return ''; const V = { hold: ['تصمد بسهولة', 'good'], strain: ['تصمد بصعوبة', ''], loss: ['ستخسر موارد', 'bad'] };
+  let h = `<div class="card"><h3>المراقبة · مستوى ${w.lv} من ٥</h3>`;
+  h += w.shielded ? `<p>أنت تحت الحماية الآن، لا غارة قريبة.</p>` : `<div class="row"><span class="k">الغارة القادمة بعد</span><b>${fmtT(w.inMs / 1000)}</b></div>`;
+  if (w.power) h += `<div class="row"><span class="k">قوة المغيرين</span><b>${Math.round(w.power)}</b></div>`;
+  if (w.verdict) h += `<div class="row"><span class="k">دفاعك ${Math.round(w.def)}</span><span class="pill ${V[w.verdict][1]}">${V[w.verdict][0]}</span></div>`;
+  if (w.comp) h += `<div class="row"><span class="k">التشكيل</span><b>${Object.entries(w.comp).map(([k, v]) => uName(k) + ' ' + Math.round(v * 100) + '%').join('، ')}</b></div>`;
+  h += w.tiers.map(t => `<div class="row"><span class="k">${t.on ? '✓' : '🔒'} مستوى ${t.at}: ${t.n}</span></div>`).join('');
+  return h + '<p class="mut">الكشف عن المدن الأخرى ينتظر خريطة العالم.</p></div>'; }
 function shipCard() { const i = E.shipInfo(); if (!i.lv) return ''; const open = Object.keys(i.prices).filter(r => E.castleLv() >= D.RES_UNLOCK[r]), n = ui.st.shipN || 1000;
   let h = `<div class="card"><h3>التجارة اليومية</h3><div class="row"><span class="k">المتبقي اليوم</span><b>${ltr(fmtN(i.left) + ' / ' + fmtN(i.cap))}</b></div><div class="row"><span class="k">الكمية</span><b>${fmtN(n)} <button class="btn sm alt" data-a="shipn" data-d="-500">−</button> <button class="btn sm alt" data-a="shipn" data-d="500">+</button></b></div>`;
   for (const r of open) h += `<div class="row"><span class="k">${ico(r)} ${D.RN[r]} · ${ltr((i.prices[r] * 100).toFixed(1))} ذهب/١٠٠</span><span><button class="btn sm green" data-a="ship" data-r="${r}" data-m="sell">بِع</button> <button class="btn sm" data-a="ship" data-r="${r}" data-m="buy">اشترِ</button></span></div>`;
@@ -504,17 +509,25 @@ function techCards(lv) {
       else h += costHtml(i.cost, true) + `<div class="row"><span class="k">الزمن</span><b>${fmtT(i.secs)}</b></div>${reqHtml(i.req)}<button class="btn sm" data-a="tech" data-id="${T.id}" ${i.ok ? '' : 'disabled'}>ابدأ البحث</button>`;
       h += `</div>`; } }
   return h; }
+function heroGear(id, hi) { const inv = E.HG().inv, col = D.GCOL[hi.hgCol];
+  let h = `<div class="row"><span class="k">عتاد القائد · <b style="color:${col.c}">${col.n}</b> · ${hi.hgPts}/20</span><b>×${hi.hgMult}</b></div><div class="gear4">`;
+  for (const k of D.HG.kinds) { const t = hi.hgOn[k.id] || 0, best = []; for (let i = D.HG.maxTier; i > t; i--) if (inv[k.id + ':' + i]) { best.push(i); break; }
+    h += `<div class="gp"><span>${k.ic} ${k.n}</span><b style="color:${t ? D.gearCol(t * 20).c : 'var(--mut)'}">${t || '—'}</b>${best.length ? `<button class="btn sm alt" data-a="hge" data-id="${id}" data-k="${k.id}" data-t="${best[0]}">البس ${best[0]}</button>` : ''}</div>`; }
+  h += '</div>'; const mg = D.HG.kinds.flatMap(k => [1, 2, 3, 4].filter(t => (inv[k.id + ':' + t] || 0) >= D.HG.merge).map(t => [k, t]));
+  if (mg.length) h += mg.map(([k, t]) => `<button class="btn sm" data-a="hgm" data-k="${k.id}" data-t="${t}">ادمج ٣ ${k.n} (${t}) ← ${t + 1}</button>`).join(' ');
+  return h; }
 function heroCard(h) {
   const hi = E.heroInfo(h.id), U = D.U[h.cls];
   if (hi.locked) return `<div class="card hero lock"><div class="av">🔒</div><div class="hb"><h3>${h.n}</h3><p class="mut">${h.t}</p><p>يُفتح عند القلعة مستوى <b>${h.unlock}</b> · ${U.n}</p></div></div>`;
   const stars = '★'.repeat(hi.stars) + '☆'.repeat(5 - hi.stars), pct = Math.min(100, hi.medals / hi.up * 100);
   const errs = { hall: 'ارفع دار الأبطال (المستوى ' + hi.cap + ')', medals: 'تحتاج ' + (hi.up - hi.medals) + ' ميدالية', max: 'بلغ الحدّ الأقصى' };
-  return `<div class="card hero ${hi.squad ? 'inSq' : ''}"><div class="av"${E.eqItem('frame') ? ` style="box-shadow:0 0 0 3px ${E.eqItem('frame').color}"` : ''}>${ART.has('heroes/thumb_'+h.id+'.png') ? `<img src="assets/heroes/thumb_${h.id}.png" alt="">` : U.ic}</div><div class="hb"><h3>${h.n} <span class="stars">${stars}</span></h3><p class="mut">${h.t}</p>
+  return `<div class="card hero c${hi.hgCol} ${hi.squad ? 'inSq' : ''}"><div class="av"${E.eqItem('frame') ? ` style="box-shadow:0 0 0 3px ${E.eqItem('frame').color}"` : ''}>${ART.has('heroes/thumb_'+h.id+'.png') ? `<img src="assets/heroes/thumb_${h.id}.png" alt="">` : U.ic}</div><div class="hb"><h3>${h.n} <span class="stars">${stars}</span></h3><p class="mut">${h.t}</p>
     <div class="row"><span class="k">${U.n} · مستوى</span><b>${hi.lv}</b></div>
     <div class="row"><span class="k">المهارة: ${h.sk.n}</span><b>${ltr('+' + Math.round(hi.skill * 100) + '%')} ${D.SKILL_TXT[h.sk.k]}</b></div>
     <div class="row"><span class="k">لجنود فئته (مستوى)</span><b>${ltr('+' + (hi.lvBonus * 100).toFixed(1) + '%')}</b></div>
     <div class="row"><span class="k">سعة إضافية للجيش</span><b>${ltr('+' + hi.capBonus)}</b></div>
     <div class="row"><span class="k">ميداليات البطل</span><b>${ltr(hi.medals + ' / ' + hi.up)}</b></div><div class="bar2"><i style="width:${pct}%"></i></div>
+    ${heroGear(h.id, hi)}
     <div class="btns"><button class="btn sm" data-a="hup" data-id="${h.id}" ${hi.ok ? '' : 'disabled'}>${hi.ok ? 'ارتقِ إلى ' + (hi.lv + 1) : errs[hi.err]}</button>
     <button class="btn alt sm" data-a="hsq" data-id="${h.id}" ${hi.busy ? 'disabled' : ''}>${hi.squad ? 'أخرجه من الفرقة' : 'ضمّه للفرقة'}</button></div></div></div>`;
 }
@@ -553,6 +566,8 @@ $('#sheetBody').addEventListener('click', e => {
   else if (a === 'pequip') E.equip(d.s, d.t);
   else if (a === 'pup') { if (E.gearUp(d.s, d.t)) toast('رُفع العتاد'); }
   else if (a === 'pbox') { const r = E.openBox(); if (r) toast(r.dup ? 'عتاد مكرر: ' + r.shards + ' شظايا' : 'حصلت على ' + D.GEAR_TYPES[r.type] + ' (' + D.SLOTS.find(x => x.id === r.slot).n + ')'); }
+  else if (a === 'hge') { if (E.hgEquip(d.id, d.k, +d.t)) toast('لُبس العتاد'); }
+  else if (a === 'hgm') { if (E.hgMerge(d.k, +d.t)) toast('دُمجت القطع'); }
   else if (a === 'moffer') { if (E.marketAccept(+d.i)) toast('تمت الصفقة'); }
   else if (a === 'trap') { if (E.trapBuy(+d.n)) toast('نُصبت الفخاخ'); }
   else if (a === 'gar') E.garrisonSet(d.k, +d.n);
@@ -614,6 +629,7 @@ function boot() {
     else if (t === 'hero') toast('انضمّ القائد ' + D.HERO[d.id].n);
     else if (t === 'heroup') toast(D.HERO[d.id].n + ' ارتقى إلى ' + d.lv);
     else if (t === 'techdone') toast('اكتمل البحث: ' + D.TECH[d.id].n + ' · ' + d.lv);
+    else if (t === 'raidsoon') toast('تنبيه المراقبة: غارة قادمة خلال نصف ساعة');
     else if (t === 'evmile') toast('وصلت مكافأة الحدث ' + (d.i + 1) + ' من ' + D.EVT_TIERS.length + (d.rw.box ? ' · صندوق عتاد' : ''));
     else if (t === 'althrone') toast(d.short ? 'لم تبلغ نقاط العرش هذا الأسبوع' : 'العرش: مرتبة تحالفك ' + d.rank + ' وجائزتك وصلت');
     else if (t === 'obj') toast('أنجزت المهمة: ' + D.OBJ[d].t);
