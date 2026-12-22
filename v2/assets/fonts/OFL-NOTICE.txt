@@ -1,0 +1,14 @@
+Fonts shipped with the game (self-hosted, no network request at run time):
+
+1) Cairo (Arabic subset, variable, woff2) — https://fonts.google.com/specimen/Cairo
+   Copyright 2019 The Cairo Project Authors. SIL Open Font License, Version 1.1.
+   Used for body text, weights 400-700. File: Cairo-arabic.woff2
+
+2) Reem Kufi (Arabic subset, variable, woff2) — https://fonts.google.com/specimen/Reem+Kufi
+   Copyright 2015 The Reem Kufi Project Authors. SIL Open Font License, Version 1.1.
+   Used for headings. File: ReemKufi-arabic.woff2
+
+Both files are the unmodified Arabic subsets Google Fonts serves. They contain Arabic letters and
+Arabic-Indic digits only, so Latin digits and symbols (1.6K, +574, /) come from the next font in the stack.
+Full licence text: https://openfontlicense.org/open-font-license-official-text/
+Commercial use is allowed; this notice stays with the fonts as the OFL requires.
