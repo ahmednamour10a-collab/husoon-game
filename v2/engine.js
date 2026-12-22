@@ -271,7 +271,7 @@ const E = (() => {
     for (const id of ids) { const h = D.HERO[id], lv = heroLv(id); if (!h || !lv) continue;
       const lvb = D.heroLvBonus(lv) * (1 + gearB('heroes'));
       for (const k of ['atk', 'def', 'hp']) b[k][h.cls] = (b[k][h.cls] || 0) + lvb;
-      const v = D.skillVal(h, lv), k = h.sk.k;
+      const v = D.skillVal(h), k = h.sk.k;
       if (k === 'loot' || k === 'saved') b[k] += v; else b[k][h.cls] = (b[k][h.cls] || 0) + v; }
     return b;
   }
@@ -330,8 +330,8 @@ const E = (() => {
 
   function heroInfo(id) { const h = D.HERO[id], o = H().own[id];
     if (!o) return { id, locked: true, unlock: h.unlock };
-    const cap = hallLv(), up = D.heroUpCost(o.lv), info = { id, lv: o.lv, medals: o.medals, up, stars: D.heroStars(o.lv), cap, squad: H().squad.includes(id), busy: busyHeroes().has(id),
-      skill: D.skillVal(h, o.lv), capBonus: Math.round(D.heroCap(o.lv) * hgMult(id)), hgPts: hgPoints(id), hgCol: hgColour(id), hgMult: hgMult(id), hgOn: { ...(HG().on[id] || {}) }, lvBonus: D.heroLvBonus(o.lv) };
+    const cap = hallLv(), up = D.heroUpCost(o.lv), info = { id, lv: o.lv, medals: o.medals, up, stars: D.heroStars(h), cap, squad: H().squad.includes(id), busy: busyHeroes().has(id),
+      skill: D.skillVal(h), capBonus: Math.round(D.heroCap(o.lv) * hgMult(id)), hgPts: hgPoints(id), hgCol: hgColour(id), hgMult: hgMult(id), hgOn: { ...(HG().on[id] || {}) }, lvBonus: D.heroLvBonus(o.lv) };
     info.ok = o.lv < cap && o.lv < D.MAXL && o.medals >= up; info.err = o.lv >= D.MAXL ? 'max' : o.lv >= cap ? 'hall' : o.medals < up ? 'medals' : '';
     return info; }
   function heroUp(id) { const i = heroInfo(id); if (!i.ok) return false; H().own[id].medals -= i.up; H().own[id].lv++; evPts('train', D.EV_PTS.hero); evScore('heroes', D.EVP.hero(i.lv + 1)); emit('heroup', { id, lv: i.lv + 1 }); return true; }
@@ -545,6 +545,7 @@ const E = (() => {
     if (S.v < 2) { const nb = {}; for (const [id, b] of Object.entries(S.b)) { if (/^(houses|mint)/.test(id)) continue; nb[id === 'hospital' ? 'hospital1' : id] = b; } S.b = nb; S.v = 2; }
     if (S.res.iron === undefined) S.res.iron = 0; if (S.traps === undefined) S.traps = 0; if (!S.garrison) S.garrison = {}; if (!S.ship) S.ship = { day: -1, used: 0 };
     for (const id of Object.keys(S.b)) if (!D.PLOT[id]) delete S.b[id];
+    S.heroes.squad = S.heroes.squad.filter(id => D.HEROES.some(h => h.id === id));   // أبطال خارج قائمة الإطلاق يبقون بياناتٍ فقط
   }
   function reset() { S = fresh(); heroUnlocks(); save(); }
 
