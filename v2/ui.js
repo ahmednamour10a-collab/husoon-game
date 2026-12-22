@@ -15,6 +15,8 @@ function fmtT(s) { s = Math.max(0, Math.ceil(s)); if (s < 60) return s + 'ث'; i
 const ltr = t => `<bdi dir="ltr">${t}</bdi>`;
 const ico = r => `<svg><use href="#i-${r}"/></svg>`;
 const costHtml = (c, have) => `<div class="costs">${Object.entries(c).map(([r, v]) => `<span class="cost ${have && E.S.res[r] < v ? 'no' : ''}">${ico(r)}${fmtN(v)}</span>`).join('')}</div>`;
+/* شارة الفئة: صورة إن وُجدت، وإلا الرمز النصّي */
+const uIc = c => ART.has(`ui/unit_${c}.png`) ? `<img class="uic" src="assets/ui/unit_${c}.png" alt="">` : D.U[c].ic;
 const uName = k => { const { u, t } = D.parse(k); return D.U[u].n + ' م' + t; };
 const bName = id => D.B[D.PLOT[id].type].n;
 
@@ -87,6 +89,7 @@ const ART = (() => {
   const waiting = path => !off && files.has(path) && !(imgs[path] && imgs[path].bad) && !get(path);
   /* صورة واحدة لكل مبنى من المستوى ١ إلى ٣٠ (قاعدة الشكل الثابت): city/bld_<النوع>.png */
   function building(type) { return get(`city/bld_${type}.png`); }
+  const ground = name => get(`city/ground_${name}.png`);
   /* قاعدة موحّدة لكل المباني: نقيس المستطيل المعتم للصورة كما هي (بلا قص ولا حشو في الملف)، ونضعه بحيث
      منتصف قاعدته عند ركن القطعة الأمامي، وعرضه = ART_W[النوع] × مقياس القطعة. الهوامش الشفافة غير المتساوية لا تؤثر. */
   const ART_W = { castle: 442, gate: 500, arrow: 185, farm: 401, watch: 240 };   /* عرض المستطيل المعتم بوحدات 512 القديمة؛ الافتراضي 384 */
@@ -110,7 +113,7 @@ const ART = (() => {
       const sx = z.x * iw, sy = z.y * ih, sw = z.w * iw, sh = z.h * ih, ax = (z.x + z.w * z.ax) * iw, ay = (z.y + z.h * z.ay) * ih;
       g.drawImage(im, sx, sy, sw, sh, ox + ax * s - (ax - sx) * s * z.k, oy + ay * s - (ay - sy) * s * z.k, sw * s * z.k, sh * s * z.k); }
     return true; }
-  return { get, building, waiting: type => waiting(`city/bld_${type}.png`), onLoad: f => { onArt = f; }, drawSprite, has: p => !off && files.has(p), SP, FOOT, WORLD_W };
+  return { get, building, ground, waiting: type => waiting(`city/bld_${type}.png`), onLoad: f => { onArt = f; }, drawSprite, has: p => !off && files.has(p), SP, FOOT, WORLD_W };
 })();
 
 const LOOK = () => 1;   /* شكل واحد للمبنى من المستوى ١ إلى ٣٠: لا فن يتغير مع المستوى */
@@ -185,21 +188,24 @@ function buildGround() {
   const K = 1.5, c = document.createElement('canvas'); c.width = WW * K; c.height = WH * K; const k = c.getContext('2d'); k.scale(K, K);
   let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const kp = (pts, fill, stroke, lw) => { k.beginPath(); pts.forEach((p, i) => i ? k.lineTo(p[0], p[1]) : k.moveTo(p[0], p[1])); k.closePath(); if (fill) { k.fillStyle = fill; k.fill(); } if (stroke) { k.strokeStyle = stroke; k.lineWidth = lw || 2; k.stroke(); } };
-  /* الرمل #B5A375 بحبيبات خفيفة */
-  k.fillStyle = '#B5A375'; k.fillRect(0, 0, WW, WH);
-  for (let i = 0; i < 5200; i++) { const x = rnd() * WW, y = rnd() * WH, r = 1.2 + rnd() * 3.2; k.fillStyle = rnd() < .5 ? 'rgba(207,190,142,.30)' : 'rgba(132,114,78,.20)'; k.beginPath(); k.ellipse(x, y, r * 1.8, r, 0, 0, 7); k.fill(); }
+  /* خامة مرسومة مبلَّطة، مضغوطة رأسياً لتبدو مستلقية على الأرض؛ null إن لم تصل الصورة فيبقى رسم الكود */
+  const tex = (name, sx, sy) => { const im = ART.ground(name); if (!im) return null; const p = k.createPattern(im, 'repeat'); p.setTransform(new DOMMatrix([sx, 0, 0, sy, 0, 0])); return p; };
+  const sand = tex('sand', .62, .44), paving = tex('paving', .5, .36), water = tex('water', .5, .34);
+  /* الرمل: الخامة، وإلا #B5A375 بحبيبات خفيفة */
+  k.fillStyle = sand || '#B5A375'; k.fillRect(0, 0, WW, WH);
+  for (let i = 0; i < 5200; i++) { const x = rnd() * WW, y = rnd() * WH, r = 1.2 + rnd() * 3.2; const c = rnd() < .5 ? 'rgba(207,190,142,.30)' : 'rgba(132,114,78,.20)'; if (sand) continue; k.fillStyle = c; k.beginPath(); k.ellipse(x, y, r * 1.8, r, 0, 0, 7); k.fill(); }
   /* الجرف والشلال في الأعلى */
   kp([[0, 0], [1000, 0], [1000, 150], [900, 190], [600, 175], [330, 130], [140, 190], [0, 280]], '#8a7455');
   for (let i = 0; i < 26; i++) { const x = rnd() * 1000, y = 20 + rnd() * 140; k.strokeStyle = rnd() < .5 ? 'rgba(60,44,28,.35)' : 'rgba(214,190,140,.25)'; k.lineWidth = 3 + rnd() * 5; k.beginPath(); k.moveTo(x, y); k.lineTo(x + 40 + rnd() * 60, y + (rnd() - .5) * 8); k.stroke(); }
   k.fillStyle = '#cfe4ea'; k.fillRect(880, 0, 46, 190); k.fillStyle = '#9fc6d4'; k.fillRect(892, 0, 12, 190);
   /* النهر */
   const river = () => { k.beginPath(); k.moveTo(1010, 170); k.bezierCurveTo(900, 500, 930, 900, 830, 1250); k.bezierCurveTo(760, 1500, 700, 1650, 560, 1780); k.bezierCurveTo(420, 1880, 200, 1830, -20, 1860); };
-  k.lineCap = 'round'; river(); k.strokeStyle = '#9c8a62'; k.lineWidth = 150; k.stroke(); river(); k.strokeStyle = '#4f8199'; k.lineWidth = 112; k.stroke(); river(); k.strokeStyle = '#6fa3b9'; k.lineWidth = 78; k.stroke(); river(); k.strokeStyle = 'rgba(235,245,248,.35)'; k.lineWidth = 4; k.setLineDash([26, 40]); k.stroke(); k.setLineDash([]);
+  k.lineCap = 'round'; river(); k.strokeStyle = '#9c8a62'; k.lineWidth = 150; k.stroke(); river(); k.strokeStyle = water || '#4f8199'; k.lineWidth = 112; k.stroke(); if (!water) { river(); k.strokeStyle = '#6fa3b9'; k.lineWidth = 78; k.stroke(); river(); k.strokeStyle = 'rgba(235,245,248,.35)'; k.lineWidth = 4; k.setLineDash([26, 40]); k.stroke(); k.setLineDash([]); }
   /* الشرفات: وجه علوي مرصوف + جدار استنادي بدرزات + حافة */
   const slab = (pts, h, top, face) => { const n = pts.length;
     k.beginPath(); pts.forEach((p, i) => i ? k.lineTo(p[0], p[1] + h) : k.moveTo(p[0], p[1] + h)); for (let i = n - 1; i >= 0; i--) k.lineTo(pts[i][0], pts[i][1]); k.closePath(); k.fillStyle = face; k.fill();
-    kp(pts, top); k.save(); k.beginPath(); pts.forEach((p, i) => i ? k.lineTo(p[0], p[1]) : k.moveTo(p[0], p[1])); k.closePath(); k.clip();
-    k.strokeStyle = 'rgba(110,92,60,.16)'; k.lineWidth = 1.5; for (let y = pts[0][1]; y < pts[2][1] + 60; y += 34) { k.beginPath(); k.moveTo(0, y); k.lineTo(1000, y + 14); k.stroke(); } for (let x = 0; x < 1000; x += 68) { k.beginPath(); k.moveTo(x, pts[0][1] - 20); k.lineTo(x - 40, pts[2][1] + 60); k.stroke(); } k.restore();
+    kp(pts, paving || top); k.save(); k.beginPath(); pts.forEach((p, i) => i ? k.lineTo(p[0], p[1]) : k.moveTo(p[0], p[1])); k.closePath(); k.clip();
+    if (!paving) { k.strokeStyle = 'rgba(110,92,60,.16)'; k.lineWidth = 1.5; for (let y = pts[0][1]; y < pts[2][1] + 60; y += 34) { k.beginPath(); k.moveTo(0, y); k.lineTo(1000, y + 14); k.stroke(); } for (let x = 0; x < 1000; x += 68) { k.beginPath(); k.moveTo(x, pts[0][1] - 20); k.lineTo(x - 40, pts[2][1] + 60); k.stroke(); } } k.restore();
     k.strokeStyle = 'rgba(60,45,28,.35)'; k.lineWidth = 2; for (let x = pts[0][0] + 20; x < pts[1][0]; x += 52) { const f = (x - pts[0][0]) / (pts[1][0] - pts[0][0]); const y = pts[3][1] + (pts[2][1] - pts[3][1]) * f; k.beginPath(); k.moveTo(x, pts[3][1] + (pts[2][1] - pts[3][1]) * f + 4); k.lineTo(x, pts[3][1] + (pts[2][1] - pts[3][1]) * f + h - 3); k.stroke(); }
     k.beginPath(); k.moveTo(pts[3][0], pts[3][1]); k.lineTo(pts[2][0], pts[2][1]); k.strokeStyle = '#F0E4C6'; k.lineWidth = 5; k.stroke(); };
   const T1 = [[40, 230], [760, 200], [800, 640], [40, 690]], T2 = [[30, 720], [800, 690], [790, 1230], [30, 1250]], T3 = [[20, 1280], [760, 1260], [690, 1700], [20, 1720]];
@@ -443,7 +449,7 @@ function shipCard() { const i = E.shipInfo(); if (!i.lv) return ''; const open =
   return h + `<p>الأسعار تتغير كل يوم. الشراء أغلى ٢٥٪ من البيع.</p></div>`; }
 function trainCard(bt, bl) {
   const S = E.S, u = D.B[bt].unit, U = D.U[u], cur = S.train[bt]; let tier = ui.st.tier[bt] || 1; if (bl < D.TIER_NEED[tier]) tier = 1;
-  let h = `<div class="card"><h3>تدريب ${U.n}</h3>`;
+  let h = `<div class="card"><h3>${uIc(u)} تدريب ${U.n}</h3>`;
   h += `<div class="tabs">${[1, 2, 3, 4, 5].map(t => `<button class="${t === tier ? 'on' : ''}" ${bl < D.TIER_NEED[t] ? 'style="opacity:.35"' : ''} data-a="tier" data-bt="${bt}" data-t="${t}">م${t}</button>`).join('')}</div>`;
   const st = D.stat(u, tier), inf = E.trainInfo(u, tier);
   h += `<div class="row"><span class="k">هجوم / دفاع / صحة</span><b>${ltr(Math.round(st.atk) + ' / ' + Math.round(st.def) + ' / ' + Math.round(st.hp))}</b></div><div class="row"><span class="k">المدى · السرعة · القوة</span><b>${ltr(st.rng + ' · ' + st.spd + ' · ' + st.pow.toFixed(1))}</b></div>`;
@@ -476,9 +482,9 @@ function armySheet() { const S = E.S; $('#sheetTitle').textContent = 'الجيش
   h += `<div class="card"><div class="row"><span class="k">قوة الجيش في المدينة</span><span class="bigNum">${fmtN(pw)}</span></div><div class="row"><span class="k">السكن</span><b>${ltr(E.popNow() + ' / ' + E.popCap())}</b></div><div class="bar2"><i style="width:${Math.min(100, E.popNow() / E.popCap() * 100)}%"></i></div>
     <div class="row"><span class="k">${ico('food')} إطعام الجيش</span><b style="color:${S.starving ? 'var(--red)' : 'inherit'}">${up.toFixed(1)}/س</b></div>${S.starving ? `<div class="req no">✗ الطعام نفد: القوة ×${D.STARVE}. الجنود لا يموتون.</div>` : ''}
     <div class="row"><span class="k">سعة الجيش في الغزو</span><b>${E.capNow(E.S.heroes.squad)}</b></div></div>`;
-  h += `<div class="card"><h3>القادة</h3>${S.heroes.squad.length ? S.heroes.squad.map(id => { const hi = E.heroInfo(id); return `<div class="row"><span>${D.U[D.HERO[id].cls].ic} ${D.HERO[id].n} <span class="mut">م${hi.lv}</span></span><b>${hi.busy ? 'في غزوة' : 'جاهز'}</b></div>`; }).join('') : '<p>لا قادة في الفرقة.</p>'}<button class="btn alt" data-a="heroes">إدارة القادة</button></div>`;
+  h += `<div class="card"><h3>القادة</h3>${S.heroes.squad.length ? S.heroes.squad.map(id => { const hi = E.heroInfo(id); return `<div class="row"><span>${uIc(D.HERO[id].cls)} ${D.HERO[id].n} <span class="mut">م${hi.lv}</span></span><b>${hi.busy ? 'في غزوة' : 'جاهز'}</b></div>`; }).join('') : '<p>لا قادة في الفرقة.</p>'}<button class="btn alt" data-a="heroes">إدارة القادة</button></div>`;
   h += `<div class="card"><h3>الجنود الجاهزون</h3>`; const ks = Object.keys(S.army).sort();
-  h += ks.length ? ks.map(k => { const { u, t } = D.parse(k); return `<div class="row"><span>${D.U[u].n} م${t}</span><b>${S.army[k]} <span class="mut">· قوة ${Math.round(S.army[k] * D.stat(u, t).pow)}</span></b></div>`; }).join('') : `<p>لا جنود. ابنِ ثكنة وادرّب مشاة من لوحها.</p>`; h += `</div>`;
+  h += ks.length ? ks.map(k => { const { u, t } = D.parse(k); return `<div class="row"><span>${uIc(u)} ${D.U[u].n} م${t}</span><b>${S.army[k]} <span class="mut">· قوة ${Math.round(S.army[k] * D.stat(u, t).pow)}</span></b></div>`; }).join('') : `<p>لا جنود. ابنِ ثكنة وادرّب مشاة من لوحها.</p>`; h += `</div>`;
   const tr = Object.entries(S.train); if (tr.length) h += `<div class="card"><h3>قيد التدريب</h3>${tr.map(([bt, t]) => `<div class="row"><span>${t.n} ${uName(t.key)}</span><b>${fmtT((t.end - S.clock) / 1000)}</b></div>`).join('')}</div>`;
   if (Object.keys(S.wounded).length || S.heal) h += `<div class="card"><h3>الجرحى</h3>${Object.entries(S.wounded).map(([k, n]) => `<div class="row"><span>${uName(k)}</span><b>${n}</b></div>`).join('')}${S.heal ? `<div class="row"><span class="k">قيد العلاج</span><b>${fmtT((S.heal.end - S.clock) / 1000)}</b></div>` : ''}<button class="btn alt" data-open="hospital">افتح المستشفى</button></div>`;
   return h; }
@@ -541,7 +547,7 @@ function prepView(P) { const S = E.S, c = E.campInfo(P.lv), keys = Object.keys(S
     const foes = new Set(Object.keys(c.comp).map(k => D.parse(k).u)), tips = []; for (const my of D.UTYPES) for (const f of foes) { const r = unitRelation(my, f); if (r) tips.push(r); }
     if (tips.length) h += `<p>تلميحات: ${[...new Set(tips)].join('، ')}.</p>`; }
   else h += `<button class="btn alt" data-a="scout" data-lv="${P.lv}">اكشف المعسكر (مجاني)</button>`; h += `</div>`;
-  h += `<div class="card"><h3>القادة المرافقون</h3>${fs.length ? fs.map(id => `<div class="row"><span>${D.U[D.HERO[id].cls].ic} ${D.HERO[id].n}</span><b>م${E.heroInfo(id).lv}</b></div>`).join('') + '<p class="mut">يزيدون السعة ويقوّون جنود فئاتهم، وينالون ميداليات عند الفوز.</p>' : '<p>لا قائد متاح. القادة في الفرقة يرافقون الغزوة تلقائياً.</p>'}<button class="btn alt sm" data-a="heroes">إدارة القادة</button></div>\n  <div class="card"><h3>اختر الجنود</h3>`;
+  h += `<div class="card"><h3>القادة المرافقون</h3>${fs.length ? fs.map(id => `<div class="row"><span>${uIc(D.HERO[id].cls)} ${D.HERO[id].n}</span><b>م${E.heroInfo(id).lv}</b></div>`).join('') + '<p class="mut">يزيدون السعة ويقوّون جنود فئاتهم، وينالون ميداليات عند الفوز.</p>' : '<p>لا قائد متاح. القادة في الفرقة يرافقون الغزوة تلقائياً.</p>'}<button class="btn alt sm" data-a="heroes">إدارة القادة</button></div>\n  <div class="card"><h3>اختر الجنود</h3>`;
   if (!keys.length) h += `<p>لا جنود جاهزين. درّب جنوداً أولاً.</p>`;
   for (const k of keys) { const n = arm[k] || 0, have = S.army[k]; h += `<div class="row"><span>${uName(k)} <span class="mut">(${have})</span></span><div class="stepper"><button data-a="arm" data-k="${k}" data-d="-1">−</button><b>${n}</b><button data-a="arm" data-k="${k}" data-d="1">+</button><button data-a="armall" data-k="${k}" style="width:auto;padding:0 8px;font-size:12px">الكل</button></div></div>`; }
   h += `<hr><div class="row"><span class="k">العدد / السعة</span><b style="color:${tot > cap ? 'var(--red)' : 'inherit'}">${ltr(tot + ' / ' + cap)}</b></div><div class="row"><span class="k">قوة المسيّرة</span><b>${Math.round(pw)}</b></div>
@@ -572,11 +578,11 @@ function heroGear(id, hi) { const inv = E.HG().inv, col = D.GCOL[hi.hgCol];
   return h; }
 function heroCard(h) {
   const hi = E.heroInfo(h.id), U = D.U[h.cls];
-  if (hi.locked) return `<div class="card hero lock"><div class="av">🔒</div><div class="hb"><h3>${h.n}</h3><p class="mut">${h.t}</p><p>يُفتح عند القلعة مستوى <b>${h.unlock}</b> · ${U.n}</p></div></div>`;
+  if (hi.locked) return `<div class="card hero lock"><div class="av">🔒</div><div class="hb"><h3>${h.n}</h3><p class="mut">${h.t}</p><p>يُفتح عند القلعة مستوى <b>${h.unlock}</b> · ${uIc(h.cls)} ${U.n}</p></div></div>`;
   const stars = '★'.repeat(hi.stars) + '☆'.repeat(5 - hi.stars), pct = Math.min(100, hi.medals / hi.up * 100);
   const errs = { hall: 'ارفع دار الأبطال (المستوى ' + hi.cap + ')', medals: 'تحتاج ' + (hi.up - hi.medals) + ' ميدالية', max: 'بلغ الحدّ الأقصى' };
-  return `<div class="card hero c${hi.hgCol} ${hi.squad ? 'inSq' : ''}"><div class="av"${E.eqItem('frame') ? ` style="box-shadow:0 0 0 3px ${E.eqItem('frame').color}"` : ''}>${ART.has('heroes/thumb_'+h.id+'.png') ? `<img src="assets/heroes/thumb_${h.id}.png" alt="">` : U.ic}</div><div class="hb"><h3>${h.n} <span class="stars">${stars}</span></h3><p class="mut">${h.t}</p>
-    <div class="row"><span class="k">${U.n} · مستوى</span><b>${hi.lv}</b></div>
+  return `<div class="card hero c${hi.hgCol} ${hi.squad ? 'inSq' : ''}"><div class="av"${E.eqItem('frame') ? ` style="box-shadow:0 0 0 3px ${E.eqItem('frame').color}"` : ''}>${ART.has('heroes/thumb_'+h.id+'.png') ? `<img src="assets/heroes/thumb_${h.id}.png" alt="">` : uIc(h.cls)}</div><div class="hb"><h3>${h.n} <span class="stars">${stars}</span></h3><p class="mut">${h.t}</p>
+    <div class="row"><span class="k">${uIc(h.cls)} ${U.n} · مستوى</span><b>${hi.lv}</b></div>
     <div class="row"><span class="k">المهارة: ${h.sk.n}</span><b>${ltr('+' + Math.round(hi.skill * 100) + '%')} ${D.SKILL_TXT[h.sk.k]}</b></div>
     <div class="row"><span class="k">لجنود فئته (مستوى)</span><b>${ltr('+' + (hi.lvBonus * 100).toFixed(1) + '%')}</b></div>
     <div class="row"><span class="k">سعة إضافية للجيش</span><b>${ltr('+' + hi.capBonus)}</b></div>

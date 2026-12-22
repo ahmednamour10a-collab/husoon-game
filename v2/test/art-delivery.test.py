@@ -20,5 +20,21 @@ for f in srcs:
     bs, bc = box(s), box(c)
     if max(abs(x - y) for x, y in zip(bs, bc)) > 0.006: print('FAIL', n, 'opaque box moved', bs, bc); fails += 1
     else: print('PASS', n, 'framing identical')
+for src, dst, pat, side, ren in (('ui-src', 'ui', 'unit_*.png', 128, lambda n: n), ('heroes-src', 'heroes', 'hero_*.png', 256, lambda n: 'thumb_' + n[5:]), ('city-src', 'city', 'ground_*.png', 640, lambda n: n)):
+    found = sorted(glob.glob(os.path.join(root, src, pat)))
+    if not found: print('FAIL no sources for', pat); fails += 1
+    for f in found:
+        d = os.path.join(root, dst, ren(os.path.basename(f)))
+        if not os.path.exists(d): print('FAIL', d, 'missing'); fails += 1; continue
+        c = Image.open(d)
+        if max(c.size) > side or abs(c.size[0] / c.size[1] - 1) > .01: print('FAIL', d, 'bad size', c.size); fails += 1
+        else: print('PASS', os.path.basename(d), c.size)
+# الخامتان المعالَجتان: فرق الحافتين المتقابلتين قريب من فرق بكسلين متجاورين
+for n in ('ground_sand.png', 'ground_water.png'):
+    a = np.asarray(Image.open(os.path.join(root, 'city', n)).convert('RGB')).astype(float)
+    for ax in (0, 1):
+        b = np.moveaxis(a, ax, 0); wrap = np.abs(b[0] - b[-1]).mean(); inner = np.abs(b[1:] - b[:-1]).mean()
+        if wrap > inner * 1.6 + 1: print('FAIL', n, 'seam axis', ax, round(wrap, 2), round(inner, 2)); fails += 1
+        else: print('PASS', n, 'seam axis', ax)
 print('ALL PASS' if not fails else f'{fails} FAIL')
 sys.exit(1 if fails else 0)

@@ -3,7 +3,7 @@
 import os, sys
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
 files = []
-for sub in ('city', 'heroes'):
+for sub in ('city', 'heroes', 'ui'):
     d = os.path.join(root, sub)
     if os.path.isdir(d):
         files += [f'{sub}/{f}' for f in sorted(os.listdir(d)) if f.endswith('.png')]

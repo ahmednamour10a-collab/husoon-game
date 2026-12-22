@@ -14,22 +14,49 @@ Order of the art pipeline: art-key-only.py (magenta -> transparent, native size)
 art-delivery.py -> city/ -> art-manifest.py.
 """
 import argparse, glob, os, shutil
+import numpy as np
 from PIL import Image
 
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.join(here, '..', 'assets')
 ap = argparse.ArgumentParser(); ap.add_argument('--long-side', type=int, default=768)
 a = ap.parse_args()
-src_dir, dst_dir = os.path.join(root, 'city-src'), os.path.join(root, 'city')
-os.makedirs(dst_dir, exist_ok=True)
+# (مجلد المصدر، نمط الأسماء، مجلد التسليم، أطول ضلع، اسم ملف التسليم)
+RULES = [
+    ('city-src', ('bld_*.png', 'fx_*.png'), 'city', a.long_side, lambda n: n),        # مبانٍ ومؤثرات (السقالة)
+    ('city-src', ('ground_*.png',), 'city', 640, lambda n: n),                       # خامات الأرض (تُبلَّط)
+    ('ui-src', ('unit_*.png',), 'ui', 128, lambda n: n),                             # شارات الوحدات
+    ('heroes-src', ('hero_*.png',), 'heroes', 256, lambda n: 'thumb_' + n[5:]),      # صور القادة المصغّرة
+]
+# عرض شريط الدمج عند الحافتين. الرصف مستثنى: دمجه يضاعف خطوط المفاصل.
+HEAL = {'ground_sand.png': 40, 'ground_water.png': 40}
+
+def heal_seams(im, b):
+    """يجعل الخامة تتكرر بلا خط: يذوّب آخر b بكسل في أول b (أفقياً ثم عمودياً). الناتج أصغر بـ b."""
+    x = np.asarray(im.convert('RGBA')).astype(float)
+    for axis in (0, 1):
+        x = np.moveaxis(x, axis, 0); n = x.shape[0] - b
+        t = (np.arange(b) / b)[:, None, None]
+        out = x[:n].copy(); out[:b] = x[n:] * (1 - t) + x[:b] * t
+        x = np.moveaxis(out, 0, axis)
+    return Image.fromarray(np.clip(x + .5, 0, 255).astype(np.uint8), 'RGBA')
+
 tot_in = tot_out = 0
-for f in sorted(glob.glob(os.path.join(src_dir, 'bld_*.png')) + glob.glob(os.path.join(src_dir, 'fx_*.png'))):   # مبانٍ ومؤثرات (السقالة)
-    name = os.path.basename(f); out = os.path.join(dst_dir, name)
-    im = Image.open(f).convert('RGBA'); w, h = im.size; k = a.long_side / max(w, h)
-    if k >= 1:
+jobs = []
+for src, pats, dst, side, rename in RULES:
+    src_dir, dst_dir = os.path.join(root, src), os.path.join(root, dst)
+    os.makedirs(dst_dir, exist_ok=True)
+    for f in sorted(x for p in pats for x in glob.glob(os.path.join(src_dir, p))):
+        jobs.append((f, os.path.join(dst_dir, rename(os.path.basename(f))), side))
+for f, out, side in jobs:
+    name = os.path.basename(f)
+    im = Image.open(f).convert('RGBA')
+    if name in HEAL: im = heal_seams(im, HEAL[name])
+    w, h = im.size; k = side / max(w, h)
+    if k >= 1 and name not in HEAL:
         shutil.copyfile(f, out)
     else:
-        nw, nh = max(1, round(w * k)), max(1, round(h * k))
+        nw, nh = max(1, round(w * min(k, 1))), max(1, round(h * min(k, 1)))
         pm = im.convert('RGBa').resize((nw, nh), Image.LANCZOS).convert('RGBA')
         pm.save(out, optimize=True)
     i, o = os.path.getsize(f), os.path.getsize(out); tot_in += i; tot_out += o

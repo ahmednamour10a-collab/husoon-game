@@ -110,7 +110,8 @@ hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 
 .card.dim{opacity:.5}
 
-.hero .av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.hero .av{overflow:hidden}.hero .av img{width:100%;height:100%;border-radius:50%;object-fit:cover}.hero .av img:not(.uic){transform:scale(1.3);transform-origin:50% 38%}
+.uic{width:1.45em;height:1.45em;vertical-align:-.38em;display:inline-block}.hero .av img.uic{width:100%;height:100%}
 
 .cbadge{cursor:pointer}.selrow{background:rgba(217,162,74,.14);border-radius:8px}.bar{height:8px;border-radius:5px;background:rgba(255,255,255,.1);margin:4px 0 8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
 

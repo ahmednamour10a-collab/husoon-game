@@ -34,7 +34,8 @@ with sync_playwright() as pw:
     # D: even when requestAnimationFrame never fires again, a picture that arrives late triggers a repaint
     p = b.new_page(viewport={'width': 420, 'height': 800})
     p.add_init_script("window.__first = false; const o = window.requestAnimationFrame; window.requestAnimationFrame = f => { if (!window.__first) { window.__first = true; return o(f); } return 0; };")
-    p.route('**/*.png', lambda r: (time.sleep(1.2), r.continue_())); p.goto(URL); p.wait_for_timeout(500)
+    p.route('**/city/bld_*.png*', lambda r: (time.sleep(.6), r.continue_()))   # المباني فقط: التأخير متسلسل وعدد الصور يكبر
+    p.goto(URL, wait_until='domcontentloaded')   # العدّاد يُركَّب فوراً قبل وصول الصور
     p.evaluate("() => { window.__sprites = 0; const o = ART.drawSprite; ART.drawSprite = function () { window.__sprites++; return o.apply(this, arguments); }; }")
     for _ in range(30):
         p.wait_for_timeout(500)
