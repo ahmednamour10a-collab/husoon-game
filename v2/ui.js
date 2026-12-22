@@ -71,11 +71,20 @@ const ART = (() => {
   const SP = { w: 512, h: 512, ax: 256, ay: 448 };           /* مقاس الصورة ونقطة الارتكاز: الزاوية السفلى للمعين */
   const FOOT = { castle: 512, gate: 500 };                   /* عرض أساس المبنى داخل الصورة (الافتراضي 384) */
   const WORLD_W = { gate: 300 };                              /* عرض البوابة في العالم؛ بقية المباني بعرض قطعتها في LOTS */
+  let onArt = null;   /* يُستدعى كلما وصلت صورة: يعيد رسم المدينة حتى لو توقف requestAnimationFrame (تبويب مخفي أو مؤتمت) */
   function get(path) {
     if (off || !files.has(path)) return null;
-    let im = imgs[path]; if (!im) { im = imgs[path] = new Image(); im.onerror = () => { im.bad = true; }; im.onload = () => { if (/^city\/ground_/.test(path)) groundCv = null; }; im.src = dir + path; }
+    let im = imgs[path];
+    if (!im) { im = imgs[path] = new Image(); im.tries = 0;
+      const load = () => { im.src = dir + path + (im.tries ? '?r=' + im.tries : ''); };
+      /* فشل طلب واحد (شبكة الجوال أو حافة الاستضافة) لا يجعل الصورة تالفة للأبد: ثلاث محاولات بفاصل متزايد */
+      im.onerror = () => { if (im.tries < 3) { im.tries++; setTimeout(load, 1500 * im.tries); } else im.bad = true; };
+      im.onload = () => { if (/^city\/ground_/.test(path)) groundCv = null; if (onArt) onArt(); };
+      load(); }
     return im.complete && im.naturalWidth && !im.bad ? im : null;
   }
+  /* الملف مذكور في الفهرس لكنه لم يصل بعد (ولم يفشل نهائياً): لا نرسم بدله رسم الكود القديم، ننتظره */
+  const waiting = path => !off && files.has(path) && !(imgs[path] && imgs[path].bad) && !get(path);
   /* صورة واحدة لكل مبنى من المستوى ١ إلى ٣٠ (قاعدة الشكل الثابت): city/bld_<النوع>.png */
   function building(type) { return get(`city/bld_${type}.png`); }
   /* قاعدة موحّدة لكل المباني: نقيس المستطيل المعتم للصورة كما هي (بلا قص ولا حشو في الملف)، ونضعه بحيث
@@ -101,7 +110,7 @@ const ART = (() => {
       const sx = z.x * iw, sy = z.y * ih, sw = z.w * iw, sh = z.h * ih, ax = (z.x + z.w * z.ax) * iw, ay = (z.y + z.h * z.ay) * ih;
       g.drawImage(im, sx, sy, sw, sh, ox + ax * s - (ax - sx) * s * z.k, oy + ay * s - (ay - sy) * s * z.k, sw * s * z.k, sh * s * z.k); }
     return true; }
-  return { get, building, drawSprite, has: p => !off && files.has(p), SP, FOOT, WORLD_W };
+  return { get, building, waiting: type => waiting(`city/bld_${type}.png`), onLoad: f => { onArt = f; }, drawSprite, has: p => !off && files.has(p), SP, FOOT, WORLD_W };
 })();
 
 const LOOK = () => 1;   /* شكل واحد للمبنى من المستوى ١ إلى ٣٠: لا فن يتغير مع المستوى */
@@ -264,7 +273,7 @@ function drawParts(t) { if (REDUCED) return; const top = camY - 40, bot = camY +
     for (const dx of [-3, 3]) { g.beginPath(); g.ellipse(dx, 0, 3.2, 1.9, 0, 0, 7); g.fill(); } g.restore(); }
   g.globalAlpha = 1; }
 function drawCity(now) {
-  const t = now / 1000; g.setTransform(dpr * scale, 0, 0, dpr * scale, 0, -camY * dpr * scale); g.clearRect(0, camY, WW, VH / scale + 2);
+  const t = now / 1000; g.globalAlpha = 1; g.setTransform(dpr * scale, 0, 0, dpr * scale, 0, -camY * dpr * scale); g.clearRect(0, camY, WW, VH / scale + 2);
   if (!groundCv) buildGround(); g.drawImage(groundCv, 0, 0, WW, WH); const lk = E.eqItem('look'); if (lk) { g.fillStyle = lk.tint; g.fillRect(0, 0, WW, WH); }
   const S = E.S, cl = E.castleLv();
   const nextU = Math.min(...D.PLOTS.filter(p => p.unlock > cl).map(p => p.unlock), 1e9);
@@ -272,7 +281,8 @@ function drawCity(now) {
   const ov = [], ovTop = [];   /* لوح الاسم والشارات تُرسم بعد كل المباني حتى لا يغطيها مبنى مجاور */
   for (const p of order) {
     const [x, y] = pos(p), [w, d] = SZ(p), sc = DSC(p), b = S.b[p.id], lv = b ? b.lv : 0, open = cl >= p.unlock, building = lv > 0 || p.id === 'gate';
-    const art = ART.building(p.type);   /* قاعدة أحمد: إن وُجد ملف الصورة فهي تُرسم دائماً، فارغة القطعة أو مبنية أو مقفلة؛ رسم الكود احتياطي فقط حين لا ملف */
+    const art = ART.building(p.type); if (!art && ART.waiting(p.type)) continue;   /* الصورة في الطريق: لا نومض برسم الكود القديم */
+    /* قاعدة أحمد: إن وُجد ملف الصورة فهي تُرسم دائماً، فارغة القطعة أو مبنية أو مقفلة؛ رسم الكود احتياطي فقط حين لا ملف */
     const putArt = () => { if (art) ART.drawSprite(art, x, y, d, p.type); else if (DRAW[p.type]) { g.save(); g.translate(x, y); g.scale(sc, sc); DRAW[p.type](0, 0, lv || 1, t); g.restore(); } };
     if (p.id === 'gate') { putArt(); if (b && b.up) drawSite(x, y - 6, t, 0, d); }
     else if (!open) { if (art) { g.save(); g.globalAlpha = .5; putArt(); g.restore(); } else lotLocked(x, y, w, d); }
@@ -693,9 +703,11 @@ function boot() {
   ca.onclick = () => { const n = E.collectAll(); if (n) toast('جمعت ' + fmtN(n)); }; $('#cityWrap').appendChild(ca);
   resize(); addEventListener('resize', resize);
   let last = performance.now(), acc = 0, saveT = 0;
-  function frame(now) { const dt = Math.min(250, now - last); last = now; E.tick(dt); drawCity(now); acc += dt; saveT += dt;
+  function frame(now) { requestAnimationFrame(frame);   /* نحجز الإطار التالي أولاً: خطأ في إطار واحد لا يوقف رسم المدينة */
+    try { const dt = Math.min(250, now - last); last = now; E.tick(dt); drawCity(now); acc += dt; saveT += dt;
     if (acc > 400) { acc = 0; renderTop(); renderObj(); renderBuilders(); renderSheet(); const ready = D.PLOTS.some(p => D.B[p.type].res && E.S.b[p.id] && E.S.b[p.id].store >= Math.max(1, E.capOf(p.id) * .1)); ca.hidden = !ready; }
-    if (saveT > 4000) { saveT = 0; E.save(); } requestAnimationFrame(frame); }
+    if (saveT > 4000) { saveT = 0; E.save(); } } catch (e) { if (!frame.err) { frame.err = 1; console.error('frame error', e); } } }
+  ART.onLoad(() => { try { drawCity(performance.now()); } catch (e) { /* الإطار التالي يعيد المحاولة */ } });
   renderTop(); renderObj(); renderBuilders(); requestAnimationFrame(frame);
   document.addEventListener('visibilitychange', () => { if (document.hidden) E.save(); }); addEventListener('pagehide', () => E.save());
 }
