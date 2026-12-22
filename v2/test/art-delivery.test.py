@@ -9,7 +9,7 @@ def box(im):
     a = np.asarray(im.convert('RGBA'))[..., 3] > 40; ys, xs = np.where(a)
     w, h = im.size
     return (xs.min() / w, (xs.max() + 1) / w, ys.min() / h, (ys.max() + 1) / h)
-srcs = sorted(glob.glob(os.path.join(root, 'city-src', 'bld_*.png')))
+srcs = sorted(glob.glob(os.path.join(root, 'city-src', 'bld_*.png')) + glob.glob(os.path.join(root, 'city-src', 'fx_*.png')))
 if not srcs: print('FAIL no sources'); sys.exit(1)
 for f in srcs:
     n = os.path.basename(f); d = os.path.join(root, 'city', n)

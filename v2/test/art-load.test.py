@@ -36,7 +36,9 @@ with sync_playwright() as pw:
     p.add_init_script("window.__first = false; const o = window.requestAnimationFrame; window.requestAnimationFrame = f => { if (!window.__first) { window.__first = true; return o(f); } return 0; };")
     p.route('**/*.png', lambda r: (time.sleep(1.2), r.continue_())); p.goto(URL); p.wait_for_timeout(500)
     p.evaluate("() => { window.__sprites = 0; const o = ART.drawSprite; ART.drawSprite = function () { window.__sprites++; return o.apply(this, arguments); }; }")
-    p.wait_for_timeout(6000)
+    for _ in range(30):
+        p.wait_for_timeout(500)
+        if p.evaluate("window.__sprites") > 0: break
     ok(p.evaluate("window.__sprites") > 0, 'a late picture repaints the city although the frame loop is stalled')
     b.close()
 print('ALL PASS' if not fail else f'{fail} FAIL')

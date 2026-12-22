@@ -23,7 +23,7 @@ a = ap.parse_args()
 src_dir, dst_dir = os.path.join(root, 'city-src'), os.path.join(root, 'city')
 os.makedirs(dst_dir, exist_ok=True)
 tot_in = tot_out = 0
-for f in sorted(glob.glob(os.path.join(src_dir, 'bld_*.png'))):
+for f in sorted(glob.glob(os.path.join(src_dir, 'bld_*.png')) + glob.glob(os.path.join(src_dir, 'fx_*.png'))):   # مبانٍ ومؤثرات (السقالة)
     name = os.path.basename(f); out = os.path.join(dst_dir, name)
     im = Image.open(f).convert('RGBA'); w, h = im.size; k = a.long_side / max(w, h)
     if k >= 1:
