@@ -9,7 +9,7 @@ const q = new URLSearchParams(location.search);
 const SPEED = +q.get('speed') || 1, DEBUG = q.has('debug');
 
 /* ---------- تنسيقات ---------- */
-const fmtN = n => { n = Math.floor(n); if (n < 1000) return '' + n; if (n < 1e6) return (n / 1000).toFixed(n < 10000 ? 1 : 0).replace('.0', '') + 'K'; return (n / 1e6).toFixed(n < 1e7 ? 2 : 1).replace(/\.?0+$/, '') + 'M'; };
+const fmtN = n => { n = Math.floor(n); if (n < 1000) return '' + n; const k = n < 10000 ? Math.round(n / 100) / 10 : Math.round(n / 1000); if (k < 1000) return k + 'K'; return (n / 1e6).toFixed(n < 1e7 ? 2 : 1).replace(/\.?0+$/, '') + 'M'; };   /* 999999 كانت تظهر 1000K */
 function fmtT(s) { s = Math.max(0, Math.ceil(s)); if (s < 60) return s + 'ث'; if (s < 3600) return Math.floor(s / 60) + 'د' + (s % 60 ? ' ' + (s % 60) + 'ث' : '');
   if (s < 86400) return Math.floor(s / 3600) + 'س' + (Math.floor(s % 3600 / 60) ? ' ' + Math.floor(s % 3600 / 60) + 'د' : ''); return Math.floor(s / 86400) + 'ي' + (Math.floor(s % 86400 / 3600) ? ' ' + Math.floor(s % 86400 / 3600) + 'س' : ''); }
 const ltr = t => `<bdi dir="ltr">${t}</bdi>`;
@@ -300,7 +300,7 @@ function tapCity(cx, cy) { const r = cv.getBoundingClientRect(), wx = (cx - r.le
    ===================================================================== */
 function renderTop() { const S = E.S, cl = E.castleLv(), rt = E.rates(); const up = E.upkeepPerHour();
   const chips = D.RES.map(r => { const on = cl >= D.RES_UNLOCK[r], net = rt[r] - (r === 'food' ? up : 0), prot = Math.floor(S.res[r] * E.protectShare());
-    return `<div class="chip ${on ? '' : 'off'} ${r === 'food' && S.starving ? 'warn' : ''}"><div class="r1">${ico(r)}<span>${fmtN(S.res[r])}</span></div><small>${on ? (net >= 0 ? '+' : '') + fmtN(net) + '/س' : 'قلعة ' + D.RES_UNLOCK[r]}</small></div>`; }).join('');
+    return `<div class="chip ${on ? '' : 'off'} ${r === 'food' && S.starving ? 'warn' : ''}"><div class="r1">${ico(r)}<span class="n${Math.min(6, fmtN(S.res[r]).length)}">${fmtN(S.res[r])}</span></div><small>${on ? (net >= 0 ? '+' : '') + fmtN(net) + '/س' : 'قلعة ' + D.RES_UNLOCK[r]}</small></div>`; }).join('');
   const html = chips + `<div class="cbadge"><small>القلعة</small><b>${cl}</b></div><div class="vipchip"><small>VIP</small><b>${E.vipLv()}</b></div>`; if ($('#top').dataset.h !== html) { $('#top').innerHTML = html; $('#top').dataset.h = html; } }
 function renderObj() { const S = E.S, el = $('#obj'); if (S.obj >= D.OBJ.length) { el.hidden = true; return; } const o = D.OBJ[S.obj]; el.hidden = false;
   const html = `<span>المهمة ${S.obj + 1}/${D.OBJ.length}:</span> <b>${o.t}</b><span class="rw">${Object.entries(o.rw).map(([r, v]) => fmtN(v) + ' ' + D.RN[r]).join(' + ')}</span>`; if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; } }
