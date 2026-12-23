@@ -12,5 +12,5 @@ FORMAT: square image, the single object centred and filling about 86 percent of 
 
 NO frame, NO medallion, NO text, NO letters, NO numbers, NO calligraphy, NO crescent, NO cross, NO star, NO religious symbol, NO people, NO background scenery, NO drop shadow.
 
-FINAL CHECK, OVERRIDES EVERYTHING ABOVE: flat painted gouache in the castle's hand; pure magenta everywhere outside the object; the crossguard must be SHORT and curved down slightly so the sword never reads as a cross.
+FINAL CHECK, OVERRIDES EVERYTHING ABOVE: flat painted gouache in the castle's hand; pure magenta everywhere outside the object; the crossguard must be SHORT and curved down slightly so the sword never reads as a cross. The blade is COMPLETELY PLAIN polished steel with one straight central groove: NO inlay, NO engraving, NO ornament, NO script-like squiggles, NO small cross shapes anywhere on the blade, guard or pommel. The pommel is a plain gold disc.
 ```

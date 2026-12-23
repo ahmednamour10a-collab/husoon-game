@@ -676,10 +676,12 @@ function techCards(lv) {
       else h += costHtml(i.cost, true) + `<div class="row"><span class="k">الزمن</span><b>${fmtT(i.secs)}</b></div>${reqHtml(i.req)}<button class="btn sm" data-a="tech" data-id="${T.id}" ${i.ok ? '' : 'disabled'}>ابدأ البحث</button>`;
       h += `</div>`; } }
   return h; }
+const GEAR_ART = { sword: 'sword', shield: 'shield', helm: 'helmet', horse: 'horse' };
+const gearIc = k => ART.has(`ui/gear_${GEAR_ART[k.id]}.png`) ? `<img src="assets/ui/gear_${GEAR_ART[k.id]}.png" alt="">` : k.ic;
 function heroGear(id, hi) { const inv = E.HG().inv, col = D.GCOL[hi.hgCol];
   let h = `<div class="row"><span class="k">عتاد القائد · <b style="color:${col.c}">${col.n}</b> · ${hi.hgPts}/20</span><b>×${hi.hgMult}</b></div><div class="gear4">`;
   for (const k of D.HG.kinds) { const t = hi.hgOn[k.id] || 0, best = []; for (let i = D.HG.maxTier; i > t; i--) if (inv[k.id + ':' + i]) { best.push(i); break; }
-    h += `<div class="gp"><span>${k.ic} ${k.n}</span><b style="color:${t ? D.gearCol(t * 20).c : 'var(--mut)'}">${t || '—'}</b>${best.length ? `<button class="btn sm alt" data-a="hge" data-id="${id}" data-k="${k.id}" data-t="${best[0]}">البس ${best[0]}</button>` : ''}</div>`; }
+    h += `<div class="gp"><span><i class="gic" style="border-color:${t ? D.gearCol(t * 20).c : 'transparent'}">${gearIc(k)}</i> ${k.n}</span><b style="color:${t ? D.gearCol(t * 20).c : 'var(--mut)'}">${t || '—'}</b>${best.length ? `<button class="btn sm alt" data-a="hge" data-id="${id}" data-k="${k.id}" data-t="${best[0]}">البس ${best[0]}</button>` : ''}</div>`; }
   h += '</div>'; const mg = D.HG.kinds.flatMap(k => [1, 2, 3, 4].filter(t => (inv[k.id + ':' + t] || 0) >= D.HG.merge).map(t => [k, t]));
   if (mg.length) h += mg.map(([k, t]) => `<button class="btn sm" data-a="hgm" data-k="${k.id}" data-t="${t}">ادمج ٣ ${k.n} (${t}) ← ${t + 1}</button>`).join(' ');
   return h; }

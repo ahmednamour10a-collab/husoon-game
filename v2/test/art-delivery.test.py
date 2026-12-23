@@ -20,7 +20,7 @@ for f in srcs:
     bs, bc = box(s), box(c)
     if max(abs(x - y) for x, y in zip(bs, bc)) > 0.006: print('FAIL', n, 'opaque box moved', bs, bc); fails += 1
     else: print('PASS', n, 'framing identical')
-for src, dst, pat, side, ren in (('ui-src', 'ui', 'unit_*.png', 128, lambda n: n), ('heroes-src', 'heroes', 'hero_*.png', 256, lambda n: 'thumb_' + n[5:]), ('city-src', 'city', 'ground_*.png', 640, lambda n: n)):
+for src, dst, pat, side, ren in (('ui-src', 'ui', 'unit_*.png', 128, lambda n: n), ('ui-src', 'ui', 'gear_*.png', 128, lambda n: n), ('heroes-src', 'heroes', 'hero_*.png', 256, lambda n: 'thumb_' + n[5:]), ('city-src', 'city', 'ground_*.png', 640, lambda n: n)):
     found = sorted(glob.glob(os.path.join(root, src, pat)))
     if not found: print('FAIL no sources for', pat); fails += 1
     for f in found:

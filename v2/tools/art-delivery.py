@@ -26,6 +26,7 @@ RULES = [
     ('city-src', ('bld_*.png', 'fx_*.png'), 'city', a.long_side, lambda n: n),        # مبانٍ ومؤثرات (السقالة)
     ('city-src', ('ground_*.png',), 'city', 640, lambda n: n),                       # خامات الأرض (تُبلَّط)
     ('ui-src', ('unit_*.png',), 'ui', 128, lambda n: n),                             # شارات الوحدات
+    ('ui-src', ('gear_*.png',), 'ui', 128, lambda n: n),                             # أيقونات عتاد القائد
     ('heroes-src', ('hero_*.png',), 'heroes', 256, lambda n: 'thumb_' + n[5:]),      # صور القادة المصغّرة
 ]
 # عرض شريط الدمج عند الحافتين. الرصف مستثنى: دمجه يضاعف خطوط المفاصل.
