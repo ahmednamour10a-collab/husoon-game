@@ -711,6 +711,7 @@ function heroesSheet() { const S = E.S; $('#sheetTitle').textContent = 'القا
 function logSheet() { const S = E.S; $('#sheetTitle').textContent = 'السجل'; const st = S.stats;
   let h = `<div class="card"><div class="row"><span class="k">انتصارات</span><b>${st.wins}</b></div><div class="row"><span class="k">هزائم</span><b>${st.losses}</b></div><div class="row"><span class="k">غارات نجحت عليك</span><b>${st.raids}</b></div>
    <div class="row"><span class="k">درع الغارات</span><b>${E.castleLv() < D.SHIELD_UNTIL_CASTLE ? 'مجاني حتى القلعة ' + D.SHIELD_UNTIL_CASTLE : S.clock < S.shieldUntil ? 'يتبقى ' + fmtT((S.shieldUntil - S.clock) / 1000) : 'لا درع'}</b></div></div>
+   <div class="card"><h3>الصوت</h3><button class="btn alt" data-a="sfx">المؤثرات: ${SFX.on ? 'تعمل' : 'متوقفة'}</button></div>
    <div class="card"><h3>آخر الأحداث</h3>`;
   h += S.log.length ? S.log.map(l => `<div class="row"><span>${l.kind === 'camp' ? (l.city ? 'غزو ' + l.city : 'غزو معسكر ' + l.lv) : l.held ? 'صددت غارة' : 'غارة نُهبت منها موارد'}</span><b style="color:${(l.kind === 'camp' ? l.win : l.held) ? 'var(--green)' : 'var(--red)'}">${(l.kind === 'camp' ? l.win : l.held) ? 'نجاح' : 'خسارة'}</b></div>`).join('') : '<p>لا أحداث بعد.</p>'; return h + '</div>'; }
 
@@ -722,13 +723,14 @@ function renderSheet(force) { if (!ui.sheet) return; const s = ui.sheet; let h =
 $('#sheetBody').addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) { openSheet({ kind: 'plot', id: o.dataset.open }); return; }
   const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const d = el.dataset, a = d.a, S = E.S;
-  if (a === 'build') { const r = E.startBuild(d.id); if (r.ok) { toast('بدأ البناء'); closeSheet(); } }
-  else if (a === 'collect') { const n = E.collect(d.id); if (n) toast('+' + fmtN(n)); }
+  if (a === 'sfx') SFX.toggle();
+  else if (a === 'build') { const r = E.startBuild(d.id); if (r.ok) { SFX.play('build'); toast('بدأ البناء'); closeSheet(); } }
+  else if (a === 'collect') { const n = E.collect(d.id); if (n) { SFX.play('collect'); toast('+' + fmtN(n)); } }
   else if (a === 'free') { E.finishFree(d.id); closeSheet(); }
   else if (a === 'tier') ui.st.tier[d.bt] = +d.t;
   else if (a === 'qty') ui.st.qty[d.bt] = Math.max(1, (ui.st.qty[d.bt] || 6) + (+d.d));
   else if (a === 'qmax') ui.st.qty[d.bt] = Math.max(1, E.trainInfo(D.B[d.bt].unit, ui.st.tier[d.bt] || 1).max);
-  else if (a === 'train') { const r = E.train(D.B[d.bt].unit, +d.t, ui.st.qty[d.bt] || 1); if (r.ok) toast('بدأ التدريب'); }
+  else if (a === 'train') { const r = E.train(D.B[d.bt].unit, +d.t, ui.st.qty[d.bt] || 1); if (r.ok) { SFX.play('train'); toast('بدأ التدريب'); } }
   else if (a === 'heal') E.heal();
   else if (a === 'pslot') ui.st.pslot = d.s;
   else if (a === 'pequip') E.equip(d.s, d.t);
@@ -767,7 +769,7 @@ $('#sheetBody').addEventListener('click', e => {
   else if (a === 'scout') ui.st.scouted[+d.lv] = true;
   else if (a === 'arm') { const P = ui.st.prep; P.army[d.k] = Math.max(0, Math.min(S.army[d.k], (P.army[d.k] || 0) + (+d.d))); }
   else if (a === 'armall') { const P = ui.st.prep; P.army[d.k] = S.army[d.k]; }
-  else if (a === 'send') { const P = ui.st.prep, r = E.march(P.army, P.lv); if (r.ok) { ui.st.prep = null; toast('انطلق الجيش'); } }
+  else if (a === 'send') { const P = ui.st.prep, r = E.march(P.army, P.lv); if (r.ok) { ui.st.prep = null; SFX.play('march'); toast('انطلق الجيش'); } }
   ui.lastHtml = ''; renderSheet(true); renderTop(); renderBuilders(); });
 $('#sheetBody').addEventListener('change', e => { const s = e.target.dataset.sel; if (s) { ui.st.conv[s] = e.target.value; ui.lastHtml = ''; renderSheet(true); } });
 
@@ -791,6 +793,8 @@ function battleModal(m, rep) {
 function boot() {
   const r = E.init({ speed: SPEED, fresh: q.has('fresh') });
   E.on((t, d) => {
+    const snd = { built: 'done', trained: 'done', healed: 'done', techdone: 'done', hero: 'hero', heroup: 'hero', raidsoon: 'alert', raid: 'alert' }[t] || (t === 'battle' ? (d.rep.win ? 'win' : 'lose') : null);
+    if (snd) SFX.play(snd);
     if (t === 'built') toast(bName(d.id) + ' اكتمل · مستوى ' + d.lv);
     else if (t === 'trained') toast('جاهز: ' + d.n + ' ' + uName(d.key));
     else if (t === 'healed') toast('شُفي الجرحى');
@@ -813,7 +817,7 @@ function boot() {
   if (DEBUG) { window.E = E; window.D = D; window.ui = ui; window.openSheet = openSheet; window.setCam = y => { camY = y; clampCam(); }; window.plotXY = id => { const [x, y] = pos(D.PLOT[id]), r = cv.getBoundingClientRect(); return [r.left + x * scale, r.top + (y - camY) * scale]; }; }
   const ca = document.createElement('button'); ca.id = 'collectAll'; ca.textContent = 'اجمع الكل'; ca.hidden = true;
   Object.assign(ca.style, { position: 'absolute', top: '10px', insetInlineStart: '10px', zIndex: 2, padding: '8px 14px', borderRadius: '10px', background: 'linear-gradient(#7fcf83,#4f9d55)', color: '#0b210d', fontWeight: 800, border: '1px solid #9bdca0' });
-  ca.onclick = () => { const n = E.collectAll(); if (n) toast('جمعت ' + fmtN(n)); }; $('#cityWrap').appendChild(ca);
+  ca.onclick = () => { const n = E.collectAll(); if (n) { SFX.play('collect'); toast('جمعت ' + fmtN(n)); } }; $('#cityWrap').appendChild(ca);
   resize(); addEventListener('resize', resize);
   let last = performance.now(), acc = 0, saveT = 0;
   function frame(now) { requestAnimationFrame(frame);   /* نحجز الإطار التالي أولاً: خطأ في إطار واحد لا يوقف رسم المدينة */
