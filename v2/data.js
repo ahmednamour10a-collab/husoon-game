@@ -125,7 +125,7 @@ D.WATCH_COMP = 5;                                                       // من 
 D.WATCH_TIERS = [['١', 'موعد الغارة القادمة'], ['٢', 'قوة المغيرين'], ['٣', 'حكم الدفاع: هل تصمد'], ['٤', 'تنبيه قبل الغارة بنصف ساعة'], ['٥', 'تشكيل المغيرين']];   // مؤقت؛ الكشف عن المدن يحتاج خريطة العالم
 D.WATCH_SOON = 30 * 60e3;
 /* ---------- عتاد الأبطال (الخطوة ٤) — مؤقت ---------- */
-D.HG = { kinds: [{ id: 'sword', n: 'السيف', ic: '🗡️' }, { id: 'shield', n: 'الترس', ic: '🛡️' }, { id: 'helm', n: 'الخوذة', ic: '⛑️' }, { id: 'horse', n: 'الجواد', ic: '🐎' }],
+D.HG = { kinds: [{ id: 'sword', n: 'السيف', ic: '🗡️' }, { id: 'shield', n: 'الدرع', ic: '🛡️' }, { id: 'helm', n: 'الخوذة', ic: '⛑️' }, { id: 'boots', n: 'الحذاء', ic: '🥾' }],
   maxTier: 5, merge: 3, mult: [1, 1.25, 1.5, 1.8, 2.2], pointsPerColour: 4, craft: 30, shardsFor: lv => lv <= 8 ? 2 : lv <= 16 ? 4 : lv <= 24 ? 7 : lv <= 32 ? 11 : 16, eventShards: 20 };
 D.hgColour = pts => Math.min(4, Math.floor(pts / D.HG.pointsPerColour));       // ٢٠ نقطة كحد أقصى = اللون الخامس
 
@@ -134,7 +134,7 @@ D.PRINCE = { maxLv: 10, xp: [300, 600, 900, 1200, 2000, 3000, 4500, 6500, 9000] 
 D.princeLv = xp => { let l = 1, a = 0; for (const t of D.PRINCE.xp) { a += t; if (xp >= a) l++; else break; } return l; };
 D.princeNext = xp => { let a = 0; for (const t of D.PRINCE.xp) { a += t; if (xp < a) return { need: a, from: a - t }; } return null; };
 D.PXP = { build: to => 4 * to, camp: lv => 40 + 6 * lv, city: 100 };          // خبرة الأمير: إنهاء بناء، فوز بمعسكر، فوز بمدينة
-D.SLOTS = [{ id: 'weapon', n: 'السلاح', at: 1 }, { id: 'armor', n: 'الدرع', at: 1 }, { id: 'helmet', n: 'الخوذة', at: 2 },
+D.SLOTS = [{ id: 'weapon', n: 'السلاح', at: 1 }, { id: 'armor', n: 'الزَّرَد', at: 1 }, { id: 'helmet', n: 'الخوذة', at: 2 },
   { id: 'belt', n: 'الحزام', at: 3 }, { id: 'ring', n: 'الخاتم', at: 4 }, { id: 'boots', n: 'الحذاء', at: 5 }];
 D.GEAR_TYPES = { build: 'البناء', train: 'التدريب', heroes: 'الأبطال', cav: 'الفرسان', arc: 'الرماة', inf: 'المشاة', sie: 'العجلات', research: 'البحث' };
 D.GEAR_MAX = 100;

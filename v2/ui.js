@@ -676,7 +676,7 @@ function techCards(lv) {
       else h += costHtml(i.cost, true) + `<div class="row"><span class="k">الزمن</span><b>${fmtT(i.secs)}</b></div>${reqHtml(i.req)}<button class="btn sm" data-a="tech" data-id="${T.id}" ${i.ok ? '' : 'disabled'}>ابدأ البحث</button>`;
       h += `</div>`; } }
   return h; }
-const GEAR_ART = { sword: 'sword', shield: 'shield', helm: 'helmet', horse: 'horse' };
+const GEAR_ART = { sword: 'sword', shield: 'shield', helm: 'helmet', boots: 'boots' };
 const gearIc = k => ART.has(`ui/gear_${GEAR_ART[k.id]}.png`) ? `<img src="assets/ui/gear_${GEAR_ART[k.id]}.png" alt="">` : k.ic;
 function heroGear(id, hi) { const inv = E.HG().inv, col = D.GCOL[hi.hgCol];
   let h = `<div class="row"><span class="k">عتاد القائد · <b style="color:${col.c}">${col.n}</b> · ${hi.hgPts}/20</span><b>×${hi.hgMult}</b></div><div class="gear4">`;

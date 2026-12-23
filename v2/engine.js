@@ -540,6 +540,9 @@ const E = (() => {
   function migrate() {
     if (!S.vip) S.vip = { pts: 0, day: -1, prog: {}, done: {}, box: -1 };
     if (!S.hgear) S.hgear = { inv: {}, on: {} };
+    { const g = S.hgear;                                                  // خانة الجواد صارت حذاء: القطع تنتقل كما هي
+      for (const k of Object.keys(g.inv)) if (k.startsWith('horse:')) { const to = 'boots:' + k.slice(6); g.inv[to] = (g.inv[to] || 0) + g.inv[k]; delete g.inv[k]; }
+      for (const o of Object.values(g.on)) if (o.horse) { o.boots = Math.max(o.boots || 0, o.horse); delete o.horse; } }
     if (!S.evt) S.evt = { day: -1, pts: 0, got: 0, capRound: null, wk: 0, last: null }; if (!S.mk) S.mk = { day: -1, taken: [] };
     if (!S.prince) S.prince = { xp: 0, steel: 0, shards: 0, boxes: 0, gear: {}, eq: {}, wins: 0 };
     if (S.v < 2) { const nb = {}; for (const [id, b] of Object.entries(S.b)) { if (/^(houses|mint)/.test(id)) continue; nb[id === 'hospital' ? 'hospital1' : id] = b; } S.b = nb; S.v = 2; }

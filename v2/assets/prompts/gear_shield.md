@@ -1,6 +1,6 @@
 # gear_shield.png
 
-Hero gear icon for الترس (shield), shown in the four equipment slots of every hero card in place of today's emoji. The four are one set: same light, same scale, no frame. The interface draws the rarity colour around the icon, so the object itself carries no rarity colour. Generator: ChatGPT, fresh chat, ATTACH the basalt castle as STYLE reference only. Save unedited as `gear_shield`.
+Hero gear icon for الدرع (shield), shown in the four equipment slots of every hero card in place of today's emoji. The four are one set: same light, same scale, no frame. The interface draws the rarity colour around the icon, so the object itself carries no rarity colour. Generator: ChatGPT, fresh chat, ATTACH the basalt castle as STYLE reference only. Save unedited as `gear_shield`.
 
 ## PROMPT
 ```
