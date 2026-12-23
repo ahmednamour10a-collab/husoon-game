@@ -3,11 +3,17 @@ name: بناء APK
 on:
   push:
     branches: [main]
+    paths: ['v2/**', 'android-v2/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-latest
+    outputs:
+      cert: ${{ steps.cert.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -17,34 +23,84 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.7'
-      - name: جهّز مشروع أندرويد حول اللعبة
+      # مفتاح التوقيع: من سرّ المستودع HUSOON_KEYSTORE_B64 إن وُجد، وإلا يُولَّد مرة ويُحفظ في ذاكرة البناء
+      - uses: actions/cache@v4
+        with:
+          path: ~/husoon-signing
+          key: husoon-signing-v1
+      - name: جهّز مفتاح التوقيع
+        env:
+          KEY_B64: ${{ secrets.HUSOON_KEYSTORE_B64 }}
         run: |
-          set -e
-          mkdir -p android
-          echo 'cGx1Z2luTWFuYWdlbWVudCB7IHJlcG9zaXRvcmllcyB7IGdvb2dsZSgpOyBtYXZlbkNlbnRyYWwoKTsgZ3JhZGxlUGx1Z2luUG9ydGFsKCkgfSB9CmRlcGVuZGVuY3lSZXNvbHV0aW9uTWFuYWdlbWVudCB7IHJlcG9zaXRvcmllcyB7IGdvb2dsZSgpOyBtYXZlbkNlbnRyYWwoKSB9IH0Kcm9vdFByb2plY3QubmFtZSA9ICJodXNvb24iCmluY2x1ZGUgIjphcHAiCg==' | base64 -d > "android/settings.gradle"
-          mkdir -p android
-          echo 'cGx1Z2lucyB7IGlkICdjb20uYW5kcm9pZC5hcHBsaWNhdGlvbicgdmVyc2lvbiAnOC40LjAnIGFwcGx5IGZhbHNlIH0K' | base64 -d > "android/build.gradle"
-          mkdir -p "android/app"
-          echo 'cGx1Z2lucyB7IGlkICdjb20uYW5kcm9pZC5hcHBsaWNhdGlvbicgfQphbmRyb2lkIHsKICAgIG5hbWVzcGFjZSAnc28uaHVzb29uLmdhbWUnCiAgICBjb21waWxlU2RrIDM0CiAgICBkZWZhdWx0Q29uZmlnIHsKICAgICAgICBhcHBsaWNhdGlvbklkICdzby5odXNvb24uZ2FtZScKICAgICAgICBtaW5TZGsgMjMKICAgICAgICB0YXJnZXRTZGsgMzQKICAgICAgICB2ZXJzaW9uQ29kZSAxCiAgICAgICAgdmVyc2lvbk5hbWUgJzEuMCcKICAgIH0KICAgIGNvbXBpbGVPcHRpb25zIHsKICAgICAgICBzb3VyY2VDb21wYXRpYmlsaXR5IEphdmFWZXJzaW9uLlZFUlNJT05fMTcKICAgICAgICB0YXJnZXRDb21wYXRpYmlsaXR5IEphdmFWZXJzaW9uLlZFUlNJT05fMTcKICAgIH0KfQo=' | base64 -d > "android/app/build.gradle"
-          mkdir -p "android/app/src/main"
-          echo 'PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPG1hbmlmZXN0IHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+CiAgICA8YXBwbGljYXRpb24KICAgICAgICBhbmRyb2lkOmxhYmVsPSLYrdi12YjZhjog2KfZhNmB2KrZiNit2KfYqiIKICAgICAgICBhbmRyb2lkOmljb249IkBtaXBtYXAvaWNfbGF1bmNoZXIiCiAgICAgICAgYW5kcm9pZDphbGxvd0JhY2t1cD0idHJ1ZSIKICAgICAgICBhbmRyb2lkOnN1cHBvcnRzUnRsPSJ0cnVlIgogICAgICAgIGFuZHJvaWQ6aGFyZHdhcmVBY2NlbGVyYXRlZD0idHJ1ZSIKICAgICAgICBhbmRyb2lkOnRoZW1lPSJAYW5kcm9pZDpzdHlsZS9UaGVtZS5Ob1RpdGxlQmFyLkZ1bGxzY3JlZW4iPgogICAgICAgIDxhY3Rpdml0eQogICAgICAgICAgICBhbmRyb2lkOm5hbWU9Ii5NYWluQWN0aXZpdHkiCiAgICAgICAgICAgIGFuZHJvaWQ6ZXhwb3J0ZWQ9InRydWUiCiAgICAgICAgICAgIGFuZHJvaWQ6Y29uZmlnQ2hhbmdlcz0ib3JpZW50YXRpb258c2NyZWVuU2l6ZXxrZXlib2FyZEhpZGRlbiIKICAgICAgICAgICAgYW5kcm9pZDpzY3JlZW5PcmllbnRhdGlvbj0icG9ydHJhaXQiPgogICAgICAgICAgICA8aW50ZW50LWZpbHRlcj4KICAgICAgICAgICAgICAgIDxhY3Rpb24gYW5kcm9pZDpuYW1lPSJhbmRyb2lkLmludGVudC5hY3Rpb24uTUFJTiIgLz4KICAgICAgICAgICAgICAgIDxjYXRlZ29yeSBhbmRyb2lkOm5hbWU9ImFuZHJvaWQuaW50ZW50LmNhdGVnb3J5LkxBVU5DSEVSIiAvPgogICAgICAgICAgICA8L2ludGVudC1maWx0ZXI+CiAgICAgICAgPC9hY3Rpdml0eT4KICAgIDwvYXBwbGljYXRpb24+CjwvbWFuaWZlc3Q+Cg==' | base64 -d > "android/app/src/main/AndroidManifest.xml"
-          mkdir -p "android/app/src/main/res/values"
-          echo 'PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPHJlc291cmNlcz48c3RyaW5nIG5hbWU9ImFwcF9uYW1lIj7Yrdi12YjZhjog2KfZhNmB2KrZiNit2KfYqjwvc3RyaW5nPjwvcmVzb3VyY2VzPgo=' | base64 -d > "android/app/src/main/res/values/strings.xml"
-          mkdir -p "android/app/src/main/java/so/husoon/game"
-          echo 'cGFja2FnZSBzby5odXNvb24uZ2FtZTsKaW1wb3J0IGFuZHJvaWQuYXBwLkFjdGl2aXR5OwppbXBvcnQgYW5kcm9pZC5vcy5CdW5kbGU7CmltcG9ydCBhbmRyb2lkLnZpZXcuV2luZG93TWFuYWdlcjsKaW1wb3J0IGFuZHJvaWQud2Via2l0LldlYlNldHRpbmdzOwppbXBvcnQgYW5kcm9pZC53ZWJraXQuV2ViVmlldzsKLyog2LrZhNin2YEg2YjZitioOiDZitit2YXZkdmEINin2YTZhNi52KjYqSDZhdmGINiv2KfYrtmEINin2YTYrdiy2YXYqSAoYXNzZXRzL2dhbWUuaHRtbCkg2KjZhNinINil2YbYqtix2YbYqiAqLwpwdWJsaWMgY2xhc3MgTWFpbkFjdGl2aXR5IGV4dGVuZHMgQWN0aXZpdHkgewogICAgcHJpdmF0ZSBXZWJWaWV3IHdlYjsKICAgIEBPdmVycmlkZSBwcm90ZWN0ZWQgdm9pZCBvbkNyZWF0ZShCdW5kbGUgc3RhdGUpIHsKICAgICAgICBzdXBlci5vbkNyZWF0ZShzdGF0ZSk7CiAgICAgICAgZ2V0V2luZG93KCkuYWRkRmxhZ3MoV2luZG93TWFuYWdlci5MYXlvdXRQYXJhbXMuRkxBR19LRUVQX1NDUkVFTl9PTik7CiAgICAgICAgd2ViID0gbmV3IFdlYlZpZXcodGhpcyk7CiAgICAgICAgV2ViU2V0dGluZ3MgcyA9IHdlYi5nZXRTZXR0aW5ncygpOwogICAgICAgIHMuc2V0SmF2YVNjcmlwdEVuYWJsZWQodHJ1ZSk7CiAgICAgICAgcy5zZXREb21TdG9yYWdlRW5hYmxlZCh0cnVlKTsKICAgICAgICBzLnNldEFsbG93RmlsZUFjY2Vzcyh0cnVlKTsKICAgICAgICBzLnNldEFsbG93Q29udGVudEFjY2Vzcyh0cnVlKTsKICAgICAgICBzLnNldE1lZGlhUGxheWJhY2tSZXF1aXJlc1VzZXJHZXN0dXJlKGZhbHNlKTsKICAgICAgICB3ZWIuc2V0QmFja2dyb3VuZENvbG9yKDB4RkYwRTA4MDYpOwogICAgICAgIHdlYi5sb2FkVXJsKCJmaWxlOi8vL2FuZHJvaWRfYXNzZXQvZ2FtZS5odG1sIik7CiAgICAgICAgc2V0Q29udGVudFZpZXcod2ViKTsKICAgIH0KICAgIEBPdmVycmlkZSBwdWJsaWMgdm9pZCBvbkJhY2tQcmVzc2VkKCkgewogICAgICAgIGlmICh3ZWIgIT0gbnVsbCAmJiB3ZWIuY2FuR29CYWNrKCkpIHdlYi5nb0JhY2soKTsgZWxzZSBzdXBlci5vbkJhY2tQcmVzc2VkKCk7CiAgICB9Cn0K' | base64 -d > "android/app/src/main/java/so/husoon/game/MainActivity.java"
-          mkdir -p android/app/src/main/assets android/app/src/main/res/mipmap-xxxhdpi
-          cp www/game.html android/app/src/main/assets/game.html
-          cp www/icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-          ls -l android/app/src/main/assets/game.html
-      - name: ابنِ APK تجريبي
-        working-directory: android
+          mkdir -p ~/husoon-signing
+          if [ -n "$KEY_B64" ]; then echo "$KEY_B64" | base64 -d > ~/husoon-signing/debug.keystore
+          elif [ ! -f ~/husoon-signing/debug.keystore ]; then
+            echo "::warning::وُلِّد مفتاح توقيع جديد"
+            keytool -genkeypair -keystore ~/husoon-signing/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Husoon Debug"
+          fi
+          echo "HUSOON_KEYSTORE=$HOME/husoon-signing/debug.keystore" >> "$GITHUB_ENV"
+      - name: انسخ ملفات v2
+        run: ./android-v2/prepare.sh
+      - name: ابنِ APK
+        working-directory: android-v2
         run: gradle assembleDebug --no-daemon --stacktrace
       - name: افحص الحزمة
+        id: cert
         run: |
-          APK=android/app/build/outputs/apk/debug/app-debug.apk
-          ls -l "$APK"
-          unzip -l "$APK" | grep -E 'assets/game.html|AndroidManifest.xml' || true
+          cp android-v2/app/build/outputs/apk/debug/app-debug.apk husoon.apk
+          ls -l husoon.apk
+          unzip -l husoon.apk | grep -E 'assets/(index.html|ui.js|assets/city/bld_castle)' 
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          echo "sha256=$($SIGNER verify --print-certs husoon.apk | grep -m1 'SHA-256' | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: husoon-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: husoon-apk
+          path: husoon.apk
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: husoon-apk
+      - name: فعّل KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: ./android-v2/smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-check
+          path: |
+            boot.png
+            boot.log
+
+  release:
+    needs: [build, smoke]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: husoon-apk
+      - name: انشر في Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CERT: ${{ needs.build.outputs.cert }}
+        run: |
+          gh release create "apk-$GITHUB_RUN_NUMBER" husoon.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "حصون v2 — بناء $GITHUB_RUN_NUMBER" \
+            --notes "الكومِت: $GITHUB_SHA
+          المعرّف: com.husoon.game
+          بصمة التوقيع (SHA-256): $CERT"
