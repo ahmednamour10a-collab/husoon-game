@@ -103,8 +103,10 @@ const ART = (() => {
     const dta = cx.getImageData(0, 0, cw, ch).data; let x0 = cw, x1 = -1, y1 = -1;
     for (let yy = 0; yy < ch; yy++) for (let xx = 0; xx < cw; xx++) if (dta[(yy * cw + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy > y1) y1 = yy; }
     v = x1 < 0 ? { cx: W / 2, w: W, y1: H } : { cx: (x0 + x1 + 1) / 2 / k, w: (x1 - x0 + 1) / k, y1: (y1 + 1) / k }; bbCache.set(im, v); return v; }
+  /* تكبير الرسم فوق القطعة كي لا تضيع المباني في الرصف؛ مواضع القطع ثابتة. البساتين خارج السور شبكتها ضيقة فتكبر أقل */
+  const BIG = { gate: 1, farm: 1.08, lumber: 1.1, quarry: 1.1, tent: 1.1, hospital: 1.1, arrow: 1.1, wall: 1.1, watch: 1.1, castle: 1.18, scaffold: 1.15 };
   function drawSprite(im, x, y, d, type) {
-    const K = (WORLD_W[type] || 2 * d) / (FOOT[type] || 384), bb = bbox(im), drawW = (ART_W[type] || 384) * K, s = drawW / bb.w;
+    const K = (WORLD_W[type] || 2 * d) / (FOOT[type] || 384) * (BIG[type] || 1.24), bb = bbox(im), drawW = (ART_W[type] || 384) * K, s = drawW / bb.w;
     const bottom = type === 'gate' ? y + 224 * K : y + d / 2;
     if (type !== 'gate') { const cy = bottom - (type === 'castle' ? 128 : 96) * K; soft(g, x + drawW * .07, cy + drawW * .1, drawW * .62, drawW * .27, '35,20,8', .5); soft(g, x + drawW * .02, cy + drawW * .09, drawW * .42, drawW * .15, '25,14,4', .42); }   /* ظل في الكود: الصور بلا ظل مخبوز */
     const ox = x - bb.cx * s, oy = bottom - bb.y1 * s, iw = im.naturalWidth, ih = im.naturalHeight;
@@ -200,6 +202,23 @@ const PROPS = {
   stall(k, x, y, rnd) { shadowAtG(k, x + 5, y + 4, 42); const c = rnd() < .5 ? '#a8452f' : '#2e7a74'; k.fillStyle = '#6a4628'; k.fillRect(x - 25, y - 36, 4, 36); k.fillRect(x + 21, y - 36, 4, 36); k.fillStyle = '#9a6a44'; k.fillRect(x - 24, y - 16, 48, 9); for (let i = 0; i < 9; i++) { k.fillStyle = ['#d9a43a', '#b8452f', '#7f9b48'][i % 3]; k.beginPath(); k.arc(x - 18 + i * 4.6, y - 18, 3.2, 0, 7); k.fill(); } for (let i = 0; i < 6; i++) { k.fillStyle = i % 2 ? '#e8dcbc' : c; k.beginPath(); k.moveTo(x - 30 + i * 10, y - 34); k.lineTo(x - 26 + i * 9, y - 50); k.lineTo(x - 17 + i * 9, y - 50); k.lineTo(x - 20 + i * 10, y - 34); k.closePath(); k.fill(); } },
   well(k, x, y) { shadowAtG(k, x + 5, y + 3, 30); k.fillStyle = '#76686A'; k.beginPath(); k.ellipse(x, y - 5, 19, 10, 0, 0, 7); k.fill(); k.fillRect(x - 19, y - 14, 38, 9); k.fillStyle = '#CDBB92'; k.beginPath(); k.ellipse(x, y - 14, 19, 10, 0, 0, 7); k.fill(); k.fillStyle = '#2b4c5c'; k.beginPath(); k.ellipse(x, y - 14, 12, 6, 0, 0, 7); k.fill(); k.strokeStyle = '#6a4628'; k.lineWidth = 3; k.beginPath(); k.moveTo(x - 17, y - 14); k.lineTo(x - 17, y - 40); k.lineTo(x + 17, y - 40); k.lineTo(x + 17, y - 14); k.stroke(); },
   sheep(k, x, y, rnd) { for (const [dx, dy] of [[-14, 0], [12, 5], [3, -11]]) { shadowAtG(k, x + dx + 2, y + dy + 1, 13); k.fillStyle = '#4a3524'; k.fillRect(x + dx - 6, y + dy - 7, 2.5, 7); k.fillRect(x + dx + 4, y + dy - 7, 2.5, 7); k.fillStyle = '#e9e1cc'; k.beginPath(); k.ellipse(x + dx, y + dy - 11, 11, 7.5, 0, 0, 7); k.fill(); k.fillStyle = '#4a3524'; k.beginPath(); k.ellipse(x + dx + 11, y + dy - 12, 4.2, 3.6, 0, 0, 7); k.fill(); } },
+  house(k, x, y, rnd) { const w = 46 + rnd() * 22, h = 26 + rnd() * 12, wall = ['#d9bd86', '#cfae74', '#e2cb9a'][rnd() * 3 | 0], trim = rnd() < .5 ? '#a8452f' : '#2e7a74', s = 15;
+    shadowAtG(k, x + 14, y + 2, w * .85);
+    const face = (pts, c) => { k.beginPath(); pts.forEach((p, i) => i ? k.lineTo(p[0], p[1]) : k.moveTo(p[0], p[1])); k.closePath(); k.fillStyle = c; k.fill(); k.strokeStyle = 'rgba(52,34,16,.7)'; k.lineWidth = 1.4; k.stroke(); };
+    face([[x - w / 2, y - h], [x + w / 2, y - h], [x + w / 2, y], [x - w / 2, y]], wall);
+    face([[x + w / 2, y - h], [x + w / 2 + s, y - h - s * .7], [x + w / 2 + s, y - s * .7], [x + w / 2, y]], '#a98a58');
+    face([[x - w / 2, y - h], [x - w / 2 + s, y - h - s * .7], [x + w / 2 + s, y - h - s * .7], [x + w / 2, y - h]], '#b89a68');
+    face([[x - w / 2 + 6, y - h - 3], [x - w / 2 + s + 3, y - h - s * .7 + 2], [x + w / 2 + s - 7, y - h - s * .7 + 2], [x + w / 2 - 5, y - h - 3]], '#c9ad7b');
+    face([[x - 6, y], [x - 6, y - 14], [x, y - 19], [x + 6, y - 14], [x + 6, y]], '#5a3a20');
+    k.fillStyle = '#40301f'; for (const dx of [-w / 2 + 8, w / 2 - 15]) k.fillRect(x + dx, y - h + 9, 7, 9);
+    face([[x - 11, y - 20], [x + 11, y - 20], [x + 14, y - 14], [x - 14, y - 14]], trim);
+    for (let i = 0; i < 3; i++) { k.fillStyle = '#7a5432'; k.fillRect(x - w / 2 + 9 + i * w * .3, y - h + 2, 3, 3); } },
+  garden(k, x, y, rnd) { const P = [[x - 38, y - 6], [x, y + 13], [x + 38, y - 6], [x, y - 25]]; shadowAtG(k, x + 4, y + 2, 40);
+    k.beginPath(); P.forEach((p, i) => i ? k.lineTo(p[0], p[1]) : k.moveTo(p[0], p[1])); k.closePath(); k.fillStyle = '#5c6f31'; k.fill(); k.strokeStyle = '#e6d6ac'; k.lineWidth = 5; k.stroke(); k.strokeStyle = 'rgba(70,50,28,.6)'; k.lineWidth = 1.2; k.stroke();
+    for (let i = 0; i < 22; i++) { k.fillStyle = ['#7f9b48', '#8fae52', '#c8553d', '#e8c25a'][rnd() * 4 | 0]; k.beginPath(); k.arc(x + (rnd() - .5) * 48, y - 6 + (rnd() - .5) * 18, 2.5 + rnd() * 3.5, 0, 7); k.fill(); }
+    PROPS.tree(k, x, y - 8, rnd); },
+  pool(k, x, y) { shadowAtG(k, x + 4, y + 2, 40); const e = (rx, ry, dy, c) => { k.fillStyle = c; k.beginPath(); k.ellipse(x, y - dy, rx, ry, 0, 0, 7); k.fill(); };
+    e(36, 19, 2, '#8d7a58'); e(36, 19, 8, '#e3d4ab'); e(28, 14, 8, '#2f7f8a'); e(20, 9, 9, '#56a7ac'); e(8, 4, 12, '#e3d4ab'); k.strokeStyle = 'rgba(235,250,250,.85)'; k.lineWidth = 2; for (const dx of [-1, 1]) { k.beginPath(); k.moveTo(x, y - 24); k.quadraticCurveTo(x + dx * 10, y - 30, x + dx * 15, y - 10); k.stroke(); } k.fillStyle = '#cdbb92'; k.fillRect(x - 2.5, y - 24, 5, 13); },
   camel(k, x, y) { shadowAtG(k, x + 3, y + 2, 34); k.strokeStyle = '#8a6438'; k.lineWidth = 4; for (const dx of [-14, -7, 8, 15]) { k.beginPath(); k.moveTo(x + dx, y - 20); k.lineTo(x + dx, y); k.stroke(); } k.fillStyle = '#b88a52'; k.beginPath(); k.ellipse(x, y - 26, 21, 11, 0, 0, 7); k.fill(); k.beginPath(); k.ellipse(x - 3, y - 36, 9, 9, 0, 0, 7); k.fill(); k.strokeStyle = '#b88a52'; k.lineWidth = 7; k.lineCap = 'round'; k.beginPath(); k.moveTo(x + 17, y - 28); k.quadraticCurveTo(x + 29, y - 30, x + 27, y - 48); k.stroke(); k.beginPath(); k.ellipse(x + 31, y - 50, 7, 4.5, .2, 0, 7); k.fill(); k.fillStyle = '#8a2e28'; k.fillRect(x - 10, y - 33, 15, 11); },
 };
 /* شخص صغير: ظل، رداء، رأس، عمامة */
@@ -213,14 +232,17 @@ function walkers(t) { return WALKS.map(([a, b, c, d, v], i) => { const len = Mat
   return { x: a + (c - a) * f, y: b + (d - b) * f, coat: COATS[i % COATS.length], step: REDUCED ? 0 : Math.sin(t * 7 + i) }; }).sort((p, q) => p.y - q.y); }
 /* توزيع ثابت للتفاصيل على الأرض بعيداً عن القطع والطرق */
 function scatterProps(k, rnd) {
-  const free = (x, y) => D.PLOTS.every(p => { const [px, py] = pos(p), [w, d] = SZ(p); return Math.abs(x - px) / (w / 2 + 26) + Math.abs(y - py) / (d / 2 + 26) > 1.12; }) && Math.abs(x - 445) > 52;
-  const placed = [], put = (list, x0, y0, x1, y1, n, gap) => { for (let i = 0, tries = 0; i < n && tries < 600; tries++) { const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0); if (!free(x, y) || placed.some(q => Math.hypot(q[0] - x, q[1] - y) < gap)) continue; placed.push([x, y, list[i % list.length]]); i++; } };
-  const town = ['jars', 'sacks', 'bush', 'cart', 'stall', 'logs', 'tree', 'well', 'jars', 'bush', 'sacks', 'tree'];
-  put(town, 70, 290, 750, 640, 14, 70); put(town.slice().reverse(), 60, 760, 750, 1210, 22, 70); put(town.slice(3).concat(town), 60, 1310, 690, 1690, 17, 70);
-  put(['sheep', 'camel', 'tree', 'bush', 'cart', 'sheep', 'tree', 'bush'], 40, 1900, 960, 2470, 30, 85);
-  put(['bush', 'tree'], 865, 260, 970, 1600, 14, 60);
+  const free = (x, y, pad = 14) => D.PLOTS.every(p => { const [px, py] = pos(p), [w, d] = SZ(p); return Math.abs(x - px) / (w / 2 + pad) + Math.abs(y - py) / (d / 2 + pad) > 1.12; }) && Math.abs(x - 445) > 40 + pad;
+  const placed = [], put = (list, x0, y0, x1, y1, n, gap, pad) => { for (let i = 0, tries = 0; i < n && tries < 1500; tries++) { const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0); if (!free(x, y, pad) || placed.some(q => Math.hypot(q[0] - x, q[1] - y) < Math.max(gap, q[3]))) continue; placed.push([x, y, list[i % list.length], gap]); i++; } };
+  const big = ['house', 'house', 'garden', 'house', 'pool', 'house', 'garden'];
+  /* الكبار أولاً (بيوت وحدائق وبرك) ثم التفاصيل الصغيرة في ما بقي */
+  put(big, 90, 280, 730, 630, 12, 82, 36); put(big.slice(2).concat(big), 80, 780, 740, 1200, 16, 82, 36); put(big.slice(4).concat(big), 80, 1340, 670, 1680, 11, 82, 36);
+  const town = ['jars', 'sacks', 'bush', 'cart', 'stall', 'logs', 'tree', 'well', 'jars', 'bush', 'stall', 'tree'];
+  put(town, 70, 280, 750, 650, 26, 44); put(town.slice().reverse(), 60, 760, 750, 1215, 40, 44); put(town.slice(3).concat(town), 60, 1310, 690, 1690, 30, 44);
+  put(['sheep', 'camel', 'tree', 'bush', 'cart', 'sheep', 'tree', 'bush'], 40, 1900, 960, 2470, 44, 70);
+  put(['bush', 'tree'], 865, 260, 970, 1600, 24, 46);
   for (const [x, y, type] of placed.sort((a, b) => a[1] - b[1])) PROPS[type](k, x, y, rnd);
-  for (let i = 0, n = 0; i < 400 && n < 26; i++) { const x = 60 + rnd() * 690, y = 290 + rnd() * 1400; if (!free(x, y) || (y > 640 && y < 750) || (y > 1220 && y < 1300) || placed.some(q => Math.hypot(q[0] - x, q[1] - y) < 45)) continue; n++; figure(k, x, y, COATS[n % COATS.length], 0); }
+  for (let i = 0, n = 0; i < 900 && n < 60; i++) { const x = 60 + rnd() * 690, y = 290 + rnd() * 1400; if (!free(x, y) || (y > 640 && y < 750) || (y > 1220 && y < 1300) || placed.some(q => Math.hypot(q[0] - x, q[1] - y) < 30)) continue; n++; figure(k, x, y, COATS[n % COATS.length], 0); }
 }
 
 function buildGround() {

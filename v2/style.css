@@ -173,3 +173,4 @@ hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 @media (max-width:340px){.chip svg{display:block;width:19px;height:19px}}
 #sheetBar #sheetTitle{font-family:Cairo,sans-serif;font-weight:800;color:#ffe2a8;letter-spacing:0}
 #toasts>*{background:linear-gradient(#f3dfae,#d9b978);color:#3a220c;border:2px solid #7a5424;box-shadow:0 3px 8px rgba(0,0,0,.45);font-weight:700}
+#builders:has(.bslot:nth-child(4)) .bslot svg{display:none}#builders:has(.bslot:nth-child(4)) .bslot small{font-size:9px}
