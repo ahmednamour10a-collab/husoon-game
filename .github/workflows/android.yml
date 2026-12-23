@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths: ['v2/**', 'android-v2/**', '.github/workflows/android.yml']
   workflow_dispatch:
+  # مرتين بالأسبوع حتى بلا كومِتات: ذاكرة مفتاح التوقيع تُحذف بعد ٧ أيام بلا استعمال. لا يَنشر إصداراً.
+  schedule:
+    - cron: '17 3 * * 1,4'
 
 permissions:
   contents: read
@@ -86,7 +89,7 @@ jobs:
 
   release:
     needs: [build, smoke]
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: write
