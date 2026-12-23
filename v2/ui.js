@@ -106,7 +106,7 @@ const ART = (() => {
   function drawSprite(im, x, y, d, type) {
     const K = (WORLD_W[type] || 2 * d) / (FOOT[type] || 384), bb = bbox(im), drawW = (ART_W[type] || 384) * K, s = drawW / bb.w;
     const bottom = type === 'gate' ? y + 224 * K : y + d / 2;
-    if (type !== 'gate') { const cy = bottom - (type === 'castle' ? 128 : 96) * K; ell(x + drawW * .03, cy + drawW * .08, drawW * .44, drawW * .17, 'rgba(0,0,0,.26)'); }   /* ظل في الكود: الصور بلا ظل مخبوز */
+    if (type !== 'gate') { const cy = bottom - (type === 'castle' ? 128 : 96) * K; soft(g, x + drawW * .07, cy + drawW * .1, drawW * .62, drawW * .27, '35,20,8', .5); soft(g, x + drawW * .02, cy + drawW * .09, drawW * .42, drawW * .15, '25,14,4', .42); }   /* ظل في الكود: الصور بلا ظل مخبوز */
     const ox = x - bb.cx * s, oy = bottom - bb.y1 * s, iw = im.naturalWidth, ih = im.naturalHeight;
     g.drawImage(im, ox, oy, iw * s, ih * s);
     for (const z of ART_ZOOM[type] || []) {   /* مناطق صغيرة مهمة (شعار الهلال الأحمر) تُكبَّر في الرسم فقط؛ الصورة الأصلية لا تُلمس */
@@ -184,6 +184,45 @@ function drawSite(x, y, t, pr, d) { const sc = ART.get('city/fx_scaffold.png'); 
 /* المدينة الثابتة تُرسم مرة واحدة: رمل، جرف، نهر، ثلاث شرفات بدرج، سور منحنٍ على النهر وسور أمامي وبوابة، طرق، نخيل */
 let groundCv = null;
 const PALMS = [[60, 1800, 1.1], [60, 560, .9], [920, 1640, 1.2], [900, 1960, 1.1], [940, 2330, 1.2], [90, 2260, 1.1], [250, 2420, 1], [780, 2440, 1.1], [60, 2000, 1], [270, 860, .8], [100, 1260, .8], [760, 1500, .8], [860, 330, 1]];   /* مواضع النخيل: ترسمها الأرضية وتحوم حولها الفراشات */
+/* ───── حياة الأرض: تنويع، ظلال، حدود مكسّرة، وتفاصيل صغيرة — كلها بالكود وبلا صور ───── */
+const soft = (k, x, y, rx, ry, rgb, a) => { k.save(); k.translate(x, y); k.scale(1, ry / rx); const gr = k.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(.6, `rgba(${rgb},${a * .6})`); gr.addColorStop(1, `rgba(${rgb},0)`); k.fillStyle = gr; k.fillRect(-rx, -rx, rx * 2, rx * 2); k.restore(); };
+const blob = (k, x, y, r, rnd, fill) => { k.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, q = r * (.55 + rnd() * .75); const px = x + Math.cos(a) * q * 1.5, py = y + Math.sin(a) * q * .7; i ? k.lineTo(px, py) : k.moveTo(px, py); } k.closePath(); k.fillStyle = fill; k.fill(); };
+const pebble = (k, x, y, r, rnd) => { k.fillStyle = 'rgba(40,28,16,.28)'; k.beginPath(); k.ellipse(x + 1.5, y + 2, r * 1.3, r * .7, 0, 0, 7); k.fill(); k.fillStyle = rnd() < .5 ? '#8d7a58' : '#d8c79c'; k.beginPath(); k.ellipse(x, y, r * 1.25, r * .8, rnd() - .5, 0, 7); k.fill(); };
+const tuft = (k, x, y, rnd) => { k.lineWidth = 2.2; for (let i = -3; i <= 3; i++) { k.strokeStyle = rnd() < .5 ? '#6d7f3a' : '#8a9448'; k.beginPath(); k.moveTo(x + i * 2.2, y); k.quadraticCurveTo(x + i * 3.5, y - 7, x + i * 5 + (rnd() - .5) * 4, y - 10 - rnd() * 8); k.stroke(); } };
+const shadowAtG = (k, x, y, rx) => soft(k, x, y, rx, rx * .42, '35,22,10', .42);
+const PROPS = {
+  bush(k, x, y, rnd) { shadowAtG(k, x + 4, y + 2, 22); for (let i = 0; i < 7; i++) { k.fillStyle = ['#56702f', '#6b8a3c', '#7f9b48'][i % 3]; k.beginPath(); k.arc(x + (rnd() - .5) * 24, y - 7 - rnd() * 12 - (i % 3) * 2, 6 + rnd() * 5, 0, 7); k.fill(); } },
+  tree(k, x, y, rnd) { shadowAtG(k, x + 10, y + 3, 34); k.fillStyle = '#6a4a2c'; k.fillRect(x - 3, y - 24, 6, 24); for (let i = 0; i < 11; i++) { k.fillStyle = ['#4d672c', '#647f37', '#809a47'][Math.min(2, i / 4 | 0)]; k.beginPath(); k.arc(x + (rnd() - .5) * 30 - i * .4, y - 30 - rnd() * 20 - i, 10 + rnd() * 5, 0, 7); k.fill(); } },
+  jars(k, x, y, rnd) { shadowAtG(k, x + 3, y + 2, 20); for (const [dx, h] of [[-9, 17], [5, 22], [15, 14]]) { k.fillStyle = '#9a5a36'; k.beginPath(); k.ellipse(x + dx, y - h / 2, h * .34, h / 2, 0, 0, 7); k.fill(); k.fillStyle = '#c8824f'; k.beginPath(); k.ellipse(x + dx - 2, y - h / 2 - 2, h * .15, h * .26, 0, 0, 7); k.fill(); k.fillStyle = '#6e3c22'; k.fillRect(x + dx - 3.5, y - h - 2, 7, 4); } },
+  sacks(k, x, y) { shadowAtG(k, x + 4, y + 2, 22); for (const [dx, dy] of [[-9, 0], [9, 1], [0, -9]]) { k.fillStyle = '#b89a66'; k.beginPath(); k.ellipse(x + dx, y - 8 + dy, 10, 8.5, 0, 0, 7); k.fill(); k.fillStyle = '#d8bd86'; k.beginPath(); k.ellipse(x + dx - 3, y - 11 + dy, 5, 3.5, 0, 0, 7); k.fill(); k.strokeStyle = '#6f5432'; k.lineWidth = 1.5; k.beginPath(); k.moveTo(x + dx - 3, y - 16 + dy); k.lineTo(x + dx + 3, y - 14 + dy); k.stroke(); } },
+  logs(k, x, y) { shadowAtG(k, x, y + 3, 28); for (const [dx, dy] of [[-4, 0], [6, -6], [0, -12]]) { k.strokeStyle = '#7a5432'; k.lineWidth = 8; k.lineCap = 'round'; k.beginPath(); k.moveTo(x - 20 + dx, y - 4 + dy); k.lineTo(x + 18 + dx, y - 8 + dy); k.stroke(); k.fillStyle = '#d8ae72'; k.beginPath(); k.arc(x + 18 + dx, y - 8 + dy, 3.5, 0, 7); k.fill(); } },
+  cart(k, x, y) { shadowAtG(k, x, y + 4, 36); k.fillStyle = '#7a5230'; k.fillRect(x - 22, y - 24, 40, 13); k.fillStyle = '#a5744a'; k.fillRect(x - 22, y - 27, 40, 5); k.fillStyle = '#c9a862'; k.beginPath(); k.ellipse(x - 3, y - 27, 17, 9, 0, Math.PI, 0); k.fill(); k.strokeStyle = '#6a4628'; k.lineWidth = 3; k.beginPath(); k.moveTo(x + 18, y - 17); k.lineTo(x + 38, y - 10); k.stroke(); for (const dx of [-12, 10]) { k.strokeStyle = '#3d2a1a'; k.lineWidth = 3; k.beginPath(); k.arc(x + dx, y - 8, 9, 0, 7); k.stroke(); k.lineWidth = 1.2; for (let a = 0; a < 3.1; a += 1.05) { k.beginPath(); k.moveTo(x + dx - Math.cos(a) * 9, y - 8 - Math.sin(a) * 9); k.lineTo(x + dx + Math.cos(a) * 9, y - 8 + Math.sin(a) * 9); k.stroke(); } } },
+  stall(k, x, y, rnd) { shadowAtG(k, x + 5, y + 4, 42); const c = rnd() < .5 ? '#a8452f' : '#2e7a74'; k.fillStyle = '#6a4628'; k.fillRect(x - 25, y - 36, 4, 36); k.fillRect(x + 21, y - 36, 4, 36); k.fillStyle = '#9a6a44'; k.fillRect(x - 24, y - 16, 48, 9); for (let i = 0; i < 9; i++) { k.fillStyle = ['#d9a43a', '#b8452f', '#7f9b48'][i % 3]; k.beginPath(); k.arc(x - 18 + i * 4.6, y - 18, 3.2, 0, 7); k.fill(); } for (let i = 0; i < 6; i++) { k.fillStyle = i % 2 ? '#e8dcbc' : c; k.beginPath(); k.moveTo(x - 30 + i * 10, y - 34); k.lineTo(x - 26 + i * 9, y - 50); k.lineTo(x - 17 + i * 9, y - 50); k.lineTo(x - 20 + i * 10, y - 34); k.closePath(); k.fill(); } },
+  well(k, x, y) { shadowAtG(k, x + 5, y + 3, 30); k.fillStyle = '#76686A'; k.beginPath(); k.ellipse(x, y - 5, 19, 10, 0, 0, 7); k.fill(); k.fillRect(x - 19, y - 14, 38, 9); k.fillStyle = '#CDBB92'; k.beginPath(); k.ellipse(x, y - 14, 19, 10, 0, 0, 7); k.fill(); k.fillStyle = '#2b4c5c'; k.beginPath(); k.ellipse(x, y - 14, 12, 6, 0, 0, 7); k.fill(); k.strokeStyle = '#6a4628'; k.lineWidth = 3; k.beginPath(); k.moveTo(x - 17, y - 14); k.lineTo(x - 17, y - 40); k.lineTo(x + 17, y - 40); k.lineTo(x + 17, y - 14); k.stroke(); },
+  sheep(k, x, y, rnd) { for (const [dx, dy] of [[-14, 0], [12, 5], [3, -11]]) { shadowAtG(k, x + dx + 2, y + dy + 1, 13); k.fillStyle = '#4a3524'; k.fillRect(x + dx - 6, y + dy - 7, 2.5, 7); k.fillRect(x + dx + 4, y + dy - 7, 2.5, 7); k.fillStyle = '#e9e1cc'; k.beginPath(); k.ellipse(x + dx, y + dy - 11, 11, 7.5, 0, 0, 7); k.fill(); k.fillStyle = '#4a3524'; k.beginPath(); k.ellipse(x + dx + 11, y + dy - 12, 4.2, 3.6, 0, 0, 7); k.fill(); } },
+  camel(k, x, y) { shadowAtG(k, x + 3, y + 2, 34); k.strokeStyle = '#8a6438'; k.lineWidth = 4; for (const dx of [-14, -7, 8, 15]) { k.beginPath(); k.moveTo(x + dx, y - 20); k.lineTo(x + dx, y); k.stroke(); } k.fillStyle = '#b88a52'; k.beginPath(); k.ellipse(x, y - 26, 21, 11, 0, 0, 7); k.fill(); k.beginPath(); k.ellipse(x - 3, y - 36, 9, 9, 0, 0, 7); k.fill(); k.strokeStyle = '#b88a52'; k.lineWidth = 7; k.lineCap = 'round'; k.beginPath(); k.moveTo(x + 17, y - 28); k.quadraticCurveTo(x + 29, y - 30, x + 27, y - 48); k.stroke(); k.beginPath(); k.ellipse(x + 31, y - 50, 7, 4.5, .2, 0, 7); k.fill(); k.fillStyle = '#8a2e28'; k.fillRect(x - 10, y - 33, 15, 11); },
+};
+/* شخص صغير: ظل، رداء، رأس، عمامة */
+function figure(k, x, y, coat, step) { k.fillStyle = 'rgba(30,20,10,.32)'; k.beginPath(); k.ellipse(x + 2, y + 1, 9, 3.5, 0, 0, 7); k.fill(); k.strokeStyle = '#3a2718'; k.lineWidth = 3; k.beginPath(); k.moveTo(x - 2, y - 9); k.lineTo(x - 3 - step * 3, y); k.moveTo(x + 2, y - 9); k.lineTo(x + 3 + step * 3, y); k.stroke();
+  k.fillStyle = coat; k.beginPath(); k.moveTo(x - 8, y - 7); k.lineTo(x - 4.5, y - 24); k.lineTo(x + 4.5, y - 24); k.lineTo(x + 8, y - 7); k.closePath(); k.fill(); k.strokeStyle = 'rgba(35,22,12,.7)'; k.lineWidth = 1.2; k.stroke();
+  k.fillStyle = '#c58c62'; k.beginPath(); k.arc(x, y - 28, 4.6, 0, 7); k.fill(); k.fillStyle = '#efe6d0'; k.beginPath(); k.arc(x, y - 30.5, 4.8, Math.PI, 0); k.fill(); }
+const COATS = ['#8a2e28', '#2e6e6a', '#c29a4a', '#5b4a7a', '#4f6a35', '#a5603a'];
+/* مارّة يمشون ذهاباً وإياباً على الطرق: [x1,y1,x2,y2,سرعة] */
+const WALKS = [[432, 720, 432, 1190, 22], [458, 1190, 458, 730, 19], [437, 1300, 437, 1660, 24], [456, 1760, 456, 1330, 21], [445, 420, 445, 640, 17], [447, 1800, 468, 1925, 15], [480, 1975, 850, 2160, 20], [780, 2330, 490, 2360, 18], [180, 2190, 450, 1975, 23], [80, 690, 330, 678, 14], [560, 1242, 730, 1232, 16]];
+function walkers(t) { return WALKS.map(([a, b, c, d, v], i) => { const len = Math.hypot(c - a, d - b), u = ((REDUCED ? 0 : t) * v + i * 131) % (len * 2), f = (u < len ? u : len * 2 - u) / len;
+  return { x: a + (c - a) * f, y: b + (d - b) * f, coat: COATS[i % COATS.length], step: REDUCED ? 0 : Math.sin(t * 7 + i) }; }).sort((p, q) => p.y - q.y); }
+/* توزيع ثابت للتفاصيل على الأرض بعيداً عن القطع والطرق */
+function scatterProps(k, rnd) {
+  const free = (x, y) => D.PLOTS.every(p => { const [px, py] = pos(p), [w, d] = SZ(p); return Math.abs(x - px) / (w / 2 + 26) + Math.abs(y - py) / (d / 2 + 26) > 1.12; }) && Math.abs(x - 445) > 52;
+  const placed = [], put = (list, x0, y0, x1, y1, n, gap) => { for (let i = 0, tries = 0; i < n && tries < 600; tries++) { const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0); if (!free(x, y) || placed.some(q => Math.hypot(q[0] - x, q[1] - y) < gap)) continue; placed.push([x, y, list[i % list.length]]); i++; } };
+  const town = ['jars', 'sacks', 'bush', 'cart', 'stall', 'logs', 'tree', 'well', 'jars', 'bush', 'sacks', 'tree'];
+  put(town, 70, 290, 750, 640, 14, 70); put(town.slice().reverse(), 60, 760, 750, 1210, 22, 70); put(town.slice(3).concat(town), 60, 1310, 690, 1690, 17, 70);
+  put(['sheep', 'camel', 'tree', 'bush', 'cart', 'sheep', 'tree', 'bush'], 40, 1900, 960, 2470, 30, 85);
+  put(['bush', 'tree'], 865, 260, 970, 1600, 14, 60);
+  for (const [x, y, type] of placed.sort((a, b) => a[1] - b[1])) PROPS[type](k, x, y, rnd);
+  for (let i = 0, n = 0; i < 400 && n < 26; i++) { const x = 60 + rnd() * 690, y = 290 + rnd() * 1400; if (!free(x, y) || (y > 640 && y < 750) || (y > 1220 && y < 1300) || placed.some(q => Math.hypot(q[0] - x, q[1] - y) < 45)) continue; n++; figure(k, x, y, COATS[n % COATS.length], 0); }
+}
+
 function buildGround() {
   const K = 1.5, c = document.createElement('canvas'); c.width = WW * K; c.height = WH * K; const k = c.getContext('2d'); k.scale(K, K);
   let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -194,6 +233,8 @@ function buildGround() {
   /* الرمل: الخامة، وإلا #B5A375 بحبيبات خفيفة */
   k.fillStyle = sand || '#B5A375'; k.fillRect(0, 0, WW, WH);
   for (let i = 0; i < 5200; i++) { const x = rnd() * WW, y = rnd() * WH, r = 1.2 + rnd() * 3.2; const c = rnd() < .5 ? 'rgba(207,190,142,.30)' : 'rgba(132,114,78,.20)'; if (sand) continue; k.fillStyle = c; k.beginPath(); k.ellipse(x, y, r * 1.8, r, 0, 0, 7); k.fill(); }
+  /* تفاوت لوني واسع يكسر تكرار الخامة */
+  for (let i = 0; i < 150; i++) soft(k, rnd() * WW, rnd() * WH, 70 + rnd() * 160, 40 + rnd() * 90, rnd() < .5 ? '255,236,180' : '105,78,40', .13 + rnd() * .12);
   /* الجرف والشلال في الأعلى */
   kp([[0, 0], [1000, 0], [1000, 150], [900, 190], [600, 175], [330, 130], [140, 190], [0, 280]], '#8a7455');
   for (let i = 0; i < 26; i++) { const x = rnd() * 1000, y = 20 + rnd() * 140; k.strokeStyle = rnd() < .5 ? 'rgba(60,44,28,.35)' : 'rgba(214,190,140,.25)'; k.lineWidth = 3 + rnd() * 5; k.beginPath(); k.moveTo(x, y); k.lineTo(x + 40 + rnd() * 60, y + (rnd() - .5) * 8); k.stroke(); }
@@ -205,14 +246,27 @@ function buildGround() {
   const slab = (pts, h, top, face) => { const n = pts.length;
     k.beginPath(); pts.forEach((p, i) => i ? k.lineTo(p[0], p[1] + h) : k.moveTo(p[0], p[1] + h)); for (let i = n - 1; i >= 0; i--) k.lineTo(pts[i][0], pts[i][1]); k.closePath(); k.fillStyle = face; k.fill();
     kp(pts, paving || top); k.save(); k.beginPath(); pts.forEach((p, i) => i ? k.lineTo(p[0], p[1]) : k.moveTo(p[0], p[1])); k.closePath(); k.clip();
+    if (paving) { const im = ART.ground('paving'), q = k.createPattern(im, 'repeat'); q.setTransform(new DOMMatrix([.83, 0, 0, .57, pts[0][0] + 317, pts[0][1] + 131])); k.globalAlpha = .38; k.fillStyle = q; k.fillRect(0, pts[0][1] - 40, WW, pts[2][1] - pts[0][1] + 120); k.globalAlpha = 1; }
+    for (let i = 0; i < 70; i++) soft(k, rnd() * WW, pts[0][1] + rnd() * (pts[2][1] - pts[0][1]), 45 + rnd() * 130, 28 + rnd() * 70, rnd() < .45 ? '255,238,196' : '96,66,32', .12 + rnd() * .2);
+    /* عتمة عند الأطراف، وظل جدار الشرفة الأعلى */
+    for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0]]) for (let u = 0; u <= 1; u += .06) soft(k, pts[a][0] + (pts[b][0] - pts[a][0]) * u, pts[a][1] + (pts[b][1] - pts[a][1]) * u, 62, 40, '60,40,18', .16);
+    { const gr = k.createLinearGradient(0, pts[0][1], 0, pts[0][1] + 95); gr.addColorStop(0, 'rgba(45,28,10,.38)'); gr.addColorStop(1, 'rgba(45,28,10,0)'); k.fillStyle = gr; k.fillRect(0, pts[0][1] - 20, WW, 115); }
     if (!paving) { k.strokeStyle = 'rgba(110,92,60,.16)'; k.lineWidth = 1.5; for (let y = pts[0][1]; y < pts[2][1] + 60; y += 34) { k.beginPath(); k.moveTo(0, y); k.lineTo(1000, y + 14); k.stroke(); } for (let x = 0; x < 1000; x += 68) { k.beginPath(); k.moveTo(x, pts[0][1] - 20); k.lineTo(x - 40, pts[2][1] + 60); k.stroke(); } } k.restore();
     k.strokeStyle = 'rgba(60,45,28,.35)'; k.lineWidth = 2; for (let x = pts[0][0] + 20; x < pts[1][0]; x += 52) { const f = (x - pts[0][0]) / (pts[1][0] - pts[0][0]); const y = pts[3][1] + (pts[2][1] - pts[3][1]) * f; k.beginPath(); k.moveTo(x, pts[3][1] + (pts[2][1] - pts[3][1]) * f + 4); k.lineTo(x, pts[3][1] + (pts[2][1] - pts[3][1]) * f + h - 3); k.stroke(); }
-    k.beginPath(); k.moveTo(pts[3][0], pts[3][1]); k.lineTo(pts[2][0], pts[2][1]); k.strokeStyle = '#F0E4C6'; k.lineWidth = 5; k.stroke(); };
+    k.beginPath(); k.moveTo(pts[3][0], pts[3][1]); k.lineTo(pts[2][0], pts[2][1]); k.strokeStyle = 'rgba(240,228,198,.55)'; k.lineWidth = 3; k.setLineDash([46, 7, 21, 5]); k.stroke(); k.setLineDash([]); };
   const T1 = [[40, 230], [760, 200], [800, 640], [40, 690]], T2 = [[30, 720], [800, 690], [790, 1230], [30, 1250]], T3 = [[20, 1280], [760, 1260], [690, 1700], [20, 1720]];
   slab(T1, 40, '#D6C9A6', '#8c7c5a'); slab(T2, 40, '#D2C59F', '#8c7c5a'); slab(T3, 40, '#CEC09A', '#8c7c5a');
+  /* حدود مكسّرة: رمل يزحف على الرصف، حصى، وأعشاب — لا خط مستقيم بين الخامتين */
+  for (const P of [T1, T2, T3]) for (const [a, b, h] of [[0, 1, 0], [1, 2, 0], [3, 0, 0], [3, 2, 40]]) { const [x0, y0] = P[a], [x1, y1] = P[b], len = Math.hypot(x1 - x0, y1 - y0);
+    for (let u = 0; u < len; u += 17) { const x = x0 + (x1 - x0) * u / len + (rnd() - .5) * 14, y = y0 + (y1 - y0) * u / len + h + (rnd() - .5) * 10;
+      if (h && Math.abs(x - 445) < 70) continue;
+      if (rnd() < (h ? .35 : .85)) blob(k, x, y, 8 + rnd() * (h ? 9 : 17), rnd, sand || '#B5A375');
+      for (let j = 0; j < 2; j++) if (rnd() < .55) pebble(k, x + (rnd() - .5) * 40, y + (rnd() - .5) * 30, 2.5 + rnd() * 4.5, rnd);
+      if (rnd() < (h ? .3 : .2)) tuft(k, x + (rnd() - .5) * 20, y + 4, rnd); } }
   /* طرق: محور رئيسي وأفرع إلى كل قطعة */
   k.lineCap = 'round'; k.lineJoin = 'round';
-  const road = (pts, w) => { k.beginPath(); pts.forEach((p, i) => i ? k.lineTo(p[0], p[1]) : k.moveTo(p[0], p[1])); k.strokeStyle = '#A8976C'; k.lineWidth = w + 8; k.stroke(); k.strokeStyle = '#D2C9B8'; k.lineWidth = w; k.stroke(); };
+  const road = (pts, w) => { k.beginPath(); pts.forEach((p, i) => i ? k.lineTo(p[0], p[1]) : k.moveTo(p[0], p[1])); k.strokeStyle = 'rgba(95,70,38,.28)'; k.lineWidth = w + 14; k.stroke(); k.strokeStyle = 'rgba(178,148,98,.78)'; k.lineWidth = w; k.stroke(); k.strokeStyle = 'rgba(226,204,154,.4)'; k.lineWidth = w * .45; k.stroke();
+    for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], len = Math.hypot(x1 - x0, y1 - y0) || 1; for (let u = 0; u < len; u += 13) { const side = (rnd() < .5 ? -1 : 1) * (w / 2 + rnd() * 6); pebble(k, x0 + (x1 - x0) * u / len - (y1 - y0) / len * side, y0 + (y1 - y0) * u / len + (x1 - x0) / len * side, 1.5 + rnd() * 3, rnd); } } };
   road([[445, 700], [445, 1800]], 40);
   for (const id of Object.keys(LOTS)) { if (/^(wall|gate|watch|arrow|farm|lumber|quarry|tent|hospital)/.test(id)) continue; const [x, y] = LOTS[id]; if (Math.abs(x - 445) > 40) road([[445, y + 6], [x, y + 6]], 20); }
   road([[445, 1800], [470, 1930]], 40);
@@ -240,6 +294,10 @@ function buildGround() {
   for (const [x, y, s] of PALMS) palm(x, y, s);
   for (const [x, y] of [[330, 880], [560, 1090], [90, 1560], [330, 1690], [700, 1720], [860, 2100], [180, 2130]]) crate(x, y);
   tent(920, 2160, '#B65A3C'); tent(120, 2390, '#CDBB92'); tent(860, 2400, '#B65A3C');
+  scatterProps(k, rnd);
+  /* تغميق الحدود لعمق المشهد */
+  const edge = (x0, y0, x1, y1, rx, ry, rw, rh, a) => { const gr = k.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, `rgba(30,18,6,${a})`); gr.addColorStop(1, 'rgba(30,18,6,0)'); k.fillStyle = gr; k.fillRect(rx, ry, rw, rh); };
+  edge(0, 0, 170, 0, 0, 0, 170, WH, .42); edge(1000, 0, 830, 0, 830, 0, 170, WH, .42); edge(0, WH, 0, WH - 240, 0, WH - 240, WW, 240, .45); edge(0, 0, 0, 160, 0, 0, WW, 160, .3);
   groundCv = c; }
 
 function lock(x, y, c) { g.fillStyle = c; g.fillRect(x - 9, y - 4, 18, 14); g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 4, 6, Math.PI, 0); g.stroke(); }
@@ -284,9 +342,11 @@ function drawCity(now) {
   const S = E.S, cl = E.castleLv();
   const nextU = Math.min(...D.PLOTS.filter(p => p.unlock > cl).map(p => p.unlock), 1e9);
   const order = [...D.PLOTS].sort((a, b) => pos(a)[1] - pos(b)[1]);
-  const ov = [], ovTop = [];   /* لوح الاسم والشارات تُرسم بعد كل المباني حتى لا يغطيها مبنى مجاور */
+  const ov = [], ovTop = [];
+  const men = walkers(t); let mi = 0; const walkTo = y => { while (mi < men.length && men[mi].y < y) { const m = men[mi++]; figure(g, m.x, m.y, m.coat, m.step); } };   /* لوح الاسم والشارات تُرسم بعد كل المباني حتى لا يغطيها مبنى مجاور */
   for (const p of order) {
     const [x, y] = pos(p), [w, d] = SZ(p), sc = DSC(p), b = S.b[p.id], lv = b ? b.lv : 0, open = cl >= p.unlock, building = lv > 0 || p.id === 'gate';
+    walkTo(y + d / 2 - 20);
     const art = ART.building(p.type); if (!art && ART.waiting(p.type)) continue;   /* الصورة في الطريق: لا نومض برسم الكود القديم */
     /* قاعدة أحمد: إن وُجد ملف الصورة فهي تُرسم دائماً، فارغة القطعة أو مبنية أو مقفلة؛ رسم الكود احتياطي فقط حين لا ملف */
     const putArt = () => { if (art) ART.drawSprite(art, x, y, d, p.type); else if (DRAW[p.type]) { g.save(); g.translate(x, y); g.scale(sc, sc); DRAW[p.type](0, 0, lv || 1, t); g.restore(); } };
@@ -312,6 +372,7 @@ function drawCity(now) {
         ov.push(() => { if (bi.ok) upBadge(col ? x - sep : x, by, R); if (col) collectDot(bi.ok ? x + sep : x, by, R * .6, t + p.c); }); }
     }
   }
+  walkTo(1e9);
   drawParts(t);
   for (const f of ov) f();
   for (const f of ovTop) f();
