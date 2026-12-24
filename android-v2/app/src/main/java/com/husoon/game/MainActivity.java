@@ -1,5 +1,8 @@
 package com.husoon.game;
 import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.webkit.JavascriptInterface;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.WindowManager;
@@ -32,6 +35,8 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100);
         web.setBackgroundColor(0xFF0E0806);
+        /* الصفحة الوحيدة المحمّلة هي ملفات اللعبة من داخل الحزمة، فالجسر لا يراه محتوى خارجي */
+        web.addJavascriptInterface(new Bridge(), "HusoonNative");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 if (!HOST.equals(r.getUrl().getHost())) return null;
@@ -46,7 +51,7 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(final WebView v, String url) {
                 /* سطر فحص في السجل يقرؤه اختبار المحاكي */
                 v.postDelayed(new Runnable() { public void run() {
-                    v.evaluateJavascript("(function(){try{return 'top='+document.getElementById('top').children.length+' castle='+!!ART.building('castle')+' gate='+!!ART.building('gate')+' paving='+!!ART.ground('paving')}catch(e){return 'error '+e}})()",
+                    v.evaluateJavascript("(function(){try{return 'top='+document.getElementById('top').children.length+' castle='+!!ART.building('castle')+' gate='+!!ART.building('gate')+' paving='+!!ART.ground('paving')+' notify='+!!(window.NOTIFY&&NOTIFY.available)}catch(e){return 'error '+e}})()",
                         new android.webkit.ValueCallback<String>() { public void onReceiveValue(String x) { Log.i("HUSOON", "BOOT " + x); } });
                 } }, 10000);
             }
@@ -59,6 +64,17 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    private class Bridge {
+        @JavascriptInterface public void schedule(String json) { Notes.schedule(MainActivity.this, json); }
+        @JavascriptInterface public void cancel() { Notes.cancel(MainActivity.this); }
+        @JavascriptInterface public void askPermission() {
+            if (Build.VERSION.SDK_INT >= 33) runOnUiThread(new Runnable() { public void run() {
+                if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1);
+            } });
+        }
     }
 
     private static String mime(String p) {

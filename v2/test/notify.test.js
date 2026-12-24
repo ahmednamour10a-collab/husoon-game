@@ -1,0 +1,14 @@
+const vm=require('vm'),fs=require('fs');global.localStorage={getItem(){return null},setItem(){}};
+const N=vm.runInThisContext(fs.readFileSync(__dirname+'/../notify.js','utf8')+';NOTIFY');
+let f=0;const ok=(c,m)=>{if(!c){f++;console.log('FAIL',m)}else console.log('PASS',m)};
+const noon=new Date(2026,0,10,12,0,0).getTime(),min=60e3;
+const S={clock:1000,b:{a:{up:{end:1000+30*min,to:2}},c:{}},train:{x:{end:1000+35*min}},heal:{end:1000+30e3},tech:{cur:null},marches:[{state:'out',start:1000,arrive:1000+60*min},{state:'back',back:1000+200*min}]};
+const names=k=>k;const p=N.plan(S,noon,1,names);
+ok(p.length===3,'near events merge, under a minute is skipped');ok(p[0].at===noon+35*min&&p[0].text==='build، train','merged note fires when the last one is done');
+ok(p[1].at===noon+120*min&&p[2].at===noon+200*min,'march out reports its return time, not arrival');
+ok(N.plan(S,noon,10,names)[0].at===noon+3.5*min,'game speed scales the delay');
+const night=new Date(2026,0,10,23,30).getTime(),early=new Date(2026,0,11,3,0).getTime(),eight=new Date(2026,0,11,8,0).getTime();
+ok(N.awake(night)===eight&&N.awake(early)===eight&&N.awake(noon)===noon,'quiet hours move to 8 am');
+const many={clock:0,b:{},train:{},marches:[...Array(20)].map((_,i)=>({state:'back',back:(i+1)*30*min}))};ok(N.plan(many,noon,1,names).length<=8,'at most 8 notes');
+ok(!N.available,'no native bridge on the web');
+console.log(f?'FAILED '+f:'ALL PASS');process.exit(f?1:0);

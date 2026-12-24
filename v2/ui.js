@@ -714,6 +714,7 @@ function logSheet() { const S = E.S; $('#sheetTitle').textContent = 'السجل'
   let h = `<div class="card"><div class="row"><span class="k">انتصارات</span><b>${st.wins}</b></div><div class="row"><span class="k">هزائم</span><b>${st.losses}</b></div><div class="row"><span class="k">غارات نجحت عليك</span><b>${st.raids}</b></div>
    <div class="row"><span class="k">درع الغارات</span><b>${E.castleLv() < D.SHIELD_UNTIL_CASTLE ? 'مجاني حتى القلعة ' + D.SHIELD_UNTIL_CASTLE : S.clock < S.shieldUntil ? 'يتبقى ' + fmtT((S.shieldUntil - S.clock) / 1000) : 'لا درع'}</b></div></div>
    <div class="card"><h3>الصوت</h3><button class="btn alt" data-a="sfx">المؤثرات: ${SFX.on ? 'تعمل' : 'متوقفة'}</button></div>
+   ${NOTIFY.available ? `<div class="card"><h3>الإشعارات</h3><p class="mut">لما يخلص بناء أو تدريب أو علاج أو بحث، أو يرجع الجيش. بلا إزعاج بالليل.</p><button class="btn alt" data-a="notes">الإشعارات: ${NOTIFY.on ? 'تعمل' : 'متوقفة'}</button></div>` : ''}
    <div class="card"><h3>آخر الأحداث</h3>`;
   h += S.log.length ? S.log.map(l => `<div class="row"><span>${l.kind === 'camp' ? (l.city ? 'غزو ' + l.city : 'غزو معسكر ' + l.lv) : l.held ? 'صددت غارة' : 'غارة نُهبت منها موارد'}</span><b style="color:${(l.kind === 'camp' ? l.win : l.held) ? 'var(--green)' : 'var(--red)'}">${(l.kind === 'camp' ? l.win : l.held) ? 'نجاح' : 'خسارة'}</b></div>`).join('') : '<p>لا أحداث بعد.</p>'; return h + '</div>'; }
 
@@ -726,7 +727,8 @@ $('#sheetBody').addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) { openSheet({ kind: 'plot', id: o.dataset.open }); return; }
   const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const d = el.dataset, a = d.a, S = E.S;
   if (a === 'sfx') SFX.toggle();
-  else if (a === 'build') { const r = E.startBuild(d.id); if (r.ok) { SFX.play('build'); toast('بدأ البناء'); closeSheet(); } }
+  else if (a === 'notes') NOTIFY.toggle();
+  else if (a === 'build') { const r = E.startBuild(d.id); if (r.ok) { SFX.play('build'); toast('بدأ البناء'); const up = E.S.b[d.id] && E.S.b[d.id].up; if (up && (up.end - E.S.clock) / E.speed >= 300e3) NOTIFY.ask(); closeSheet(); } }
   else if (a === 'collect') { const n = E.collect(d.id); if (n) { SFX.play('collect'); toast('+' + fmtN(n)); } }
   else if (a === 'free') { E.finishFree(d.id); closeSheet(); }
   else if (a === 'tier') ui.st.tier[d.bt] = +d.t;
@@ -828,6 +830,9 @@ function boot() {
     if (saveT > 4000) { saveT = 0; E.save(); } } catch (e) { if (!frame.err) { frame.err = 1; console.error('frame error', e); } } }
   ART.onLoad(() => { try { drawCity(performance.now()); } catch (e) { /* الإطار التالي يعيد المحاولة */ } });
   renderTop(); renderObj(); renderBuilders(); requestAnimationFrame(frame);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) E.save(); }); addEventListener('pagehide', () => E.save());
+  const noteText = (kind, o) => kind === 'build' ? 'اكتمل بناء ' + bName(o.id) + ' (مستوى ' + o.to + ')' : kind === 'train' ? 'جنودك جاهزون: ' + o.n + ' ' + uName(o.key)
+    : kind === 'heal' ? 'شُفي جرحاك' : kind === 'tech' ? 'اكتمل البحث: ' + D.TECH[o.id].n : 'عاد جيشك';
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { E.save(); NOTIFY.leave(E.S, E.speed, noteText); } else NOTIFY.back(); });
+  NOTIFY.back(); addEventListener('pagehide', () => E.save());
 }
 boot();
