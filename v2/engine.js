@@ -526,7 +526,10 @@ const E = (() => {
   function advance(ms) { while (ms > 0.5) { const cap = ms > 3600e3 ? 600e3 : 60e3, d = Math.min(ms, nextEventDelta() + 1, cap); step(d); ms -= d; } }
 
   /* ---------- الحفظ ---------- */
-  function save() { try { S.saved = Date.now(); localStorage.setItem(KEY, JSON.stringify({ S, speed })); } catch (e) { } }
+  let frozen = false;
+  /* استبدال الحفظ (من السحابة): نوقف الحفظ حتى لا تكتب اللعبة الجارية فوقه قبل إعادة التحميل */
+  function replaceSave(raw) { frozen = true; localStorage.setItem(KEY, raw); }
+  function save() { if (frozen) return; try { S.saved = Date.now(); localStorage.setItem(KEY, JSON.stringify({ S, speed })); } catch (e) { } }
   function init(opt = {}) {
     speed = opt.speed || 1; let loaded = false;
     try { if (!opt.fresh) { const raw = localStorage.getItem(KEY); if (raw) { S = JSON.parse(raw).S; loaded = true; } } } catch (e) { }
@@ -552,7 +555,7 @@ const E = (() => {
   }
   function reset() { S = fresh(); heroUnlocks(); save(); }
 
-  const api = { init, on, save, reset, advance, tick: dt => advance(dt * speed), get S() { return S; },
+  const api = { init, on, save, replaceSave, reset, advance, tick: dt => advance(dt * speed), get S() { return S; },
     lvOf, castleLv, plotLv: lvlOfPlot, outOf, capOf, rates, upkeepPerHour, popCap, popNow, hospCap, protectShare, armyPower, builders, busyBuilds,
     can, buildInfo, startBuild, finishFree, freeFinishInfo, collect, collectAll, trainInfo, train, healInfo, heal, convert,
     heroInfo, drawInfo, draw, heroUp, squadToggle, heroBonus, heroCapOf, freeSquad, slots, hallLv, heroUnlocks, addMedals,

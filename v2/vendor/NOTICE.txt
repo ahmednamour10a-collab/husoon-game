@@ -1,0 +1,2 @@
+Firebase JS SDK 12.19.0 (npm package "firebase"), Apache License 2.0, (c) Google LLC.
+https://www.apache.org/licenses/LICENSE-2.0

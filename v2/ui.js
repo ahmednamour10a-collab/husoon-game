@@ -712,9 +712,21 @@ function heroesSheet() { const S = E.S; $('#sheetTitle').textContent = 'القا
     <button class="btn" data-a="draw" ${di.left > 0 ? '' : 'disabled'}>${di.left > 0 ? 'اسحب (مجاناً)' : 'عد غداً'}</button></div>`;
   for (const hd of D.HEROES) h += heroCard(hd); return h; }
 
-function logSheet() { const S = E.S; $('#sheetTitle').textContent = 'السجل'; const st = S.stats;
+function cloudCard() {
+  const c = CLOUD.st; if (c.state === 'off') return '';
+  const when = t => t ? new Date(t).toLocaleString('ar', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  const line = s => s ? `قلعة ${s.castle} · انتصارات ${s.wins} · آخر لعب ${when(s.saved)}` : 'غير مقروء';
+  let h = '<div class="card"><h3>الحفظ السحابي</h3>';
+  if (c.state === 'out') h += '<p class="mut">ادخل بحساب Google ليبقى تقدّمك محفوظاً لو ضاع الجهاز. اللعب بلا حساب ممكن دائماً.</p><button class="btn alt" data-a="cin">ادخل بحساب Google</button>';
+  else if (c.state === 'loading') h += '<p class="mut">جارٍ الاتصال…</p>';
+  else if (c.state === 'conflict') { let local = null; try { local = CLOUD.summary(localStorage.getItem('husoon_v2_save')); } catch (e) { }
+    h += `<p>عندك تقدّمان مختلفان. اختر أيّهما يبقى، والآخر يُستبدل.</p><p><b>هذا الجهاز</b><br>${line(local)}</p><button class="btn alt" data-a="ckeep">أبقِ تقدّم هذا الجهاز</button><p><b>السحابة</b><br>${line(CLOUD.summary(c.remote.data))}</p><button class="btn alt" data-a="cload">حمّل تقدّم السحابة</button><button class="btn alt sm" data-a="cout">خروج دون تغيير</button>`; }
+  else h += `<div class="row"><span class="k">الحساب</span><span dir="ltr">${c.email.replace(/[<>&"]/g, '')}</span></div><div class="row"><span class="k">آخر حفظ</span><b>${when(c.at)}</b></div><button class="btn alt" data-a="csync">احفظ الآن</button><button class="btn alt sm" data-a="cout">خروج</button><button class="btn alt sm" data-a="cdel">${ui.st.cdel ? 'اضغط ثانية لحذف بياناتك من السحابة' : 'احذف بياناتي من السحابة'}</button>`;
+  return h + (c.error ? `<p class="mut">${c.error}</p>` : '') + '</div>'; }
+function logSheet() { if (CLOUD.st.state === 'out') CLOUD.load().catch(() => { }); const S = E.S; $('#sheetTitle').textContent = 'السجل'; const st = S.stats;
   let h = `<div class="card"><div class="row"><span class="k">انتصارات</span><b>${st.wins}</b></div><div class="row"><span class="k">هزائم</span><b>${st.losses}</b></div><div class="row"><span class="k">غارات نجحت عليك</span><b>${st.raids}</b></div>
    <div class="row"><span class="k">درع الغارات</span><b>${E.castleLv() < D.SHIELD_UNTIL_CASTLE ? 'مجاني حتى القلعة ' + D.SHIELD_UNTIL_CASTLE : S.clock < S.shieldUntil ? 'يتبقى ' + fmtT((S.shieldUntil - S.clock) / 1000) : 'لا درع'}</b></div></div>
+   ${cloudCard()}
    <div class="card"><h3>الصوت</h3><button class="btn alt" data-a="sfx">المؤثرات: ${SFX.on ? 'تعمل' : 'متوقفة'}</button></div>
    ${NOTIFY.available ? `<div class="card"><h3>الإشعارات</h3><p class="mut">لما يخلص بناء أو تدريب أو علاج أو بحث، أو يرجع الجيش. بلا إزعاج بالليل.</p><button class="btn alt" data-a="notes">الإشعارات: ${NOTIFY.on ? 'تعمل' : 'متوقفة'}</button></div>` : ''}
    <div class="card"><h3>آخر الأحداث</h3>`;
@@ -730,6 +742,12 @@ $('#sheetBody').addEventListener('click', e => {
   const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const d = el.dataset, a = d.a, S = E.S;
   if (a === 'sfx') SFX.toggle();
   else if (a === 'notes') NOTIFY.toggle();
+  else if (a === 'cin') CLOUD.signIn();
+  else if (a === 'csync') CLOUD.sync();
+  else if (a === 'ckeep') CLOUD.choose('local');
+  else if (a === 'cload') CLOUD.choose('cloud');
+  else if (a === 'cout') CLOUD.signOut();
+  else if (a === 'cdel') { if (ui.st.cdel) { ui.st.cdel = false; CLOUD.remove(); } else ui.st.cdel = true; }
   else if (a === 'build') { const r = E.startBuild(d.id); if (r.ok) { SFX.play('build'); toast('بدأ البناء'); const up = E.S.b[d.id] && E.S.b[d.id].up; if (up && (up.end - E.S.clock) / E.speed >= 300e3) NOTIFY.ask(); closeSheet(); } }
   else if (a === 'collect') { const n = E.collect(d.id); if (n) { SFX.play('collect'); toast('+' + fmtN(n)); } }
   else if (a === 'free') { E.finishFree(d.id); closeSheet(); }
@@ -836,5 +854,9 @@ function boot() {
     : kind === 'heal' ? 'شُفي جرحاك' : kind === 'tech' ? 'اكتمل البحث: ' + D.TECH[o.id].n : 'عاد جيشك';
   document.addEventListener('visibilitychange', () => { if (document.hidden) { E.save(); NOTIFY.leave(E.S, E.speed, noteText); } else NOTIFY.back(); });
   NOTIFY.back(); addEventListener('pagehide', () => E.save());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) CLOUD.leave(); });
+  let asked = false;
+  CLOUD.init({ save: () => E.save(), replace: raw => { E.replaceSave(raw); location.reload(); } }, () => {
+    if (CLOUD.st.state === 'conflict' && !asked) { asked = true; openSheet({ kind: 'log' }); } if (CLOUD.st.state !== 'conflict') asked = false; });
 }
 boot();
