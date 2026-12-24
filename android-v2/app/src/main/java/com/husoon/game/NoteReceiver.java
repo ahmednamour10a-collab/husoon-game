@@ -20,7 +20,7 @@ public class NoteReceiver extends BroadcastReceiver {
         } else b = new Notification.Builder(c);
         String text = in.getStringExtra("text");
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        nm.notify(in.getIntExtra("id", 1), b.setSmallIcon(R.drawable.ic_note).setContentTitle("حصون").setContentText(text)
+        nm.notify(in.getIntExtra("id", 1), b.setSmallIcon(R.drawable.ic_note).setContentTitle("ثغور الممالك").setContentText(text)
             .setStyle(new Notification.BigTextStyle().bigText(text))
             .setContentIntent(PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true).build());

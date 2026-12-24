@@ -103,7 +103,7 @@ jobs:
           CERT: ${{ needs.build.outputs.cert }}
         run: |
           gh release create "apk-$GITHUB_RUN_NUMBER" husoon.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "حصون v2 — بناء $GITHUB_RUN_NUMBER" \
+            --title "ثغور الممالك — بناء $GITHUB_RUN_NUMBER" \
             --notes "الكومِت: $GITHUB_SHA
           المعرّف: com.husoon.game
           بصمة التوقيع (SHA-256): $CERT"
