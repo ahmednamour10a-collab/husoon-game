@@ -29,5 +29,10 @@ let lv=2;const save=()=>localStorage.setItem('husoon_v2_save',JSON.stringify({S:
   await C.choose('cloud');ok(replaced===other.fields.data.stringValue&&doc===other,'choosing cloud loads it and leaves cloud as is');
   C.st.state='on';doc={...other,updateTime:'other2',fields:{...other.fields,updated:{integerValue:'100'}}};await C.sync();await C.choose('local');ok(C.st.state==='on'&&JSON.parse(doc.fields.data.stringValue).S.b.castle.lv===4,'choosing this device replaces the cloud');
   await C.remove();ok(doc===null&&C.st.state==='out'&&!localStorage.getItem('husoon_v2_cloud'),'delete removes cloud data and signs out');
+  /* داخل التطبيق */
+  let asked=null;window.HusoonNative={googleSignIn:id=>{asked=id},googleSignOut:()=>{}};window.HUSOON_AUTH.signInWithCredential=async()=>{window.HUSOON_AUTH.currentUser=user;cb(user)};
+  C.st.state='out';C.init({save,replace:()=>{}});ok(C.st.state==='off','app without a client id hides sign-in');
+  C.cfg.webClientId='x.apps';C.st.state='out';C.init({save,replace:()=>{}});await C.signIn();ok(asked==='x.apps','app sign-in goes through the native bridge');
+  await C.nativeToken('tok');await tick();ok(C.st.state==='on'&&doc,'native token signs in and uploads');
   console.log(f?'FAILED '+f:'ALL PASS');process.exit(f?1:0);
 })();

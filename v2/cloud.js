@@ -1,7 +1,8 @@
 /* الحفظ السحابي: دخول Google (نسخة الويب)، ووثيقة واحدة لكل لاعب saves/{uid} بحقول data و updated و v.
    الحفظ المحلي هو الأساس: أي فشل بالشبكة لا يمسّ اللعبة. ولا يُستبدل تقدّم بآخر بصمت أبداً. */
 const CLOUD = (() => {
-  const CFG = { apiKey: 'AIzaSyB6tiWFEFwRHkNMUc_i_fWS0_W_6Gu_CmM', authDomain: 'husoon-firebase.firebaseapp.com', projectId: 'husoon-firebase', appId: '1:252916278319:web:1235852a4524314039d2da' };
+  const CFG = { apiKey: 'AIzaSyB6tiWFEFwRHkNMUc_i_fWS0_W_6Gu_CmM', authDomain: 'husoon-firebase.firebaseapp.com', projectId: 'husoon-firebase', appId: '1:252916278319:web:1235852a4524314039d2da',
+    webClientId: '' };   // معرّف عميل الويب لدخول التطبيق الأصلي؛ فارغ = الدخول مخفي داخل التطبيق
   const DOCS = `https://firestore.googleapis.com/v1/projects/${CFG.projectId}/databases/(default)/documents/saves/`;
   const META = 'husoon_v2_cloud', KEY = 'husoon_v2_save', LIMIT = 200000, EVERY = 3 * 60e3;
   const read = () => { try { return JSON.parse(localStorage.getItem(META)) || null; } catch (e) { return null; } };
@@ -10,6 +11,8 @@ const CLOUD = (() => {
   const st = { state: 'out', email: '', at: 0, error: '', remote: null };
   let user = null, game = null, auth = null, sdk = null, busy = false, timer = 0, notify = () => { };
   const inApp = () => typeof window !== 'undefined' && !!window.HusoonNative;
+  const nativeReady = () => !!(CFG.webClientId && window.HusoonNative && window.HusoonNative.googleSignIn);
+  const signedIn = () => { if (!read()) write({ uid: auth.currentUser.uid, ut: '', sent: 0 }); };
 
   function script(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('load ' + src)); }; document.head.appendChild(s); }); }
   /* مكتبة الدخول تُحمَّل فقط عند الحاجة، ونسختها داخل المستودع */
@@ -72,17 +75,24 @@ const CLOUD = (() => {
     st, summary, sync, choose, load,
     /* game = { save(), replace(raw) } */
     init(g, onChange) {
-      game = g; notify = onChange || notify; if (inApp()) { st.state = 'off'; return; }
+      game = g; notify = onChange || notify; if (inApp() && !nativeReady()) { st.state = 'off'; return; }
       if (read()) load().catch(() => { });
       timer = timer || setInterval(() => { if (typeof document === 'undefined' || !document.hidden) sync(); }, EVERY);
     },
     async signIn() {
       st.error = '';
-      try { await load(); const p = window.HUSOON_AUTH ? undefined : new firebase.auth.GoogleAuthProvider(); await auth.signInWithPopup(p); if (!read()) write({ uid: auth.currentUser.uid, ut: '', sent: 0 }); }
+      try { await load(); if (inApp()) { window.HusoonNative.googleSignIn(CFG.webClientId); return; }   // الرد يصل إلى nativeToken
+        const p = window.HUSOON_AUTH ? undefined : new firebase.auth.GoogleAuthProvider(); await auth.signInWithPopup(p); signedIn(); }
       catch (e) { st.error = e && e.code === 'auth/popup-blocked' ? 'المتصفح منع نافذة الدخول، اسمح بها وأعد المحاولة' : e && e.code === 'auth/popup-closed-by-user' ? '' : 'لم ينجح الدخول'; notify(); }
     },
+    async nativeToken(token) {
+      try { await load(); await auth.signInWithCredential(window.HUSOON_AUTH ? { token } : firebase.auth.GoogleAuthProvider.credential(token)); signedIn(); }
+      catch (e) { st.error = 'لم ينجح الدخول'; notify(); }
+    },
+    nativeFailed() { st.error = 'لم ينجح الدخول'; notify(); },
+    cfg: CFG,
     leave() { if (st.state === 'on') sync(true); },
-    async signOut() { write(null); st.state = 'out'; if (auth) await auth.signOut(); notify(); },
+    async signOut() { write(null); st.state = 'out'; if (inApp() && window.HusoonNative.googleSignOut) window.HusoonNative.googleSignOut(CFG.webClientId); if (auth) await auth.signOut(); notify(); },
     async remove() {
       if (!user) return;
       try { const r = await call('DELETE'); if (!r.ok && r.status !== 404) throw new Error('delete ' + r.status); try { await user.delete(); } catch (e) { /* دخول قديم: تبقى هوية فارغة */ } await this.signOut(); }

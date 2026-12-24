@@ -1,5 +1,11 @@
 package com.husoon.game;
 import android.app.Activity;
+import android.content.Intent;
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInClient;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.common.api.ApiException;
+import org.json.JSONObject;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.webkit.JavascriptInterface;
@@ -66,7 +72,29 @@ public class MainActivity extends Activity {
         web.loadUrl("https://" + HOST + "/index.html");
     }
 
+    private static final int SIGN_IN = 9;
+    private GoogleSignInClient google(String clientId) {
+        return GoogleSignIn.getClient(this, new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN).requestIdToken(clientId).requestEmail().build());
+    }
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != SIGN_IN) return;
+        try {
+            String token = GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException.class).getIdToken();
+            web.evaluateJavascript("CLOUD.nativeToken(" + JSONObject.quote(token) + ")", null);
+        } catch (ApiException e) {
+            Log.i("HUSOON", "SIGNIN " + e.getStatusCode());
+            if (e.getStatusCode() != 12501) web.evaluateJavascript("CLOUD.nativeFailed()", null);   // 12501 = المستخدم ألغى
+        }
+    }
+
     private class Bridge {
+        @JavascriptInterface public void googleSignIn(final String clientId) {
+            runOnUiThread(new Runnable() { public void run() { startActivityForResult(google(clientId).getSignInIntent(), SIGN_IN); } });
+        }
+        @JavascriptInterface public void googleSignOut(final String clientId) {
+            runOnUiThread(new Runnable() { public void run() { google(clientId).signOut(); } });
+        }
         @JavascriptInterface public void schedule(String json) { Notes.schedule(MainActivity.this, json); }
         @JavascriptInterface public void cancel() { Notes.cancel(MainActivity.this); }
         @JavascriptInterface public void askPermission() {
