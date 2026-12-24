@@ -1,4 +1,4 @@
-/* حصون: الفتوحات — service worker
+/* ثغور الممالك — service worker
    يخزّن قشرة التطبيق حتى تفتح اللعبة بلا نت. */
 const V = 'husoon-v1';
 const SHELL = ['./', './index.html', './game.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png'];

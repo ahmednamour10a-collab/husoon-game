@@ -44,3 +44,8 @@ cd v2 && python3 -m http.server 8765      # ثم افتح http://localhost:8765/
 
 ## Alliance and throne (local simulation)
 `D.AL`, `D.AL_BOTS`, `D.THRONE_*` and the engine's `alJoin/alCreate/alHelp/alInfo/alSync`. Four alliances race for the throne each week (three simulated, one is yours); contribution points come from the same play actions as events. A contributor (30+ points) gets production hours and hero medals by rank; rank 1 also earns the cosmetic title «حامي العرش» (not purchasable). Help on a build shortens it by 1% per helping member, capped at 10%, once per build. Joining and creating are free (castle 5). The other alliances and members are simulated; no network code exists. A Firebase adapter replaces the simulated standings later, with the owner's permission. Tests: `test/alliance.test.js`.
+
+## الروابط
+
+- اللعبة على الويب: https://ahmednamour10a-collab.github.io/thughur-al-mamalik/
+- ملفات APK: https://github.com/ahmednamour10a-collab/thughur-al-mamalik/releases
