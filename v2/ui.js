@@ -527,7 +527,7 @@ function princeSheet() { const S = E.S, P = S.prince, lv = E.princeLv(), nx = D.
     <div class="row"><span class="k">صناديق العتاد</span><b>${P.boxes}</b></div><button class="btn" data-a="pbox" ${P.boxes ? '' : 'disabled'}>افتح صندوقاً</button><p>الصناديق وحديد الصلب والشظايا من غنائم المعسكرات.</p></div>`;
   h += `<div class="card"><h3>الخانات</h3>`;
   for (const sl of D.SLOTS) { const open = E.slotOpen(sl.id), t = P.eq[sl.id], g = t && P.gear[E.gearKey(sl.id, t)], col = g ? D.gearCol(g.lv) : null;
-    h += `<div class="row ${sel === sl.id ? 'selrow' : ''}" ${open ? `data-a="pslot" data-s="${sl.id}"` : ''}><span>${sl.n}${open ? '' : ` <span class="mut">يُفتح بمستوى ${sl.at}</span>`}</span><span>${g ? `<b style="color:${col.c}">${D.GEAR_TYPES[t]} · ${g.lv}</b>` : (open ? '<span class="mut">فارغة</span>' : '🔒')}</span></div>`; }
+    h += `<div class="row ${sel === sl.id ? 'selrow' : ''}" ${open ? `data-a="pslot" data-s="${sl.id}"` : ''}><span class="slotn">${slotIc(sl.id)}${sl.n}${open ? '' : ` <span class="mut">يُفتح بمستوى ${sl.at}</span>`}</span><span>${g ? `<b style="color:${col.c}">${D.GEAR_TYPES[t]} · ${g.lv}</b>` : (open ? '<span class="mut">فارغة</span>' : '🔒')}</span></div>`; }
   h += `</div>`;
   if (E.slotOpen(sel)) { h += `<div class="card"><h3>${D.SLOTS.find(x => x.id === sel).n}</h3>`;
     for (const t of Object.keys(D.GEAR_TYPES)) { const g = P.gear[E.gearKey(sel, t)], on = P.eq[sel] === t, col = g ? D.gearCol(g.lv) : null, gi = g ? E.gearInfo(sel, t) : null;
@@ -678,6 +678,8 @@ function techCards(lv) {
   return h; }
 const GEAR_ART = { sword: 'sword', shield: 'shield', helm: 'helmet', boots: 'boots' };
 const gearIc = k => ART.has(`ui/gear_${GEAR_ART[k.id]}.png`) ? `<img src="assets/ui/gear_${GEAR_ART[k.id]}.png" alt="">` : k.ic;
+const SLOT_ART = { weapon: 'sword', armor: 'zard', helmet: 'helmet', belt: 'belt', ring: 'ring', boots: 'boots' };
+const slotIc = s => ART.has(`ui/gear_${SLOT_ART[s]}.png`) ? `<i class="gic"><img src="assets/ui/gear_${SLOT_ART[s]}.png" alt=""></i>` : '';
 function heroGear(id, hi) { const inv = E.HG().inv, col = D.GCOL[hi.hgCol];
   let h = `<div class="row"><span class="k">عتاد القائد · <b style="color:${col.c}">${col.n}</b> · ${hi.hgPts}/20</span><b>×${hi.hgMult}</b></div><div class="gear4">`;
   for (const k of D.HG.kinds) { const t = hi.hgOn[k.id] || 0, best = []; for (let i = D.HG.maxTier; i > t; i--) if (inv[k.id + ':' + i]) { best.push(i); break; }
