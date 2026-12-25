@@ -25,7 +25,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.11.1'
       # مفتاح التوقيع: من سرّ المستودع HUSOON_KEYSTORE_B64 إن وُجد، وإلا يُولَّد مرة ويُحفظ في ذاكرة البناء
       - uses: actions/cache@v4
         with:
@@ -46,19 +46,26 @@ jobs:
         run: ./android-v2/prepare.sh
       - name: ابنِ APK
         working-directory: android-v2
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug bundleRelease --no-daemon --stacktrace
       - name: افحص الحزمة
         id: cert
         run: |
           cp android-v2/app/build/outputs/apk/debug/app-debug.apk husoon.apk
           ls -l husoon.apk
           unzip -l husoon.apk | grep -E 'assets/(index.html|ui.js|assets/city/bld_castle)' 
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | tail -1)
+          $AAPT dump permissions husoon.apk | grep android.permission.INTERNET
           SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
           echo "sha256=$($SIGNER verify --print-certs husoon.apk | grep -m1 'SHA-256' | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: husoon-apk
           path: husoon.apk
+      # حزمة المتجر (غير موقّعة): مفتاح الرفع إلى Play يُقرَّر لاحقاً
+      - uses: actions/upload-artifact@v4
+        with:
+          name: husoon-aab-unsigned
+          path: android-v2/app/build/outputs/bundle/release/app-release.aab
 
   smoke:
     needs: build
@@ -74,7 +81,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_6

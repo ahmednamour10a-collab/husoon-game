@@ -12,6 +12,9 @@ import android.webkit.JavascriptInterface;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.WindowManager;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.graphics.Insets;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -68,7 +71,16 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        setContentView(web);
+        /* من أندرويد ١٥ يُرسم التطبيق تحت أشرطة النظام: نُبعد اللعبة عنها وعن قصة الشاشة ولوحة المفاتيح */
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF0E0806);
+        root.addView(web);
+        if (Build.VERSION.SDK_INT >= 35) root.setOnApplyWindowInsetsListener((view, insets) -> {
+            Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            view.setPadding(i.left, i.top, i.right, i.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        setContentView(root);
         web.loadUrl("https://" + HOST + "/index.html");
     }
 

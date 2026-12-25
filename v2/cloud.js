@@ -95,7 +95,12 @@ const CLOUD = (() => {
     async signOut() { write(null); st.state = 'out'; if (inApp() && window.HusoonNative.googleSignOut) window.HusoonNative.googleSignOut(CFG.webClientId); if (auth) await auth.signOut(); notify(); },
     async remove() {
       if (!user) return;
-      try { const r = await call('DELETE'); if (!r.ok && r.status !== 404) throw new Error('delete ' + r.status); try { await user.delete(); } catch (e) { /* دخول قديم: تبقى هوية فارغة */ } await this.signOut(); }
+      try { const r = await call('DELETE'); if (!r.ok && r.status !== 404) throw new Error('delete ' + r.status); try { await user.delete(); }
+        catch (e) {
+          if (!e || e.code !== 'auth/requires-recent-login') throw e;
+          st.error = 'حُذف الحفظ السحابي. لإكمال حذف الحساب ادخل من جديد ثم احذف مرة ثانية';
+        }
+        await this.signOut(); }
       catch (e) { st.error = 'تعذّر الحذف، أعد المحاولة'; notify(); }
     },
   };

@@ -1,11 +1,11 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'com.husoon.game'
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId 'com.husoon.game'
         minSdk 23
-        targetSdk 34
+        targetSdk 36
         // رقم البناء يزيد مع كل نشر حتى يتركّب التحديث فوق النسخة السابقة
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
         versionName "2.0.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
